@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { CloudDownload, CloudUpload, TriangleAlert } from 'lucide-react';
-import { connectProjectToCloud, getProjectFromCloud, listConnectableCloudProjects } from '@/data/api';
+import { CloudCheck, CloudDownload, CloudUpload, TriangleAlert, UserPlus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { connectProjectToCloud, createCloudProjectFrom, getProjectCreation, getProjectFromCloud, listConnectableCloudProjects } from '@/data/api';
+import { to } from '@/app/routes';
 import type { ID, Project } from '@/data/types';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClasses } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { errorText } from '@/components/StatusLine';
@@ -10,6 +12,9 @@ import { useAsync } from '@/app/hooks/useAsync';
 import { projectRoleLabels } from '@/lib/accessRules';
 import { cn } from '@/lib/utils';
 
+
+/** D110: the "create a new cloud project" choice. */
+const NEW = '__new__';
 
 /**
  * BR-SYNC-17 (16-cloud.md § Connecting projects): pick a cloud project you can sync with.
@@ -30,24 +35,61 @@ export function CloudProjectPicker({
   onClose: () => void;
   onDone: (project: Project) => void;
 }) {
-  const list = useAsync(listConnectableCloudProjects, []);
+  const list = useAsync(async () => ({ options: await listConnectableCloudProjects(), creation: await getProjectCreation() }), []);
   const [chosen, setChosen] = useState<ID | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const options = list.status === 'ready' ? list.data : [];
+  // D110: after "Create a cloud project from this one" the dialog offers Invite teammates (QAI Cloud › Members) before closing.
+  const [created, setCreated] = useState<{ project: Project; cloudProjectId: ID } | null>(null);
+  const options = list.status === 'ready' ? list.data.options : [];
+  const canCreate = mode === 'connect' && list.status === 'ready' && list.data.creation.youCan;
+  const creating = chosen === NEW;
   const pick = options.find((o) => o.id === chosen);
   const blocked = mode === 'connect' && pick && !pick.empty;
 
   async function go() {
-    if (!pick || blocked) return;
+    if ((!pick && !creating) || blocked) return;
     setBusy(true);
     setError(null);
     try {
-      onDone(mode === 'connect' ? await connectProjectToCloud(project!.id, pick.id) : await getProjectFromCloud(pick.id));
+      if (creating) {
+        setCreated(await createCloudProjectFrom(project!.id));
+        setBusy(false);
+        return;
+      }
+      onDone(mode === 'connect' ? await connectProjectToCloud(project!.id, pick!.id) : await getProjectFromCloud(pick!.id));
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
     }
+  }
+
+  if (created) {
+    return (
+      <Dialog
+        title={`${created.project.name} is in QAI Cloud`}
+        onClose={() => onDone(created.project)}
+        footer={
+          <>
+            <Link to={to.cloudMembers(created.cloudProjectId)} className={buttonClasses()}>
+              <UserPlus aria-hidden="true" />
+              Invite teammates
+            </Link>
+            <Button variant="primary" onClick={() => onDone(created.project)}>
+              Done
+            </Button>
+          </>
+        }
+      >
+        <p className="flex items-start gap-2">
+          <CloudCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-passed-dot" />
+          <span>
+            You're its Admin and everything went up as Sync #1. Invite teammates in QAI Cloud › Members; they get the project with{' '}
+            <span className="font-medium">Get project from cloud</span>.
+          </span>
+        </p>
+      </Dialog>
+    );
   }
 
   return (
@@ -58,9 +100,9 @@ export function CloudProjectPicker({
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          {options.length > 0 && (
-            <Button type="submit" variant="primary" icon={mode === 'connect' ? CloudUpload : CloudDownload} disabled={!pick || Boolean(blocked) || busy}>
-              {busy ? (mode === 'connect' ? 'Connecting…' : 'Getting…') : mode === 'connect' ? 'Connect and sync' : 'Get project'}
+          {(options.length > 0 || canCreate) && (
+            <Button type="submit" variant="primary" icon={mode === 'connect' ? CloudUpload : CloudDownload} disabled={(!pick && !creating) || Boolean(blocked) || busy}>
+              {busy ? (creating ? 'Creating…' : mode === 'connect' ? 'Connecting…' : 'Getting…') : creating ? 'Create and sync' : mode === 'connect' ? 'Connect and sync' : 'Get project'}
             </Button>
           )}
         </>
@@ -75,11 +117,26 @@ export function CloudProjectPicker({
               ? `Everything in ${project?.name} goes up as the first sync: suites, environments (with accounts) and knowledge, with the results of runs that have ended. Your team can then get it from the cloud.`
               : 'A new project is made on this computer with the suites, environments (with accounts) and knowledge your team synced, and their results.'}
           </p>
+          {mode === 'connect' && (
+            canCreate ? (
+              <label className={cn('flex cursor-pointer items-center gap-3 rounded-card border px-3 py-2.5 hover:bg-hover', creating ? 'border-accent bg-accent-soft' : 'border-border')}>
+                <input type="radio" name="cloud-project" className="h-4 w-4 accent-accent" checked={creating} onChange={() => setChosen(NEW)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">Create a cloud project from {project?.name}</span>
+                  <span className="block text-label font-normal text-text-muted">You become its Admin; then invite your team.</span>
+                </span>
+              </label>
+            ) : (
+              <p className="text-label font-normal text-text-muted">Only Workspace admins can create cloud projects in this workspace. Ask one to create it, then connect to it here.</p>
+            )
+          )}
           {options.length === 0 ? (
-            <p className="rounded-card border border-dashed border-border p-4 text-text-muted">You're not a member of any cloud project you can sync with. Ask an admin to add you as QA.</p>
+            mode === 'get' || !canCreate ? (
+              <p className="rounded-card border border-dashed border-border p-4 text-text-muted">You're not a member of any cloud project you can sync with. Ask a project Admin to add you as an Editor.</p>
+            ) : null
           ) : (
             <fieldset>
-              <legend className="mb-1.5 text-label text-text-muted">Cloud projects you can sync with</legend>
+              <legend className="mb-1.5 text-label text-text-muted">{mode === 'connect' ? 'Or connect to a cloud project you can sync with' : 'Cloud projects you can sync with'}</legend>
               <ul className="divide-y divide-border rounded-card border border-border">
                 {options.map((o) => {
                   const taken = Boolean(o.connectedHere);

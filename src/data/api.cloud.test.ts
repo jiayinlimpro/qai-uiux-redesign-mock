@@ -123,6 +123,26 @@ describe('one Sync for the whole project (BR-SYNC-04..06, D95)', () => {
   });
 });
 
+describe('creating a cloud project from QAI Desktop (D110)', () => {
+  it('a Member creates one from a local project: Admin of it, everything up as Sync #1', async () => {
+    expect(await api.getProjectCreation()).toEqual({ setting: 'everyone', youCan: true });
+    const out = await api.createCloudProjectFrom('p-hrms');
+    expect(out.project.cloud).toMatchObject({ cloudProjectId: out.cloudProjectId, name: 'Client HRMS' });
+    const cp = getWorld().cloud.projects.find((p) => p.id === out.cloudProjectId)!;
+    expect(cp.members).toEqual([{ userId: 'u-sam', role: 'admin' }]);
+    expect(getWorld().cloud.syncs.find((x) => x.cloudProjectId === cp.id)).toMatchObject({ number: 1, note: 'First sync' });
+  });
+  it('when limited to Workspace admins, a Member cannot; a Workspace viewer never can', async () => {
+    await api.switchUser('u-nadia');
+    await api.setProjectCreation('admins');
+    await api.switchUser('u-sam');
+    expect((await api.getProjectCreation()).youCan).toBe(false);
+    await expect(api.createCloudProjectFrom('p-hrms')).rejects.toThrow('Only a Workspace admin');
+    await api.switchUser('u-omar');
+    await expect(api.setProjectCreation('everyone')).rejects.toThrow();
+  });
+});
+
 describe("teammates' screenshots download when a run is opened (D108)", () => {
   it('offline: not downloaded; online: downloaded and kept; own runs always have theirs', async () => {
     const teammate = (await api.listRuns(QC, { includeTeammates: true })).find((r) => r.pulledAt)!;

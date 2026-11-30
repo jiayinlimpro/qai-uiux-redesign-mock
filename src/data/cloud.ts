@@ -53,7 +53,8 @@ import {
 } from './mock/syncEngine';
 import { emptyDesktop } from './mock/cloudSeed';
 import { userName, type MockWorld } from './mock/world';
-import { accessLabel, canManageMembers, canSeeProject, managesWorkspace, projectRoleLabels, seesEveryProject } from '@/lib/accessRules';
+import { accessLabel, canCreateProjects, canManageMembers, canSeeProject, managesWorkspace, projectRoleLabels, seesEveryProject } from '@/lib/accessRules';
+import { isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
 import { NO_SUITE_ID, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, runCodeFor, type DiffField, type NameContext } from '@/lib/syncRules';
 import {
   activityFeed,
@@ -676,7 +677,7 @@ export async function createCloudProject(name: string): Promise<CloudProject> {
   await delay();
   return structuredClone(
     mutateWorld((w) => {
-      assertWorkspaceAdmin(w);
+      if (!canCreateProjects(workspaceRoleOf(w), w.cloud.settings?.projectCreation)) throw new Error('Only a Workspace admin can create cloud projects in this workspace.');
       const n = name.trim();
       if (!n) throw new Error('Enter a name.');
       if (w.cloud.projects.some((p) => p.name.toLowerCase() === n.toLowerCase())) throw new Error('A cloud project with this name already exists.');
@@ -747,6 +748,47 @@ export async function listConnectableCloudProjects(): Promise<ConnectableCloudPr
 }
 
 /** Projects › ⋯ › Connect to cloud: only to an empty cloud project; everything goes up as the first sync (BR-SYNC-17). */
+/** D110: who can create cloud projects in this workspace, and whether you can. */
+export async function getProjectCreation(): Promise<{ setting: 'admins' | 'everyone'; youCan: boolean }> {
+  await delay();
+  const w = getWorld();
+  const setting = w.cloud.settings?.projectCreation ?? 'admins';
+  return { setting, youCan: canCreateProjects(workspaceRoleOf(w), setting) };
+}
+
+/** D110: Workspace admins choose who can create cloud projects (QAI Cloud › Users). */
+export async function setProjectCreation(setting: 'admins' | 'everyone'): Promise<void> {
+  await delay();
+  mutateWorld((w) => {
+    assertWorkspaceAdmin(w);
+    w.cloud.settings = { ...w.cloud.settings, projectCreation: setting };
+  });
+}
+
+/**
+ * D110 (BR-SYNC-17): Projects › ⋯ › Connect to cloud › Create a cloud project from this one: a new cloud project with this
+ * project's name ("(2)" when taken), you as its Admin, and everything going up as Sync #1. Needs permission to create.
+ */
+export async function createCloudProjectFrom(projectId: ID): Promise<{ project: Project; cloudProjectId: ID }> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) => {
+      if (!canCreateProjects(workspaceRoleOf(w), w.cloud.settings?.projectCreation)) throw new Error('Only a Workspace admin can create cloud projects in this workspace. Ask one to create it, then connect to it.');
+      const db = desktopOf(w, w.currentUserId);
+      const local = db.projects.find((p) => p.id === projectId);
+      if (!local) throw new Error('Project not found.');
+      if (local.cloud) throw new Error('This project is already connected. Disconnect it first.');
+      if (db.offline) throw new OfflineError();
+      const names = w.cloud.projects.map((p) => p.name);
+      const name = isProjectNameTaken(local.name, names) ? uniqueProjectName(local.name, names) : local.name;
+      const cp: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
+      w.cloud.projects.push(cp);
+      connectProject(w, w.currentUserId, projectId, cp.id, now());
+      return { project: desktopOf(w, w.currentUserId).projects.find((p) => p.id === projectId)!, cloudProjectId: cp.id };
+    }),
+  );
+}
+
 export async function connectProjectToCloud(projectId: ID, cloudProjectId: ID): Promise<Project> {
   await delay();
   return structuredClone(

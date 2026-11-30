@@ -8,6 +8,8 @@ import type { MockDb } from './seed';
 /** The fake cloud. Sent runs and results point at the cloud project (`run.projectId` = cloud project id). */
 export interface CloudDb {
   users: User[];
+  /** D110: workspace settings. Who can create cloud projects: Workspace admins only, or everyone (from QAI Desktop too). */
+  settings?: { projectCreation: 'admins' | 'everyone' };
   projects: CloudProject[];
   /** D95: every stored state of every item (suites, environments, platforms, accounts, knowledge items). */
   revisions: ItemRevision[];

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Cloud, Plus } from 'lucide-react';
-import { createCloudProject, getCurrentUser, listCloudProjects, type CloudProjectSummary } from '@/data/api';
+import { createCloudProject, getProjectCreation, listCloudProjects, type CloudProjectSummary } from '@/data/api';
 import { Chip } from '@/components/ui/chip';
-import { managesWorkspace } from '@/lib/accessRules';
 import { formatPassRate } from '@/lib/format';
 import { passRate } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -23,15 +22,15 @@ import { formatStarted, plural } from '@/lib/format';
  */
 export function CloudProjectsScreen() {
   const data = useAsync(async () => {
-    const [user, projects] = await Promise.all([getCurrentUser(), listCloudProjects()]);
-    return { user, projects };
+    const [projects, creation] = await Promise.all([listCloudProjects(), getProjectCreation()]);
+    return { projects, creation };
   }, []);
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
 
   if (data.status === 'loading') return <LoadingState label="Loading cloud projects…" />;
   if (data.status === 'error') return <ErrorState title="Couldn't load cloud projects" message={data.error.message} onRetry={data.retry} />;
-  const { user, projects } = data.data;
+  const { projects } = data.data;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8 sm:px-8">
@@ -40,7 +39,7 @@ export function CloudProjectsScreen() {
           <h1 className="text-h1">Projects</h1>
           <p className="text-text-muted">What your team syncs from QAI Desktop: suites, environments and knowledge. Read-only here.</p>
         </div>
-        {managesWorkspace(user.workspaceRole) && (
+        {data.data.creation.youCan && (
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
             New cloud project
           </Button>
@@ -49,7 +48,7 @@ export function CloudProjectsScreen() {
 
       {projects.length === 0 ? (
         <EmptyState icon={Cloud} title="No cloud projects yet">
-          {managesWorkspace(user.workspaceRole) ? 'Create one, add your team, then connect a local project to it in QAI Desktop.' : 'Ask a Workspace admin to add you to a cloud project.'}
+          {data.data.creation.youCan ? 'Create one, add your team, then connect a local project to it in QAI Desktop.' : 'Ask a Workspace admin to add you to a cloud project.'}
         </EmptyState>
       ) : (
         // D92: a browse grid of project cards (Tableau Cloud, Axure Cloud, Power BI workspaces), not the desktop's table.

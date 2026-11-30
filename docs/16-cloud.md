@@ -170,6 +170,10 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
   names the run it came from ("from 26 Nov 2026, 14:32 · Ali Rahman").
 
 ### Connecting projects (BR-SYNC-17)
+**Create from the desktop** (D110): Connect to cloud offers **Create a cloud project from <name>** when the workspace allows
+it (QAI Cloud › Users › Workspace settings: "Who can create cloud projects": Members and Workspace admins (default) or
+Workspace admins only; Workspace viewers never). You become its Admin, everything goes up as Sync #1, and the dialog then
+says "<name> is in QAI Cloud" with **Invite teammates** (QAI Cloud › Members) and Done. Inviting stays in QAI Cloud.
 Projects › **Get project from cloud** and Projects › ⋯ › **Connect to cloud…** / **Disconnect from cloud…**, through one picker of
 cloud projects you are Admin or Editor in ("Your role · Empty / Has content"; one already on this computer can't be picked again).
 Connect sends everything as **Sync #1** ("First sync") and refuses a cloud project with content, pointing to Get project from

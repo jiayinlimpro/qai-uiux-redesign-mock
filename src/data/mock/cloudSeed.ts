@@ -43,6 +43,7 @@ export function createWorld(now: string = new Date().toISOString()): MockWorld {
     desktops: { [SAM]: sam, [ALI]: emptyDesktop(), [NADIA]: emptyDesktop(), [MEI]: emptyDesktop(), [OMAR]: emptyDesktop() },
     cloud: {
       users: structuredClone(DEMO_USERS),
+      settings: { projectCreation: 'everyone' }, // D110: the default; a Workspace admin can limit it to admins
       projects: [
         {
           id: CLOUD_QC,

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Ellipsis, UserPlus, UsersRound } from 'lucide-react';
-import { addWorkspaceUser, getCurrentUser, listWorkspaceUsers, removeWorkspaceUser, setWorkspaceRole } from '@/data/api';
+import { addWorkspaceUser, getCurrentUser, getProjectCreation, listWorkspaceUsers, removeWorkspaceUser, setProjectCreation, setWorkspaceRole } from '@/data/api';
 import type { ID, WorkspaceRole } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Dialog } from '@/components/ui/dialog';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Select } from '@/components/ui/field';
 import { Menu } from '@/components/ui/menu';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { StatusLine, errorText, type SaveStatus } from '@/components/StatusLine';
@@ -27,8 +27,8 @@ const roleHelp: Record<WorkspaceRole, string> = {
 };
 export function UsersScreen() {
   const data = useAsync(async () => {
-    const [me, users] = await Promise.all([getCurrentUser(), listWorkspaceUsers()]);
-    return { me, users };
+    const [me, users, creation] = await Promise.all([getCurrentUser(), listWorkspaceUsers(), getProjectCreation()]);
+    return { me, users, creation };
   }, []);
   const [adding, setAdding] = useState(false);
   const [status, setStatus] = useState<SaveStatus>(null);
@@ -133,6 +133,23 @@ export function UsersScreen() {
           <span className="font-medium text-text">Run code</span>: names this person's runs in connected projects (Run ST-12), so a run has one name on every computer.
         </li>
       </ul>
+      <section aria-labelledby="workspace-settings" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+        <h2 id="workspace-settings" className="text-h3">
+          Workspace settings
+        </h2>
+        <Field label="Who can create cloud projects" hint="Members can also create one from a local project in QAI Desktop (Connect to cloud) and become its Admin. Workspace viewers never create projects." className="max-w-md">
+          {(p) => (
+            <Select
+              {...p}
+              value={data.data.creation.setting}
+              onChange={(e) => void run(() => setProjectCreation(e.target.value as 'admins' | 'everyone'), 'Saved.')}
+            >
+              <option value="everyone">Members and Workspace admins</option>
+              <option value="admins">Workspace admins only</option>
+            </Select>
+          )}
+        </Field>
+      </section>
       <StatusLine status={status} />
       {adding && <AddUserDialog onClose={() => setAdding(false)} onAdded={(name) => { setAdding(false); setStatus({ tone: 'ok', text: `${name} added. Add them to a project in its Members.` }); data.retry(); }} />}
       {confirmDialog}
