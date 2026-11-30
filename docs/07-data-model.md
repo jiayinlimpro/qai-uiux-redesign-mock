@@ -127,7 +127,7 @@ Additions to the entities above (all optional, so older data stays valid):
 ```ts
 type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
 interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole; runCode: string }   // runCode: "ST" → "Run ST-12" (D105)
-type ProjectRole = 'admin'|'qa'|'viewer';
+type ProjectRole = 'admin'|'editor'|'tester'|'viewer';   // D106 (was 'qa' = Editor)
 interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
 type SyncedTest = /* TestCase's synced fields, linkedKnowledge by id */;   // never script (its own item, D98), badges, location
 interface SuiteContent { name: string; idPrefix: string; tests: SyncedTest[] }               // tests sorted by internal id

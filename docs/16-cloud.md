@@ -44,18 +44,29 @@ Allure TestOps / TestRail (a global role beside project access); finer options a
 | Workspace (the company) | **Workspace admin** | Manage users and workspace roles, create cloud projects, see every project |
 | Workspace | **Workspace viewer** | See every cloud project in QAI Cloud read-only, including new ones, without being added to each (management) |
 | Workspace | **Member** | See only the projects they are in (the default for new users) |
-| Project | **Admin** | Add and remove members, change roles; Sync (including Keep mine); view |
-| Project | **QA** | Sync (including Keep mine); view |
+| Project | **Admin** | Add and remove members, change roles; change the library; Sync (including Keep mine); view |
+| Project | **Editor** (D106, was QA) | Change suites, tests, environments, knowledge and shared settings; Sync (including Keep mine); view |
+| Project | **Tester** (D106) | Run tests, review results, override, Looks fine, mark known issues, enter own passwords; Sync (results, decisions, scripts, known issue marks); **no library changes** |
 | Project | **Viewer** | View the project in QAI Cloud only (no desktop sync) |
 
-| Action | Workspace admin | Workspace viewer | Project Admin | QA | Viewer |
-|---|---|---|---|---|---|
-| Add or remove workspace users, set workspace roles | yes | | | | |
-| Create cloud projects | yes | | | | |
-| See every project in QAI Cloud | yes | yes | | | |
-| See own projects in QAI Cloud (all tabs) | yes | yes | yes | yes | yes |
-| Add members, change roles, remove members | yes | | yes | | |
-| Sync in QAI Desktop, change environments and accounts | if project Admin or QA | | yes | yes | |
+| Action | Workspace admin | Workspace viewer | Project Admin | Editor | Tester | Viewer |
+|---|---|---|---|---|---|---|
+| Add or remove workspace users, set workspace roles | yes | | | | | |
+| Create cloud projects | yes | | | | | |
+| See every project in QAI Cloud | yes | yes | | | | |
+| See own projects in QAI Cloud (all tabs) | yes | yes | yes | yes | yes | yes |
+| Add members, change roles, remove members | yes | | yes | | | |
+| Sync in QAI Desktop | if a project member who syncs | | yes | yes | yes | |
+| Change suites, tests, environments, knowledge, shared settings | if project Admin or Editor | | yes | yes | | |
+| Override, Looks fine, mark known issues, enter own passwords | if a project member who syncs | | yes | yes | yes | |
+
+**Tester on the desktop** (D106): in a connected project the library is locked: a note above Suites, Knowledge, Environments
+and Edit test ("You're a Tester in this project. You can run tests, review results, override and mark known issues. Changing
+suites, tests, environments and knowledge is locked; ask a project Admin."); New test, Import, New suite, Edit, Clone and Move
+to Suites are disabled with that reason; the data layer refuses any other library change (the real product's server refuses
+it). The desktop learns the role when it checks the cloud. A Tester's Sync sends results, result decisions, scripts and
+Known issue marks; library changes made before the role changed show in Sync review as "can't be sent" (Take cloud for a
+conflict; Keep mine is unavailable) and Sync stays disabled until they are resolved.
 
 A workspace role alone never syncs: a Workspace admin or Workspace viewer who is not in a project sees it with their workspace
 role as the chip in the project header ("Workspace viewer"); C.1 cards show a chip only for a project role (the workspace
@@ -129,7 +140,7 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
 
 ### Result decisions (D99, BR-SYNC-19)
 - An override, Looks fine or its Undo follows its result. Made before the result was sent: it travels inside the result.
-  Made after: it travels with the next Sync, from any computer that can sync (Admin, QA).
+  Made after: it travels with the next Sync, from any computer that can sync (Admin, Editor, Tester).
 - Never a conflict: two copies of a result merge; every override is kept and the newest applies (D62); each step keeps the
   newer of Looks fine / Undo. Evidence never changes.
 - A newer run does not drop an older result's override: the newer result decides the test's status (BR-SYNC-10); the old
@@ -147,7 +158,7 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
 
 ### Connecting projects (BR-SYNC-17)
 Projects › **Get project from cloud** and Projects › ⋯ › **Connect to cloud…** / **Disconnect from cloud…**, through one picker of
-cloud projects you are Admin or QA in ("Your role · Empty / Has content"; one already on this computer can't be picked again).
+cloud projects you are Admin or Editor in ("Your role · Empty / Has content"; one already on this computer can't be picked again).
 Connect sends everything as **Sync #1** ("First sync") and refuses a cloud project with content, pointing to Get project from
 cloud. Get project from cloud brings suites, environments (accounts without passwords: enter them on this computer, D103), knowledge and results.
 
@@ -205,7 +216,7 @@ email summaries, custom widgets. D94: the cross-project dashboard.
 - **C.1 Projects** (D96): a full-width grid of project cards. Each card: letter tile, name, "12 suites · 83 test cases", your role
   chip; **Pass rate** with a status bar of every test's latest status (passed, failed, couldn't complete, not run in grey) and
   its counts in words; a footer with member avatars and "Synced 25 Nov · Ali Rahman", and a chevron. The whole card opens the
-  project's Dashboard; hover lifts it. Empty project: "Nothing synced yet. A QA connects a local project in QAI Desktop." Workspace admins: **New cloud project** (name; you become its Admin; opens Members).
+  project's Dashboard; hover lifts it. Empty project: "Nothing synced yet. An Editor connects a local project in QAI Desktop." Workspace admins: **New cloud project** (name; you become its Admin; opens Members).
 - **C.2 Suites** (read-only chip): the desktop tree (pass/fail bars, status icons, Known issue) with each suite's line "Changed in
   Sync #7 · Sam Tan · 6 Nov" and an icon that opens that sync in History; no checkboxes, run, add, edit, delete or clone
   (hidden). Test detail: suite · "Changed in Sync #7", ID and title, version
@@ -224,7 +235,7 @@ email summaries, custom widgets. D94: the cross-project dashboard.
   go to C.2. C.2 History's When opens the run.
 - **C.3 Members**: Name · Email · Role. Project Admins and Workspace admins add members (person + role), change roles inline and
   remove (confirmation: changes they haven't synced stay on their computer); the only Admin shows "Only Admin". A role legend explains
-  Admin / QA / Viewer.
+  Admin / Editor / Tester / Viewer (D106).
 - **C.4 Users** (Workspace admins): Name (you) · Email · Workspace role (chip for Workspace admin / Workspace viewer, muted
   "Member") · Projects · ⋯ (Make Workspace admin / Make Workspace viewer / Make Member, the two it isn't; Remove from workspace).
   A legend under the table explains the three workspace roles and points to Members for project roles. **Add user** (name,
@@ -236,7 +247,7 @@ One **Prototype** menu in every masthead, with a dashed outline so it never read
 computer; someone added in Users gets a fresh desktop) · **Simulate offline** · **Demo scenarios** (each resets every desktop and
 the cloud to a ready state and opens the right screen as the right person, e.g. scenario 7 as Nadia in QAI Cloud).
 
-Demo users: **Sam Tan** (QA, default "you") · **Ali Rahman** (QA) · **Nadia Lee** (Workspace admin, project Admin) ·
+Demo users: **Sam Tan** (Editor, default "you") · **Ali Rahman** (Editor; Tester in scenario 12) · **Nadia Lee** (Workspace admin, project Admin) ·
 **Mei Wong** (Viewer) · **Omar Hassan** (Workspace viewer, in no project; D97). The current user's own actions read "you" in sync texts.
 
 **Default world** (scenario 1, every scenario starts from it): Sam's desktop is the classic seed (`07` § Sample data); Sam
@@ -246,7 +257,7 @@ the project from the cloud. **D93 team history**, dated relative to now so the d
 12 days ago (CNT-04 failed, WA-02 couldn't complete), 01 Navigation on **Prod** 5 days ago (NAV-07 failed), 01, 03, 09 on UAT 2
 days ago (HOME-06, CNT-02, CNT-04 failed; HOME-08 overridden to Passed with proof). Sam has synced all of it, so his History and
 latest statuses include Ali's runs. Ali also connected a second project, **Client Retail Portal** (cloud project created by Nadia;
-Nadia Admin, Ali and Sam QA, Mei Viewer; not on Sam's computer): 11 tests in 01 Catalogue, 02 Checkout, 03 Account; runs on SIT 30
+Nadia Admin, Ali and Sam Editor, Mei Viewer; not on Sam's computer): 11 tests in 01 Catalogue, 02 Checkout, 03 Account; runs on SIT 30
 and 22 days ago; CHK-04 is a known issue (RET-88); CAT-02 was edited after its last result (older version). So qcfixer.com has
 failing tests and Client Retail Portal has not been tested for three weeks.
 
@@ -258,11 +269,12 @@ failing tests and Client Retail Portal has not been tested for three weeks.
 | 4 | Suite deleted by Ali while Sam edited it | Sam · Projects |
 | 5 | Offline (Check again after turning it off) | Sam · Projects |
 | 6 | Wrong overwrite → Sync history › Bring this version back → Sync | Sam · Projects |
-| 7 | Admin creates an empty cloud project → QA connects a local project (Sync #1) | Nadia · QAI Cloud |
-| 8 | Another QA gets the project from the cloud | Ali · Projects |
+| 7 | Admin creates an empty cloud project → an Editor connects a local project (Sync #1) | Nadia · QAI Cloud |
+| 8 | Another Editor gets the project from the cloud | Ali · Projects |
 | 9 | Connect blocked: the cloud project already has content | Ali · Projects |
 | 10 | A new failure just came in (Ali synced FTR-06 failed an hour ago; Sam's project dashboard) | Sam · QAI Cloud |
 | 11 | Management overview: Omar (Workspace viewer) sees every project read-only; no sync, no member changes (D97) | Omar · QAI Cloud |
+| 12 | A Tester runs and reviews: Ali is a Tester in qcfixer.com; the library is locked on his computer (D106) | Ali · Projects |
 
 ## Acceptance (D95)
 - Projects: sync line under each connected project; Check again; Sync (primary when something waits; not offline; not Viewers);

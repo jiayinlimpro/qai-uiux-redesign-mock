@@ -9,14 +9,12 @@ import { StatusLine, errorText, type SaveStatus } from '@/components/StatusLine'
 import { useConfirm } from '@/components/useConfirm';
 import { useAsync } from '@/app/hooks/useAsync';
 import { useCloudProject } from '../c-2-cloud-suites/cloudContext';
+import { PROJECT_ROLES, projectRoleHelp, projectRoleLabels } from '@/lib/accessRules';
 
-const roleText: Record<ProjectRole, string> = { admin: 'Admin', qa: 'QA', viewer: 'Viewer' };
-const roleHelp: Record<ProjectRole, string> = {
-  admin: 'Manages members and roles; syncs in QAI Desktop',
-  qa: 'Syncs in QAI Desktop',
-  viewer: 'Views the project in QAI Cloud only',
-};
-const ROLES: ProjectRole[] = ['admin', 'qa', 'viewer'];
+// D106: Admin · Editor · Tester · Viewer.
+const roleText = projectRoleLabels;
+const roleHelp = projectRoleHelp;
+const ROLES = PROJECT_ROLES;
 
 /**
  * C.3 QAI Cloud › project › Members (16-cloud.md, BR-SYNC-15/16): who is in the project and their role. A project Admin
@@ -140,7 +138,7 @@ function AddMemberDialog({ memberIds, onClose, onAdd }: { memberIds: ID[]; onClo
   const users = useAsync(listWorkspaceUsers, []);
   const candidates = users.status === 'ready' ? users.data.filter((u) => !memberIds.includes(u.id)) : [];
   const [userId, setUserId] = useState('');
-  const [role, setRole] = useState<ProjectRole>('qa');
+  const [role, setRole] = useState<ProjectRole>('editor');
   const chosen = candidates.find((u) => u.id === userId) ?? candidates[0];
   return (
     <Dialog

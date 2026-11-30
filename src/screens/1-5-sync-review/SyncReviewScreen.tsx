@@ -46,6 +46,8 @@ export function SyncReviewScreen() {
   const sends = items.filter((i) => i.direction === 'send');
   const gets = items.filter((i) => i.direction === 'get');
   const unchosen = conflicts.filter((c) => !choices[c.key]).length;
+  // D106: library changes a Tester made here can't go up (a conflict can still Take cloud).
+  const refused = items.filter((i) => i.blocked && (i.direction === 'send' || choices[i.key] === 'keep_mine'));
   const sendsSomething = sends.length > 0 || status.resultsToSend > 0 || status.decisionsToSend > 0 || conflicts.some((c) => choices[c.key] === 'keep_mine');
   // Results and result decisions (D99) ride along with the items: shown as "+ 5 results · 2 result decisions".
   const extras = (results: number, decisions: number) => [results && plural(results, 'result'), decisions && decisionsText(decisions)].filter(Boolean).join(' · ');
@@ -82,6 +84,14 @@ export function SyncReviewScreen() {
         <p role="alert" className="flex items-start gap-2 rounded-card border border-cc-border bg-cc-fill px-4 py-2.5 text-cc-text">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {error}
+        </p>
+      )}
+
+      {refused.length > 0 && (
+        <p role="alert" className="flex items-start gap-2 rounded-card border border-cc-border bg-cc-fill px-4 py-2.5 text-cc-text">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          Your role in this project is Tester, so changes to the library can't be sent: {refused.map((i) => i.name).join(', ')}. Take cloud for each conflict, or ask a project
+          Admin to make you an Editor.
         </p>
       )}
 
@@ -152,10 +162,10 @@ export function SyncReviewScreen() {
                 )}
               </div>
               <p className="text-label font-normal text-text-muted" aria-live="polite">
-                {unchosen > 0 ? `Choose for ${plural(unchosen, 'conflict')} to sync.` : ''}
+                {unchosen > 0 ? `Choose for ${plural(unchosen, 'conflict')} to sync.` : refused.length > 0 ? `Your role can't send ${plural(refused.length, 'change')}.` : ''}
               </p>
               <BackLink button label="Cancel" />
-              <Button type="submit" variant="primary" icon={RefreshCw} disabled={unchosen > 0 || busy}>
+              <Button type="submit" variant="primary" icon={RefreshCw} disabled={unchosen > 0 || refused.length > 0 || busy}>
                 {busy ? 'Syncing…' : 'Sync'}
               </Button>
             </form>
@@ -280,9 +290,10 @@ function ConflictCard({ item, choice, onChoose }: { item: SyncReviewItem; choice
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-label text-text-muted">Which version stays?</legend>
         <label className={cn('flex cursor-pointer items-start gap-2 rounded-control border px-3 py-2', choice === 'keep_mine' ? 'border-accent bg-accent-soft' : 'border-border')}>
-          <input type="radio" name={name} checked={choice === 'keep_mine'} onChange={() => onChoose('keep_mine')} className="mt-1 h-4 w-4 accent-accent" />
+          <input type="radio" name={name} checked={choice === 'keep_mine'} disabled={item.blocked} onChange={() => onChoose('keep_mine')} className="mt-1 h-4 w-4 accent-accent" />
           <span>
             <span className="font-medium">Keep mine</span> – overwrite the cloud with your version
+            {item.blocked && <span className="block text-label font-normal text-text-muted">Not available: your role is Tester.</span>}
             {choice === 'keep_mine' && item.replaces.length > 0 && <span className="block text-label font-normal text-cc-text">This replaces changes by {item.replaces.join(' and ')}. They can bring them back from Sync history.</span>}
           </span>
         </label>

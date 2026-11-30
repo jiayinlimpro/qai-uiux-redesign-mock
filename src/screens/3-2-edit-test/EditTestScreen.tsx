@@ -22,6 +22,7 @@ import { plural } from '@/lib/format';
 import { browserLabels } from '@/lib/labels';
 import { EditorTestList } from './EditorTestList';
 import { runName } from '@/lib/syncRules';
+import { LibraryLockedNote } from '@/components/LibraryLockedNote';
 
 interface Data {
   suites: Suite[];
@@ -247,6 +248,7 @@ function EditorForm({ test, data, onSuiteCreated }: { test?: TestCase; data: Dat
           <h1 id="editor-title" className="text-h1">
             {test ? 'Edit test' : 'New test'}
           </h1>
+          <LibraryLockedNote className="mt-2" />
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={backTo} className={buttonClasses({ variant: 'ghost' })}>

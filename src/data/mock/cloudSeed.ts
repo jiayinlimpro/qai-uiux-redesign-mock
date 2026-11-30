@@ -51,8 +51,8 @@ export function createWorld(now: string = new Date().toISOString()): MockWorld {
           createdBy: NADIA,
           members: [
             { userId: NADIA, role: 'admin' },
-            { userId: SAM, role: 'qa' },
-            { userId: ALI, role: 'qa' },
+            { userId: SAM, role: 'editor' },
+            { userId: ALI, role: 'editor' },
             { userId: MEI, role: 'viewer' },
           ],
         },

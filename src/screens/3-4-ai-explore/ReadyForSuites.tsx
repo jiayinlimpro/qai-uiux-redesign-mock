@@ -16,6 +16,7 @@ import { browserLabels, validationLabels } from '@/lib/labels';
 import { plural } from '@/lib/format';
 import { moveBlockerLabels, moveBlockers, trayCounts, VALIDATION_STATUSES, type ValidationStatus } from '@/lib/exploreRules';
 import { cn } from '@/lib/utils';
+import { useLibraryLock } from '@/components/LibraryLockedNote';
 
 export const validationTone: Record<ValidationStatus, ChipTone> = { not_checked: 'neutral', checked: 'passed', needs_fixing: 'cc' };
 /** Validation status icons (D80): dashed circle = not checked yet, check = checked, wrench = needs fixing. */
@@ -42,6 +43,7 @@ export function ReadyForSuites({
   onChanged: () => void;
 }) {
   const [showDiscarded, setShowDiscarded] = useState(false);
+  const lock = useLibraryLock();
   const data = useAsync(
     async () => {
       const [tray, discarded, chats, library] = await Promise.all([listTrayCases(projectId), listDiscardedCases(projectId), listChats(projectId), listLibraryTests(projectId)]);
@@ -192,7 +194,7 @@ export function ReadyForSuites({
                 <Button size="sm" variant="inverse" icon={ArchiveX} onClick={() => void discard(selected.map((c) => c.id))}>
                   Discard
                 </Button>
-                <Button size="sm" variant="primary" icon={FolderInput} className="ml-1" onClick={() => void move()}>
+                <Button size="sm" variant="primary" icon={FolderInput} className="ml-1" onClick={() => void move()} disabled={lock.locked} title={lock.reason}>
                   Move to Suites
                 </Button>
               </>

@@ -123,6 +123,27 @@ describe('one Sync for the whole project (BR-SYNC-04..06, D95)', () => {
   });
 });
 
+describe('a Tester (scenario 12, D106)', () => {
+  beforeEach(async () => {
+    await api.applyDemoScenario(12);
+  });
+  it('runs, overrides and marks known issues; library changes are locked on the desktop', async () => {
+    expect((await api.listProjects()).find((p) => p.id === QC)!.cloud!.role).toBe('tester');
+    await expect(editTest('t-cnt-01', { title: 'Changed by a Tester' })).rejects.toThrow('Your role in this project is Tester');
+    await expect(api.createSuite(QC, '99 New', 'NEW')).rejects.toThrow('Tester');
+    const project = (await api.listProjects()).find((p) => p.id === QC)!;
+    await expect(api.updateProject({ ...project, settings: { ...project.settings, visualComparison: !project.settings.visualComparison } })).rejects.toThrow('Tester');
+    await api.updateProject({ ...project, defaultModel: 'gpt-4.1-mini' }); // this computer only: allowed
+    const acc = (await api.listAccounts(QC))[0]!;
+    await api.saveAccount({ ...acc }, 'my-own-password'); // entering your own password: allowed (D103)
+    await expect(api.saveAccount({ ...acc, username: 'someone.else' })).rejects.toThrow('Tester');
+    await api.markKnownIssue(['t-cnt-01'], { ticketRef: 'BUG-9' });
+    const s = await status();
+    expect(s.items.map((i) => [i.kind, i.direction, Boolean(i.blocked)])).toEqual([['suite', 'send', false]]); // a known issue mark may go up
+    await api.syncProject(QC);
+  });
+});
+
 describe('project settings: shared or this computer only (D104)', () => {
   it('visual comparison and AI limits sync; default model, headless, parallel and workers stay', async () => {
     const project = (await api.listProjects()).find((p) => p.id === QC)!;
@@ -356,11 +377,11 @@ describe('workspace, members and connecting (scenarios 7-9)', () => {
   it('scenario 7: Nadia creates an empty project and adds Sam; Sam connects Client HRMS: everything goes up as Sync #1', async () => {
     await api.applyDemoScenario(7);
     const cp = await api.createCloudProject('Client HRMS');
-    await api.addProjectMember(cp.id, 'u-sam', 'qa');
-    await expect(api.setProjectMemberRole(cp.id, 'u-nadia', 'qa')).rejects.toThrow('at least one Admin');
+    await api.addProjectMember(cp.id, 'u-sam', 'editor');
+    await expect(api.setProjectMemberRole(cp.id, 'u-nadia', 'editor')).rejects.toThrow('at least one Admin');
     await api.switchUser('u-sam');
     const options = await api.listConnectableCloudProjects();
-    expect(options.find((o) => o.id === cp.id)).toMatchObject({ empty: true, role: 'qa' });
+    expect(options.find((o) => o.id === cp.id)).toMatchObject({ empty: true, role: 'editor' });
     await api.connectProjectToCloud('p-hrms', cp.id);
     expect((await api.getSyncStatus('p-hrms', { refresh: true }))!.items).toEqual([]);
     const [first] = await api.getSyncHistory(cp.id);

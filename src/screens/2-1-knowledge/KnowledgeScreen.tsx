@@ -4,6 +4,7 @@ import { useAsync } from '@/app/hooks/useAsync';
 import { useProject } from '@/app/projectContext';
 import { SectionAnchors } from '@/components/SectionAnchors';
 import { DocumentsSection, SkillsSection } from './KnowledgeItemsSections';
+import { LibraryLockedNote } from '@/components/LibraryLockedNote';
 
 const anchors = [
   { id: 'documents', label: 'Documents' },
@@ -25,6 +26,7 @@ export function KnowledgeScreen() {
     <div className="mx-auto max-w-[1200px] px-6 py-6">
       <h1 className="text-h1">Knowledge</h1>
       <p className="text-text-muted">What the AI reads for this project. Each item can apply project-wide, to a suite, or to a test.</p>
+      <LibraryLockedNote className="mt-3" />
       <SectionAnchors label="Knowledge sections" anchors={anchors} />
 
       <div className="mt-5 flex flex-col gap-5">

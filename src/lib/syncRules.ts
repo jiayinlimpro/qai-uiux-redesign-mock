@@ -416,6 +416,13 @@ export function runCodeFor(name: string, taken: string[]): string {
   for (let n = 2; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 }
 
+/** D106: a suite whose only change is a Known issue mark (a Tester may send that). */
+export function onlyKnownIssueChanged(base: SuiteContent | undefined, here: SuiteContent | undefined): boolean {
+  if (!base || !here) return false;
+  const strip = (s: SuiteContent) => ({ ...s, tests: s.tests.map(({ knownIssue: _k, ...t }) => t) });
+  return contentHash('suite', strip(base) as SuiteContent) === contentHash('suite', strip(here) as SuiteContent);
+}
+
 /** BR-SYNC-11 (D98): who ran a run, as the Runs list shows it: "You" for this machine's runs, else the person. */
 export const ranByLabel = (run: Pick<Run, 'pulledAt' | 'ranBy'>): string => (isPulledRun(run) ? (run.ranBy ?? 'A teammate') : 'You');
 

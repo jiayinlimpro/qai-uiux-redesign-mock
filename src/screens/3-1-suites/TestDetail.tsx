@@ -30,6 +30,7 @@ import { TestDataTab } from './tabs/TestDataTab';
 import { VisualCheckTab } from './tabs/VisualCheckTab';
 import { HistoryTab } from './tabs/HistoryTab';
 import { KnownIssueDialog } from './KnownIssueDialog';
+import { LibraryLink, useLibraryLock } from '@/components/LibraryLockedNote';
 
 const tabs: { id: TestTab; label: string; icon: LucideIcon }[] = [
   { id: 'definition', label: 'Definition', icon: FileText },
@@ -58,6 +59,7 @@ export type SaveTest = (change: (t: TestCase) => TestCase) => Promise<TestCase>;
 /** 3.1 right pane: test detail (screens/04-suites.md). */
 export function TestDetail() {
   const project = useProject();
+  const lock = useLibraryLock();
   const s = useSuites();
   const navigate = useNavigate();
   const { testId = '' } = useParams();
@@ -168,11 +170,11 @@ export function TestDetail() {
             {suite?.name ?? 'Not in a suite'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Link to={to.editTest(project.id, test.id)} className={buttonClasses()}>
+            <LibraryLink to={to.editTest(project.id, test.id)} className={buttonClasses()}>
               <Pencil aria-hidden="true" />
               Edit
-            </Link>
-            <Button icon={Copy} onClick={() => void s.clone([test.id])}>
+            </LibraryLink>
+            <Button icon={Copy} onClick={() => void s.clone([test.id])} disabled={lock.locked} title={lock.reason}>
               Clone
             </Button>
             <Menu

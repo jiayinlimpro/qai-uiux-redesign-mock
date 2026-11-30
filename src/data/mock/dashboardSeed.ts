@@ -199,8 +199,8 @@ function retailHistory(w: MockWorld, now: Date): void {
     createdBy: NADIA,
     members: [
       { userId: NADIA, role: 'admin' },
-      { userId: ALI, role: 'qa' },
-      { userId: SAM, role: 'qa' },
+      { userId: ALI, role: 'editor' },
+      { userId: SAM, role: 'editor' },
       { userId: MEI, role: 'viewer' },
     ],
   });

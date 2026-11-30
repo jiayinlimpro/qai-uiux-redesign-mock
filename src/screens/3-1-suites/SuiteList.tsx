@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { useSuites } from './suitesContext';
 import { SuiteDialog } from '@/components/SuiteDialog';
 import { useDeleteSuite } from './SuiteDialogs';
+import { LibraryLink, LibraryLockedNote, useLibraryLock } from '@/components/LibraryLockedNote';
 
 /** Latest-status filter order (D80): worst first, so problems are one click away. */
 const FILTER_STATUSES: Status[] = ['failed', 'couldnt_complete', 'passed', 'not_run'];
@@ -31,6 +32,7 @@ const groupKey = (g: Pick<SuiteGroup, 'suite'>) => g.suite?.id ?? 'none';
 /** 3.1 left pane: header + selection actions, search + latest status filter (BR-LIST-01), tree with checkboxes (BR-LIST-02). */
 export function SuiteList() {
   const project = useProject();
+  const lock = useLibraryLock();
   const s = useSuites();
   const { testId: selectedId } = useParams();
   const tab = (useSearchParams()[0].get('tab') as TestTab | null) ?? undefined;
@@ -84,18 +86,19 @@ export function SuiteList() {
           <h1 className="text-h2">Suites</h1>
           {/* D80: New test is the primary action (last); Import is icon-only; New suite in between. Ticked tests get the bulk bar. */}
           <div className="flex gap-1.5">
-            <Link to={to.importTests(project.id)} className={buttonClasses({ size: 'sm', iconOnly: true })} aria-label="Import tests" title="Import">
+            <LibraryLink to={to.importTests(project.id)} className={buttonClasses({ size: 'sm', iconOnly: true })} aria-label="Import tests" title="Import">
               <Upload aria-hidden="true" />
-            </Link>
-            <Button size="sm" icon={FolderPlus} onClick={() => setSuiteDialog({})}>
+            </LibraryLink>
+            <Button size="sm" icon={FolderPlus} onClick={() => setSuiteDialog({})} disabled={lock.locked} title={lock.reason}>
               New suite
             </Button>
-            <Link to={to.newTest(project.id)} className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+            <LibraryLink to={to.newTest(project.id)} className={buttonClasses({ size: 'sm', variant: 'primary' })}>
               <Plus aria-hidden="true" />
               New test
-            </Link>
+            </LibraryLink>
           </div>
         </div>
+        <LibraryLockedNote className="mt-3 text-dense" />
         <div className="mt-3 flex flex-col gap-2.5">
           <SearchInput placeholder="Search by ID or title" value={filters.search} onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))} />
           <SegmentedControl

@@ -18,6 +18,7 @@ import type {
   KnowledgeItem,
   Mode,
   Project,
+  ProjectRole,
   Result,
   Run,
   Status,
@@ -41,10 +42,26 @@ export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
-import { latestResultsByStart, runName } from '@/lib/syncRules';
+import { latestResultsByStart, runName, toSettingsContent } from '@/lib/syncRules';
+import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
 export type { BugReport };
 export * from './cloud';
+
+/**
+ * D106: your role in this connected project can't change its library (a Tester). The real product's server refuses it;
+ * here the data layer does. Known issue marks, overrides, Looks fine and your own account passwords stay allowed.
+ */
+export class LibraryLockedError extends Error {
+  constructor(role: ProjectRole) {
+    super(`Your role in this project is ${projectRoleLabels[role]}: you can run tests, review results, override and mark known issues, but not change suites, tests, environments or knowledge. Ask a project Admin to make you an Editor.`);
+    this.name = 'LibraryLockedError';
+  }
+}
+function assertCanChangeLibrary(db: MockDb, projectId: ID): void {
+  const role = db.projects.find((p) => p.id === projectId)?.cloud?.role;
+  if (!canChangeLibrary(role)) throw new LibraryLockedError(role!);
+}
 
 export class NotFoundError extends Error {
   constructor(what: string, id: ID) {
@@ -324,7 +341,10 @@ export async function updateProject(project: Project): Promise<Project> {
   await delay();
   return structuredClone(
     mutate((db) => {
-      find(db.projects, project.id, 'Project');
+      const before = find(db.projects, project.id, 'Project');
+      // D106: environments, platforms and shared settings are library; the name, model and machine settings are yours.
+      const shared = (p: Project) => JSON.stringify([p.environments, p.platforms, toSettingsContent(p.settings)]);
+      if (shared(before) !== shared(project)) assertCanChangeLibrary(db, project.id);
       assertNameFree(db, project.name, project.id);
       const next = { ...structuredClone(project), name: project.name.trim() };
       const envIds = new Set(next.environments.map((e) => e.id));
@@ -529,6 +549,9 @@ export async function saveAccount(input: AccountInput, password?: string): Promi
   return structuredClone(
     mutate((db) => {
       const existing = input.id ? find(db.accounts, input.id, 'Account') : undefined;
+      // D106: entering your own password is always allowed; changing the account itself is library.
+      const sameAccount = existing && existing.role === input.role.trim() && existing.platformId === input.platformId && existing.environmentId === input.environmentId && existing.username === input.username.trim();
+      if (!sameAccount) assertCanChangeLibrary(db, input.projectId);
       const clash = duplicateAccount(db.accounts.filter((a) => a.projectId === input.projectId), { ...input, id: existing?.id });
       if (clash) throw new DuplicateAccountError();
       const id = existing?.id ?? newId('acc');
@@ -542,7 +565,7 @@ export async function saveAccount(input: AccountInput, password?: string): Promi
 export async function deleteAccount(accountId: ID): Promise<void> {
   await delay();
   mutate((db) => {
-    find(db.accounts, accountId, 'Account');
+    assertCanChangeLibrary(db, find(db.accounts, accountId, 'Account').projectId);
     db.accounts = db.accounts.filter((a) => a.id !== accountId);
     delete db.accountPasswords[accountId];
   });
@@ -571,6 +594,7 @@ export async function saveKnowledge(input: KnowledgeInput, file?: File | { name:
   await delay();
   return structuredClone(
     mutate((db) => {
+      assertCanChangeLibrary(db, input.projectId);
       const existing = input.id ? find(db.knowledge, input.id, 'Knowledge item') : undefined;
       const item: KnowledgeItem = {
         ...input,
@@ -587,7 +611,7 @@ export async function saveKnowledge(input: KnowledgeInput, file?: File | { name:
 export async function deleteKnowledge(itemId: ID): Promise<void> {
   await delay();
   mutate((db) => {
-    find(db.knowledge, itemId, 'Knowledge item');
+    assertCanChangeLibrary(db, find(db.knowledge, itemId, 'Knowledge item').projectId);
     db.knowledge = db.knowledge.filter((k) => k.id !== itemId);
     for (const t of db.tests) t.linkedKnowledge = t.linkedKnowledge.filter((id) => id !== itemId);
   });
@@ -602,6 +626,7 @@ export async function createSuite(projectId: ID, name: string, idPrefix: string)
   await delay();
   return structuredClone(
     mutate((db) => {
+      assertCanChangeLibrary(db, projectId);
       const errors = validateSuite({ name, idPrefix }, db.suites.filter((s) => s.projectId === projectId));
       if (errors.name || errors.idPrefix) throw new InvalidSuiteError(errors);
       const suite: Suite = { id: newId('suite'), projectId, name: name.trim(), idPrefix: idPrefix.trim() };
@@ -616,6 +641,7 @@ export async function renameSuite(suiteId: ID, name: string, idPrefix: string): 
   return structuredClone(
     mutate((db) => {
       const suite = find(db.suites, suiteId, 'Suite');
+      assertCanChangeLibrary(db, suite.projectId);
       const errors = validateSuite({ name, idPrefix }, db.suites.filter((s) => s.projectId === suite.projectId), suiteId);
       if (errors.name || errors.idPrefix) throw new InvalidSuiteError(errors);
       suite.name = name.trim();
@@ -628,7 +654,7 @@ export async function renameSuite(suiteId: ID, name: string, idPrefix: string): 
 export async function deleteSuite(suiteId: ID): Promise<void> {
   await delay();
   mutate((db) => {
-    find(db.suites, suiteId, 'Suite');
+    assertCanChangeLibrary(db, find(db.suites, suiteId, 'Suite').projectId);
     if (db.tests.some((t) => t.suiteId === suiteId && isLibraryTest(t))) throw new SuiteNotEmptyError();
     db.suites = db.suites.filter((s) => s.id !== suiteId);
   });
@@ -667,7 +693,10 @@ export async function getTest(testId: ID): Promise<TestCase> {
 export async function saveTest(test: TestCase): Promise<TestCase> {
   await delay();
   return structuredClone(
-    mutate((db) => applySave(db, test)),
+    mutate((db) => {
+      assertCanChangeLibrary(db, find(db.tests, test.id, 'Test').projectId);
+      return applySave(db, test);
+    }),
   );
 }
 /** Version and script follow from what changed (shared by saveTest and import Update). */
@@ -699,6 +728,7 @@ export async function createTest(input: NewTestInput): Promise<TestCase> {
   await delay();
   return structuredClone(
     mutate((db) => {
+      assertCanChangeLibrary(db, input.projectId);
       if (input.steps.every((s) => !s.trim())) throw new Error('A test needs at least one step.');
       assertTestIdFree(db, input.projectId, input.testId);
       const now = new Date().toISOString();
@@ -736,6 +766,7 @@ export async function cloneTests(testIds: ID[]): Promise<TestCase[]> {
       const now = new Date().toISOString();
       return testIds.map((id) => {
         const original = findLibraryTest(db, id);
+        assertCanChangeLibrary(db, original.projectId);
         const suite = original.suiteId ? find(db.suites, original.suiteId, 'Suite') : null;
         const taken = libraryOf(db, original.projectId).map((t) => t.testId);
         const copy = cloneTestCase(original, newId('t'), nextTestId(prefixOf(suite), taken), now);
@@ -753,6 +784,7 @@ export async function moveTests(testIds: ID[], suiteId: ID | null): Promise<Test
       const suite = suiteId ? find(db.suites, suiteId, 'Suite') : null;
       return testIds.map((id) => {
         const t = findLibraryTest(db, id);
+        assertCanChangeLibrary(db, t.projectId);
         const taken = libraryOf(db, t.projectId).filter((x) => x.id !== t.id).map((x) => x.testId);
         t.testId = idAfterMove(t, suite, taken);
         t.suiteId = suiteId;
@@ -771,6 +803,7 @@ export async function deleteTests(testIds: ID[]): Promise<TestCase[]> {
     mutate((db) => {
       const ids = new Set(testIds);
       const removed = db.tests.filter((t) => ids.has(t.id));
+      for (const t of removed) assertCanChangeLibrary(db, t.projectId);
       db.tests = db.tests.filter((t) => !ids.has(t.id));
       return removed;
     }),
@@ -783,6 +816,7 @@ export async function restoreTests(tests: TestCase[]): Promise<TestCase[]> {
     mutate((db) =>
       tests.map((t) => {
         if (db.tests.some((x) => x.id === t.id)) return find(db.tests, t.id, 'Test');
+        assertCanChangeLibrary(db, t.projectId);
         const suite = t.suiteId ? (db.suites.find((x) => x.id === t.suiteId) ?? null) : null;
         const taken = libraryOf(db, t.projectId).map((x) => x.testId);
         const restored: TestCase = {
@@ -908,6 +942,7 @@ export async function importCommit(projectId: ID, file: File, duplicateChoice: I
   const { parsed } = await readPlanInput(projectId, file);
   if (!parsed.header.some((h) => normaliseHeader(h) === 'task_content')) throw new InvalidFileError('The file has no task_content column.');
   return mutate((db) => {
+    assertCanChangeLibrary(db, projectId);
     const suites = db.suites.filter((x) => x.projectId === projectId);
     const plan = planImport(parsed.rows, libraryOf(db, projectId), suites, duplicateChoice);
     const suiteIdByName = new Map(suites.map((x) => [x.name.toLowerCase(), x.id]));
@@ -1418,6 +1453,7 @@ export async function moveToSuites(testIds: ID[]): Promise<MoveToSuitesResult> {
       const at = new Date().toISOString();
       for (const id of testIds) {
         const c = findCase(db, id, 'tray');
+        assertCanChangeLibrary(db, c.projectId);
         const reasons = moveBlockers(c);
         if (reasons.length) {
           out.blocked.push({ testId: c.id, title: c.title, reasons: reasons.map((r) => moveBlockerLabels[r]) });

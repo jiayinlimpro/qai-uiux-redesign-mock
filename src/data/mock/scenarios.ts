@@ -93,6 +93,12 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     description: 'Omar is a Workspace viewer: he sees every cloud project read-only without being a member of any, and cannot sync or manage members.',
     open: { userId: OMAR, screen: 'cloud' },
   },
+  {
+    id: 12,
+    title: 'A Tester runs and reviews',
+    description: "Ali is a Tester in qcfixer.com: he can run tests, override results and mark known issues, but changing suites, tests, environments or knowledge is locked on his computer.",
+    open: { userId: ALI, screen: 'projects' },
+  },
 ];
 
 const minutesAgo = (now: Date, min: number) => new Date(now.getTime() - min * 60_000).toISOString();
@@ -322,8 +328,8 @@ function addHrmsCloudProject(w: MockWorld, at: string): ID {
     createdBy: NADIA,
     members: [
       { userId: NADIA, role: 'admin' },
-      { userId: SAM, role: 'qa' },
-      { userId: ALI, role: 'qa' },
+      { userId: SAM, role: 'editor' },
+      { userId: ALI, role: 'editor' },
       { userId: MEI, role: 'viewer' },
     ],
   });
@@ -421,6 +427,12 @@ export function buildScenario(id: number, now: Date = new Date(), keepSettings?:
     case 10:
       aliPushesNewFailure(w, now);
       break;
+    case 12: {
+      // D106: Ali becomes a Tester in qcfixer.com.
+      const m = w.cloud.projects.find((p) => p.id === 'cp-qcfixer')?.members.find((x) => x.userId === ALI);
+      if (m) m.role = 'tester';
+      break;
+    }
   }
   // The person it opens as sees a fresh status (offline: the last known one stays).
   const opener = desktopOf(w, scenario.open.userId);

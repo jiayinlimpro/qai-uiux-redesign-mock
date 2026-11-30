@@ -5,6 +5,7 @@ import { useProject } from '@/app/projectContext';
 import { SectionAnchors } from '@/components/SectionAnchors';
 import { PlatformsEnvironmentsSection } from './PlatformsEnvironmentsSection';
 import { AccountsSection } from './AccountsSection';
+import { LibraryLockedNote } from '@/components/LibraryLockedNote';
 
 const anchors = [
   { id: 'platforms-environments', label: 'Platforms and environments' },
@@ -26,6 +27,7 @@ export function EnvironmentsScreen() {
     <div className="mx-auto max-w-[1200px] px-6 py-6">
       <h1 className="text-h1">Environments</h1>
       <p className="text-text-muted">Where this project's tests run, and the accounts they log in with.</p>
+      <LibraryLockedNote className="mt-3" />
       <SectionAnchors label="Environments sections" anchors={anchors} />
 
       <div className="mt-5 flex flex-col gap-5">

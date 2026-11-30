@@ -32,6 +32,7 @@ import { decisionDiff, decisionKeys, mergeResultDecisions } from '@/lib/resultRu
 import {
   NO_SUITE_ID,
   NO_SUITE_NAME,
+  onlyKnownIssueChanged,
   changeOf,
   contentHash,
   itemKey,
@@ -92,7 +93,14 @@ export class SyncChangedError extends Error {
 
 /** BR-SYNC-15: the person's role in a cloud project (undefined = not a member). */
 export const roleIn = (w: MockWorld, cloudProjectId: ID, userId: ID) => w.cloud.projects.find((p) => p.id === cloudProjectId)?.members.find((m) => m.userId === userId)?.role;
-/** BR-SYNC-15: Admin and QA sync; a Viewer only views in QAI Cloud. */
+/** D106: a change a Tester changed the library with can't be sent; scripts (recorded by runs) and Known issue marks can. */
+export class RoleCannotSendError extends Error {
+  constructor(names: string[]) {
+    super(`Your role in this project is Tester, so these changes can't be sent: ${names.join(', ')}. Choose Take cloud for them, or ask a project Admin to make you an Editor.`);
+    this.name = 'RoleCannotSendError';
+  }
+}
+/** BR-SYNC-15: Admin, Editor and Tester sync; a Viewer only views in QAI Cloud. */
 export const canSync = (w: MockWorld, cloudProjectId: ID, userId: ID) => canSyncAs(roleIn(w, cloudProjectId, userId));
 function assertCanSync(w: MockWorld, cloudProjectId: ID, userId: ID): void {
   if (!canSync(w, cloudProjectId, userId)) throw new NoSyncRoleError();
@@ -217,6 +225,11 @@ export function checkCloud(w: MockWorld, userId: ID, projectId: ID, now: string)
   if (db.offline) throw new OfflineError();
   const ctx = cloudNames(w, cp.cloudProjectId);
   const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === cp.cloudProjectId).map((r) => r.id));
+  // D106: the desktop keeps your role from the last check (it locks library editing for a Tester).
+  const project = db.projects.find((p) => p.id === projectId);
+  const role = roleIn(w, cp.cloudProjectId, userId);
+  if (project?.cloud) project.cloud = { ...project.cloud, ...(role ? { role } : {}) };
+  if (project?.cloud && !role) delete project.cloud.role;
   const check: CloudCheck = {
     at: now,
     heads: [...cloudHeads(w, cp.cloudProjectId).entries()].map(([key, r]) => ({
@@ -275,6 +288,7 @@ export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSync
   const heads = new Map((check?.heads ?? []).map((h) => [h.key, h]));
   const keys = [...new Set([...local.keys(), ...Object.keys(sync.items), ...heads.keys()])];
   const ctx = localNames(db, projectId);
+  const tester = roleIn(w, project.cloud.cloudProjectId, userId) === 'tester';
   const items = keys.flatMap((key): SyncItem[] => {
     const { kind, itemId } = parseItemKey(key);
     const here = local.get(key)?.content;
@@ -288,6 +302,8 @@ export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSync
     // BR-SYNC-18: a script never conflicts: the newest recording wins; a removal (steps changed) wins over a recording.
     if (direction === 'conflict' && kind === 'script') direction = scriptDirection(here as ScriptContent | undefined, { removed: Boolean(head?.deleted), ...(head?.recordedAt ? { recordedAt: head.recordedAt } : {}) });
     if (kind === 'script' && direction === 'send' && !here) return []; // a computer never sends a script removal
+    // D106: a Tester sends scripts and Known issue marks, never other library changes.
+    const blocked = tester && (direction === 'send' || direction === 'conflict') && kind !== 'script' && !(kind === 'suite' && onlyKnownIssueChanged(entry?.base as SuiteContent | undefined, here as SuiteContent | undefined));
     const cloudChange: SyncItem['change'] = head?.deleted ? 'removed' : entry ? 'changed' : 'added';
     const change = direction === 'get' ? cloudChange : (changeOf(kind, entry?.base, here) ?? 'changed');
     const name = here ? itemName(kind, here, ctx) : (head?.name ?? (entry ? itemName(kind, entry.base, ctx) : 'An item'));
@@ -302,6 +318,7 @@ export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSync
         change,
         ...(direction === 'conflict' ? { cloudChange } : {}),
         ...(head && direction !== 'send' ? { cloud: { by: head.by, at: head.at, sync: head.sync } } : {}),
+        ...(blocked ? { blocked: true } : {}),
       },
     ];
   });
@@ -567,6 +584,8 @@ export function syncProject(
   const heads = cloudHeads(w, cp.cloudProjectId);
   const incoming = status.items.filter((i) => i.direction === 'get' || (i.direction === 'conflict' && resolutions[i.key] === 'take_cloud'));
   const outgoing = status.items.filter((i) => i.direction === 'send' || (i.direction === 'conflict' && resolutions[i.key] === 'keep_mine'));
+  const refused = outgoing.filter((i) => i.blocked);
+  if (refused.length) throw new RoleCannotSendError(refused.map((i) => i.name));
 
   // Get: the cloud's content here; this computer is then based on it.
   applyAll(

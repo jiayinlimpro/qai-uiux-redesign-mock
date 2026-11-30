@@ -10,6 +10,7 @@ import { to } from '@/app/routes';
 import { formatDate } from '@/lib/format';
 import { canOverride, failureHeadline, hasBugReport, latestOverride, resultKnownIssue, versionLine, type ResultRow } from '@/lib/resultRules';
 import { Menu } from '@/components/ui/menu';
+import { LibraryLink } from '@/components/LibraryLockedNote';
 import { runName } from '@/lib/syncRules';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
@@ -96,10 +97,10 @@ export function ResultDetail({
               </Button>
             )}
             {test && !all && (
-              <Link to={to.editTest(projectId, test.id, r?.id)} className={buttonClasses()}>
+              <LibraryLink to={to.editTest(projectId, test.id, r?.id)} className={buttonClasses()}>
                 <Pencil aria-hidden="true" />
                 Edit test
-              </Link>
+              </LibraryLink>
             )}
             {r && canOverride(r) && !all && (
               <Button icon={ShieldCheck} onClick={onOverride}>

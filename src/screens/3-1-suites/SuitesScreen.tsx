@@ -18,6 +18,7 @@ import { plural } from '@/lib/format';
 import { SuitesContext, type SuitesContextValue } from './suitesContext';
 import { SuiteList } from './SuiteList';
 import { MoveDialog } from './MoveDialog';
+import { LibraryLink, useLibraryLock } from '@/components/LibraryLockedNote';
 
 /**
  * 3.1 Suites (screens/04-suites.md): the test library. Master–detail with a draggable split (BR-LIST-05).
@@ -25,6 +26,7 @@ import { MoveDialog } from './MoveDialog';
  */
 export function SuitesScreen() {
   const project = useProject();
+  const lock = useLibraryLock();
   const data = useAsync(
     async () => {
       const [suites, tests, latest, runs, knowledge] = await Promise.all([
@@ -118,15 +120,15 @@ export function SuitesScreen() {
           <h1 className="text-h2">No tests yet</h1>
           <p className="mt-1 text-text-muted">Bring in your test cases, write one, or let the AI propose tests by exploring your platform.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link to={to.importTests(project.id)} className={buttonClasses()}>
+            <LibraryLink to={to.importTests(project.id)} className={buttonClasses()}>
               <Upload aria-hidden="true" />
               Import
-            </Link>
-            <Link to={to.newTest(project.id)} className={buttonClasses()}>
+            </LibraryLink>
+            <LibraryLink to={to.newTest(project.id)} className={buttonClasses()}>
               <Plus aria-hidden="true" />
               New test
-            </Link>
-            <Button icon={FolderPlus} onClick={() => setCreatingSuite(true)}>
+            </LibraryLink>
+            <Button icon={FolderPlus} onClick={() => setCreatingSuite(true)} disabled={lock.locked} title={lock.reason}>
               New suite
             </Button>
             <Link to={to.explore(project.id)} className={buttonClasses({ variant: 'primary' })}>

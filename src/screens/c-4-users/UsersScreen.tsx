@@ -128,7 +128,7 @@ export function UsersScreen() {
             <span className="font-medium text-text">{workspaceRoleLabels[r]}</span>: {roleHelp[r]}.
           </li>
         ))}
-        <li>What someone can do inside a project (Admin, QA, Viewer) is set in that project's Members.</li>
+        <li>What someone can do inside a project (Admin, Editor, Tester, Viewer) is set in that project's Members.</li>
         <li>
           <span className="font-medium text-text">Run code</span>: names this person's runs in connected projects (Run ST-12), so a run has one name on every computer.
         </li>

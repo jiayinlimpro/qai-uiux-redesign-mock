@@ -15,7 +15,8 @@ export interface Project { id: ID; name: string; createdAt: string; defaultModel
   environments: Environment[];            // ordered, user-named
   platforms: Platform[];
   settings: ProjectSettings;
-  cloud?: { cloudProjectId: ID; name: string; connectedAt: string } }   // D91: connected to this cloud project (BR-SYNC-01, BR-SYNC-17)
+  cloud?: { cloudProjectId: ID; name: string; connectedAt: string;   // D91: connected to this cloud project (BR-SYNC-01, BR-SYNC-17)
+    role?: ProjectRole } }              // D106: your role in it, as of the last check of the cloud
 export interface Environment { id: ID; name: string }                 // "Dev", "UAT", "SIT"...
 export interface Platform { id: ID; name: string; urls: Record<ID /*environmentId*/, string | null> }
 export interface ProjectSettings { visualComparison: boolean; browserExtensionPath?: string;
@@ -134,7 +135,8 @@ export type ChatMessage =
 export type WorkspaceRole = 'admin'|'viewer'|'member';
 export interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole;
   runCode: string }   // D105: the prefix of this person's run names in connected projects ("ST" → "Run ST-12"); unique in the workspace
-export type ProjectRole = 'admin'|'qa'|'viewer';
+/** D106: Admin (members, roles, everything) · Editor (changes the library, syncs) · Tester (runs, reviews, overrides, known issues; no library changes) · Viewer (QAI Cloud only). */
+export type ProjectRole = 'admin'|'editor'|'tester'|'viewer';
 export interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
 /** A test as it travels: synced fields only (BR-SYNC-01). Linked knowledge by id: knowledge syncs too (D95). */
 export type SyncedTest = Pick<TestCase, 'id'|'testId'|'title'|'description'|'preconditions'|'steps'|'expectedResult'|'expectedKeywords'
@@ -185,6 +187,8 @@ export interface SyncItem {
   cloudChange?: 'added'|'changed'|'removed';
   /** get / conflict: the newest cloud change of this item. */
   cloud?: { by: string; at: string; sync: number };
+  /** D106: a change your role can't send (a Tester changed the library here); only Take cloud resolves it. */
+  blocked?: boolean;
 }
 /** D95: sync status of a connected project, as of the last check (offline: the last known one). */
 export interface ProjectSyncStatus {

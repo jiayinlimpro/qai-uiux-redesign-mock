@@ -45,7 +45,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **Sync #n** | One sync that sent something, numbered per project, with who, when and an optional note. | BR-SYNC-05. Not "revision" (retired); test cases keep versions (v3). |
 | **Sync history** | Every Sync #n of a project with what it changed; Bring this version back (QAI Desktop). | BR-SYNC-16. |
 | **Conflict** | You and a teammate changed the same item (a suite, environment, platform, account or knowledge item). Resolved per item in the sync review: Keep mine or Take cloud. | BR-SYNC-13. |
-| **Member** / **Role** | A person in a cloud project, with the role **Admin**, **QA** or **Viewer**. | BR-SYNC-15. |
+| **Member** / **Role** | A person in a cloud project, with the role **Admin**, **Editor**, **Tester** or **Viewer** (D106). Editor changes the library; Tester runs, reviews and decides on results but cannot change the library. | BR-SYNC-15. |
 | **Workspace role** | What someone is in the whole workspace: **Workspace admin** (manages users, creates cloud projects, sees every project), **Workspace viewer** (sees every project read-only, for management) or **Member** (sees only the projects they are in). | BR-SYNC-15, D97. A workspace role alone never syncs. |
 
 ## Never use in the UI (legacy terms → new term)

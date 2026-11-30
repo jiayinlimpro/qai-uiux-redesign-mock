@@ -21,6 +21,7 @@ import { runName, runShortName } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
 import { scopeWithCount } from '@/lib/runPlan';
 import { lastCompletedRun, needsAttention, notInASuiteCount, pauseReasonText, recentRuns, resumeBannerText, runToResume, suiteRows, totalCounts } from '@/lib/overviewRules';
+import { LibraryLink } from '@/components/LibraryLockedNote';
 
 /** A standalone "go somewhere" link: violet, medium weight, with an arrow (D80). */
 const goClass = 'inline-flex items-center gap-1 font-medium text-accent hover:underline [&_svg]:size-4';
@@ -126,14 +127,14 @@ export function OverviewScreen() {
           </ul>
         </div>
         <div className="flex gap-2">
-          <Link to={to.importTests(project.id)} className={buttonClasses()}>
+          <LibraryLink to={to.importTests(project.id)} className={buttonClasses()}>
             <Upload aria-hidden="true" />
             Import
-          </Link>
-          <Link to={to.newTest(project.id)} className={buttonClasses()}>
+          </LibraryLink>
+          <LibraryLink to={to.newTest(project.id)} className={buttonClasses()}>
             <Plus aria-hidden="true" />
             New test
-          </Link>
+          </LibraryLink>
           <Button variant="primary" icon={Play} disabled={tests.length === 0} onClick={() => setRunning(tests.map((t) => t.id))}>
             Run…
           </Button>

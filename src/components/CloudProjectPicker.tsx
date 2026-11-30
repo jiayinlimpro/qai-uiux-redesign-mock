@@ -7,9 +7,9 @@ import { Dialog } from '@/components/ui/dialog';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { errorText } from '@/components/StatusLine';
 import { useAsync } from '@/app/hooks/useAsync';
+import { projectRoleLabels } from '@/lib/accessRules';
 import { cn } from '@/lib/utils';
 
-const roleText = { admin: 'Admin', qa: 'QA', viewer: 'Viewer' } as const;
 
 /**
  * BR-SYNC-17 (16-cloud.md § Connecting projects): pick a cloud project you can sync with.
@@ -90,7 +90,7 @@ export function CloudProjectPicker({
                         <span className="min-w-0 flex-1">
                           <span className="block font-medium">{o.name}</span>
                           <span className="block text-label font-normal text-text-muted">
-                            Your role: {roleText[o.role]} · {o.empty ? 'Empty' : 'Has content'}
+                            Your role: {projectRoleLabels[o.role]} · {o.empty ? 'Empty' : 'Has content'}
                             {taken && ` · On this computer as ${o.connectedHere}`}
                           </span>
                         </span>
