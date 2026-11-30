@@ -37,7 +37,7 @@ describe('overrideResult (BR-ACTION-01, BR-STATUS-05)', () => {
     expect(r.reason).toBeUndefined();
     expect(r.aiVerdict).toEqual({ status: 'failed', reason: 'needs_confirmation', confidence: 'high' });
     expect(r.overrides).toHaveLength(1);
-    expect(r.overrides![0]).toMatchObject({ status: 'passed', reason: 'PM confirmed', proofName: 'p.png', by: 'Jia Yin' });
+    expect(r.overrides![0]).toMatchObject({ status: 'passed', reason: 'PM confirmed', proofName: 'p.png', by: 'Sam Tan' });
     expect((await api.listResults('run-12', { status: 'failed' })).length).toBe(7);
     // D62: a second override is added to the history; the newest applies.
     const again = await api.overrideResult('res-12-cnt-04', { status: 'failed', reason: 'PM changed their mind', proofName: 'q.png' });
@@ -51,7 +51,7 @@ describe('overrideResult (BR-ACTION-01, BR-STATUS-05)', () => {
 describe('markKnownIssue (BR-ACTION-02, BR-STATUS-06)', () => {
   it('marks tests with who and when; no new version; results keep their status', async () => {
     const [t] = await api.markKnownIssue(['t-abt-03'], { note: ' Reported ', ticketRef: 'CU-1' });
-    expect(t!.knownIssue).toMatchObject({ note: 'Reported', ticketRef: 'CU-1', by: 'Jia Yin' });
+    expect(t!.knownIssue).toMatchObject({ note: 'Reported', ticketRef: 'CU-1', by: 'Sam Tan' });
     expect(t!.version).toBe(1);
     expect((await api.getResult('res-12-abt-03')).status).toBe('failed');
   });
@@ -80,10 +80,11 @@ describe('buildBugReport (BR-ACTION-03)', () => {
 describe('dismissVisualFlag (D59)', () => {
   it('Looks fine stores who and when, keeps the change, drops it from the count; Undo restores', async () => {
     const r = await api.dismissVisualFlag('res-12-nav-01', 2, true);
-    expect(r.steps[1]!.visual).toMatchObject({ changedAreas: 3, dismissed: { by: 'Jia Yin' } });
+    expect(r.steps[1]!.visual).toMatchObject({ changedAreas: 3, dismissed: { by: 'Sam Tan' } });
     expect(r.flags.visualChanges).toBeUndefined();
     const u = await api.dismissVisualFlag('res-12-nav-01', 2, false);
     expect(u.steps[1]!.visual!.dismissed).toBeUndefined();
+    expect(u.steps[1]!.visual!.reopened).toMatchObject({ by: 'Sam Tan' });
     expect(u.flags.visualChanges).toBe(3);
   });
 });

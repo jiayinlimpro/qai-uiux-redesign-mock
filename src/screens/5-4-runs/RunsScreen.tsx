@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, History, ListChecks, Play } from 'lucide-react';
+import { ArrowRight, Eye, History, ListChecks, Play, UserRound } from 'lucide-react';
 import { listResults, listRuns, listLibraryTests, resumeRun, subscribeRun } from '@/data/api';
 import type { ID, Result, Run } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
+import { FilterSelect } from '@/components/ui/field';
 import { Table, Td, Th, Tr } from '@/components/ui/table';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { StatusCountsCompact } from '@/components/StatusCountChips';
@@ -16,21 +17,26 @@ import { to } from '@/app/routes';
 import { formatCost, formatDuration, formatStarted } from '@/lib/format';
 import { scopeWithCount } from '@/lib/runPlan';
 import { countRunStatuses } from '@/lib/status';
+import { isPulledRun, ranByLabel, ranByOptions, runName } from '@/lib/syncRules';
 
 
-/** 5.4 Runs list (screens/06-runs.md). Counts come from the results (CLAUDE.md rule 5). */
+/**
+ * 5.4 Runs list (screens/06-runs.md). Counts come from the results (CLAUDE.md rule 5). D98: teammates' runs that came
+ * with a sync are listed too, with Ran by and a filter; they have no number here (run numbers are per computer).
+ */
 export function RunsScreen() {
   const project = useProject();
   const navigate = useNavigate();
   const data = useAsync(
     async () => {
-      const runs = await listRuns(project.id);
+      const runs = await listRuns(project.id, { includeTeammates: true }); // D98: everyone's runs (BR-SYNC-11)
       const results = await Promise.all(runs.map(async (r) => [r.id, await listResults(r.id)] as const));
       return { runs, results: new Map(results) };
     },
     [project.id],
   );
   const [newRun, setNewRun] = useState<string[] | null>(null);
+  const [ranBy, setRanBy] = useState('all');
   const [error, setError] = useState<string | null>(null);
 
   // Live: running runs update their row from the run events (progress, duration, cost, results), without reloading the list.
@@ -63,7 +69,9 @@ export function RunsScreen() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-h1">Runs</h1>
-          <p className="text-text-muted">Every execution, with the exact test versions it used.</p>
+          <p className="text-text-muted">
+            Every execution, with the exact test versions it used.{project.cloud ? ' Teammates’ runs arrive when you sync.' : ''}
+          </p>
         </div>
         <Button variant="primary" icon={Play} onClick={() => void openNewRun()}>
           New run
@@ -91,11 +99,24 @@ export function RunsScreen() {
             Select tests in Suites to run them.
           </EmptyState>
         )}
+        {data.status === 'ready' && data.data.runs.some(isPulledRun) && (
+          <div className="mb-3 flex items-center gap-3">
+            <FilterSelect label="Ran by" icon={UserRound} active={ranBy !== 'all'} value={ranBy} onChange={(e) => setRanBy(e.target.value)}>
+              <option value="all">Everyone ({data.data.runs.length})</option>
+              {ranByOptions(data.data.runs).map((o) => (
+                <option key={o.label} value={o.label}>
+                  {o.label} ({o.count})
+                </option>
+              ))}
+            </FilterSelect>
+          </div>
+        )}
         {data.status === 'ready' && data.data.runs.length > 0 && (
           <Table dense>
             <thead>
               <tr>
                 <Th>Run</Th>
+                <Th>Ran by</Th>
                 <Th>Started</Th>
                 <Th>Scope</Th>
                 <Th>Environment</Th>
@@ -109,7 +130,7 @@ export function RunsScreen() {
               </tr>
             </thead>
             <tbody>
-              {data.data.runs.map((loaded) => {
+              {data.data.runs.filter((r) => ranBy === 'all' || ranByLabel(r) === ranBy).map((loaded) => {
                 const run = liveRuns.get(loaded.id) ?? loaded;
                 const base = data.data.results.get(run.id) ?? [];
                 const seen = new Set(base.map((r) => r.id));
@@ -117,10 +138,18 @@ export function RunsScreen() {
                 return (
                   <Tr key={run.id}>
                     <Td>
-                      <Link to={to.run(project.id, run.id)} className="font-semibold tabular-nums text-accent hover:underline">
-                        #{run.number}
-                      </Link>
+                      {isPulledRun(run) ? (
+                        <span className="text-text-muted" title="A teammate's run: run numbers are per computer">
+                          <span aria-hidden="true">–</span>
+                          <span className="sr-only">No number (a teammate's run)</span>
+                        </span>
+                      ) : (
+                        <Link to={to.run(project.id, run.id)} className="font-semibold tabular-nums text-accent hover:underline">
+                          #{run.number}
+                        </Link>
+                      )}
                     </Td>
+                    <Td className="whitespace-nowrap">{ranByLabel(run)}</Td>
                     <Td className="whitespace-nowrap text-text-muted">{formatStarted(run.startedAt)}</Td>
                     <Td>
                       {scopeWithCount(run.scopeLabel, run.progress.total)}
@@ -155,7 +184,7 @@ export function RunsScreen() {
                         </Button>
                       ) : (
                         <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
-                          Open<span className="sr-only"> run #{run.number}</span>
+                          Open<span className="sr-only"> {runName(run)}</span>
                           <ArrowRight aria-hidden="true" />
                         </Link>
                       )}

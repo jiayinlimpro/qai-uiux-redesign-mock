@@ -20,7 +20,7 @@ function countsText(c: StatusCounts): string {
 }
 
 /** Hover tooltip that follows the pointer inside a relative container. Visual only: the same data is in text. */
-function useHoverTip() {
+export function useHoverTip() {
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const bind = (text: string) => ({
     onMouseMove: (e: MouseEvent<Element>) => {
@@ -124,7 +124,7 @@ export function PassRateDonut({ counts }: { counts: StatusCounts }) {
 }
 
 /** Status by suite: one stacked bar per Suites-table row, on one shared scale; value at the bar's end. */
-export function SuiteStatusBars({ rows }: { rows: SuiteRow[] }) {
+export function SuiteStatusBars({ rows }: { rows: Pick<SuiteRow, 'suite' | 'name' | 'testIds' | 'counts'>[] }) {
   const max = barScale(rows);
   const [bind, tip] = useHoverTip();
   return (
@@ -134,7 +134,7 @@ export function SuiteStatusBars({ rows }: { rows: SuiteRow[] }) {
         {rows.map((r) => {
           const drawn = drawnCount(r.counts);
           return (
-            <li key={r.suite?.id ?? 'not-in-a-suite'} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] items-center gap-3">
+            <li key={r.suite?.id ?? r.name} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] items-center gap-3">
               <span className="truncate" title={r.name}>
                 {r.name}
                 <span className="sr-only">: {countsText(r.counts)}</span>

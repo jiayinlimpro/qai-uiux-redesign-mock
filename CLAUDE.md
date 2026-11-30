@@ -18,6 +18,7 @@ There is **no test engine** in this repo: no browser automation, no AI calls.
 - Tailwind CSS with design tokens from `docs/08-design-system.md`; shadcn/ui-style components copied into `src/components/ui`
 - Icons: lucide-react (stroke icons). No emoji anywhere in the UI.
 - Runs in the browser. Must stay Electron-compatible: no server, no Node APIs in UI code.
+- QAI Cloud (D91, `docs/16-cloud.md`) will have a server in the real product; the prototype fakes it behind `data/api.ts` like everything else.
 
 ## Folder structure (create and keep it)
 ```
@@ -57,6 +58,7 @@ src/
 | Data / api | `docs/07-data-model.md` |
 | Styling | `docs/08-design-system.md` |
 | What to build next | `docs/11-build-plan.md` |
+| Cloud sync / QAI Cloud | `docs/16-cloud.md` + BR-SYNC (dashboard: § Dashboard + BR-DASH) |
 
 ## Commands
 - `npm install` · `npm run dev` · `npm run build` · `npm run test` (Vitest for `src/lib`)

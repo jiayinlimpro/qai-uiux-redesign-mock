@@ -1,0 +1,485 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import * as api from './api';
+import { getDb, getWorld, mutate, resetMockDb, setMockLatency } from './mock/store';
+
+beforeEach(() => resetMockDb());
+setMockLatency(0);
+
+const QC = 'p-qcfixer';
+const CNT = 'suite-9';
+const status = async () => (await api.getSyncStatus(QC, { refresh: true }))!;
+const byDirection = async () => {
+  const s = await status();
+  // Scripts (D98) are checked on their own; these lists are suites, environments and knowledge.
+  const of = (d: 'send' | 'get' | 'conflict') => s.items.filter((i) => i.direction === d && i.kind !== 'script').map((i) => i.name).sort();
+  return { send: of('send'), get: of('get'), conflict: of('conflict'), s };
+};
+const editTest = async (id: string, change: Record<string, unknown>) => api.saveTest({ ...(await api.getTest(id)), ...change });
+
+describe('default world (scenario 1, D91, D95)', () => {
+  it('Sam and Ali are up to date: suites, environments, platforms, accounts and knowledge all synced', async () => {
+    const s = await status();
+    expect(s).toMatchObject({ items: [], resultsToSend: 0, resultsToGet: 0, decisionsToSend: 0, decisionsToGet: 0, canSync: true });
+    const kinds = new Set(getWorld().cloud.revisions.filter((r) => r.cloudProjectId === 'cp-qcfixer').map((r) => r.kind));
+    expect([...kinds].sort()).toEqual(['account', 'environment', 'knowledge', 'platform', 'script', 'suite']);
+    await api.switchUser('u-ali');
+    expect((await status()).items).toEqual([]);
+    expect(getDb().accounts.map((a) => a.username).sort()).toEqual(['qa.admin', 'qa.customer@qcfixer.test']);
+    expect(getDb().accountPasswords['acc-admin']).toBe('Uat-Admin-2026!'); // D95: passwords travel in the prototype
+    expect(getDb().knowledge.filter((k) => k.projectId === QC)).toHaveLength(getWorld().desktops['u-sam']!.knowledge.filter((k) => k.projectId === QC).length);
+  });
+
+  it('a project that is not connected has no sync status (BR-SYNC-01); Projects lists only connected ones', async () => {
+    expect(await api.getSyncStatus('p-hrms')).toBeNull();
+    expect((await api.listSyncStatuses({ refresh: true })).map((x) => x.projectId)).toEqual([QC]);
+  });
+
+  it("Ali's desktop has Sam's runs as teammates' runs: in Runs with who ran them, openable, results whole (BR-SYNC-11, D98)", async () => {
+    await api.switchUser('u-ali');
+    expect((await api.listRuns(QC)).map((r) => r.id).sort()).toEqual(['run-ali-h1', 'run-ali-h2', 'run-ali-h3', 'run-ali-h4']); // numbering: this machine only
+    const teammates = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt);
+    expect(teammates.length).toBeGreaterThan(0);
+    expect(teammates.every((r) => r.ranBy === 'Sam Tan')).toBe(true);
+    const run = await api.getRun(teammates[0]!.id);
+    const results = await api.listResults(run.id);
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.some((r) => r.steps.some((s) => s.actions.length > 0))).toBe(true);
+  });
+
+  it('sent results travel whole: steps, actions, AI thoughts and logs (BR-SYNC-09, D98)', () => {
+    const sam = getWorld().desktops['u-sam']!.results;
+    const cloud = getWorld().cloud.results;
+    expect(cloud.length).toBeGreaterThan(0);
+    for (const r of cloud.slice(0, 20)) {
+      const mine = sam.find((x) => x.id === r.id);
+      if (mine) expect(r).toEqual(mine);
+    }
+    expect(cloud.some((r) => r.logs?.length)).toBe(true);
+  });
+
+  it('scripts and Not in a suite travel too (BR-SYNC-01, BR-SYNC-18, D98)', async () => {
+    await api.switchUser('u-ali');
+    const sam = getWorld().desktops['u-sam']!;
+    const recorded = sam.tests.filter((t) => t.projectId === QC && t.location === 'suites' && t.script.state === 'recorded');
+    expect(recorded.length).toBeGreaterThan(0);
+    for (const t of recorded) expect(getDb().tests.find((x) => x.id === t.id)?.script.state).toBe('recorded');
+    const noSuite = sam.tests.filter((t) => t.projectId === QC && t.location === 'suites' && t.suiteId === null).map((t) => t.id).sort();
+    expect(noSuite.length).toBe(2);
+    expect(getDb().tests.filter((t) => t.projectId === QC && t.location === 'suites' && t.suiteId === null).map((t) => t.id).sort()).toEqual(noSuite);
+  });
+
+  it('the world fits comfortably in browser storage', () => {
+    expect(JSON.stringify(getWorld()).length).toBeLessThan(3_500_000);
+  });
+});
+
+describe('one Sync for the whole project (BR-SYNC-04..06, D95)', () => {
+  it('changes in every module are listed item by item; Sync sends them as one numbered sync with the note', async () => {
+    await editTest('t-cnt-01', { title: 'Phone number opens the dialler' });
+    const project = (await api.listProjects()).find((p) => p.id === QC)!;
+    await api.updateProject({ ...project, environments: project.environments.map((e) => (e.name === 'Dev' ? { ...e, name: 'Development' } : e)) });
+    const { send, get, conflict } = await byDirection();
+    expect(send).toEqual(['09 Contact Us', 'Development']);
+    expect(get).toEqual([]);
+    expect(conflict).toEqual([]);
+    const review = await api.getSyncReview(QC);
+    const suite = review.items.find((i) => i.kind === 'suite')!;
+    expect(suite.diff).toMatchObject({ type: 'suite', leftLabel: 'In the cloud now', rightLabel: 'After sync' });
+    const out = await api.syncProject(QC, { note: 'Dialler wording', token: review.token });
+    expect(out.sent.map((x) => x.name).sort()).toEqual(['09 Contact Us', 'Development']);
+    expect(out.sync).toBeGreaterThan(1);
+    expect((await status()).items).toEqual([]);
+    const [last] = await api.getSyncHistory('cp-qcfixer');
+    expect(last).toMatchObject({ number: out.sync, by: 'Sam Tan', note: 'Dialler wording' });
+    expect(last!.changes.map((c) => c.kind).sort()).toEqual(['environment', 'suite']);
+  });
+
+  it('a stale review is refused: the cloud changed after it was opened', async () => {
+    await editTest('t-cnt-01', { title: 'Changed' });
+    const review = await api.getSyncReview(QC);
+    await api.switchUser('u-ali');
+    const ali = await api.getTest('t-nav-01');
+    await api.saveTest({ ...ali, title: `${ali.title} (Ali)` });
+    await api.syncProject(QC);
+    await api.switchUser('u-sam');
+    await expect(api.syncProject(QC, { token: review.token })).rejects.toThrow('Review the changes again');
+  });
+
+  it('results alone are a sync too; a Viewer cannot sync', async () => {
+    await api.switchUser('u-mei');
+    await expect(api.syncProject(QC)).rejects.toThrow();
+  });
+
+  it('offline: the last known status stays; Sync is refused (BR-SYNC-03)', async () => {
+    await api.setOffline(true);
+    const s = (await api.getSyncStatus(QC, { refresh: true }))!;
+    expect(s.offline).toBe(true);
+    await expect(api.syncProject(QC)).rejects.toThrow("You're offline");
+    await expect(api.getSyncReview(QC)).rejects.toThrow("You're offline");
+  });
+});
+
+describe('result decisions follow their result (BR-SYNC-19, D99)', () => {
+  const failedTeammateResult = async () => {
+    const runs = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt && r.state === 'completed');
+    for (const run of runs) {
+      const r = (await api.listResults(run.id)).find((x) => x.aiVerdict.status === 'failed' && !x.overrides?.length);
+      if (r) return r;
+    }
+    throw new Error('No failed teammate result in the seed');
+  };
+
+  it("Ali overrides Sam's synced result; the override goes up as a sync and Sam gets it", async () => {
+    await api.switchUser('u-ali');
+    const target = await failedTeammateResult();
+    await api.overrideResult(target.id, { status: 'passed', reason: 'Client approved the new wording', proofLink: 'https://app.clickup.com/t/86ex1' });
+    expect(await status()).toMatchObject({ decisionsToSend: 1, decisionsToGet: 0, resultsToSend: 0 });
+    const out = await api.syncProject(QC);
+    expect(out).toMatchObject({ decisionsSent: 1, decisionsGot: 0 });
+    expect(out.sync).toBeDefined();
+    expect(getWorld().cloud.results.find((r) => r.id === target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Ali Rahman' }] });
+    expect((await api.getSyncHistory('cp-qcfixer'))[0]).toMatchObject({ number: out.sync, results: 0, decisions: 1 });
+    expect((await status()).decisionsToSend).toBe(0);
+
+    await api.switchUser('u-sam');
+    expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 1 });
+    const got = await api.syncProject(QC);
+    expect(got).toMatchObject({ decisionsSent: 0, decisionsGot: 1 });
+    expect(got.sync).toBeUndefined(); // nothing sent: no new entry in Sync history
+    expect(await api.getResult(target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Ali Rahman', proofLink: 'https://app.clickup.com/t/86ex1' }] });
+    expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 0 });
+  });
+
+  it('two people override the same result before syncing: both are kept, the newest applies, never a conflict', async () => {
+    await api.switchUser('u-ali');
+    const target = await failedTeammateResult();
+    await api.switchUser('u-sam');
+    await api.overrideResult(target.id, { status: 'passed', reason: 'Sam: expected', proofName: 'sam.png' });
+    await api.syncProject(QC);
+    await api.switchUser('u-ali');
+    await new Promise((r) => setTimeout(r, 5));
+    await api.overrideResult(target.id, { status: 'failed', reason: 'Ali: still wrong on UAT', proofName: 'ali.png' });
+    const s = await status();
+    expect(s.items.filter((i) => i.direction === 'conflict')).toEqual([]);
+    expect(s).toMatchObject({ decisionsToSend: 1, decisionsToGet: 1 });
+    await api.syncProject(QC);
+    const mine = await api.getResult(target.id);
+    expect(mine.overrides!.map((o) => o.by)).toEqual(['Sam Tan', 'Ali Rahman']);
+    expect(mine.status).toBe('failed');
+    expect(getWorld().cloud.results.find((r) => r.id === target.id)).toEqual(mine);
+  });
+
+  it('Looks fine and its Undo sync too; the newer one applies', async () => {
+    await api.switchUser('u-ali');
+    const runs = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt);
+    let target: { id: string; step: number } | undefined;
+    for (const run of runs) {
+      const r = (await api.listResults(run.id)).find((x) => x.steps.some((s) => s.visual && s.visual.changedAreas > 0 && !s.visual.dismissed));
+      if (r) target = { id: r.id, step: r.steps.find((s) => s.visual && s.visual.changedAreas > 0)!.index };
+      if (target) break;
+    }
+    if (!target) return; // the seed has no visual change on a teammate's run
+    await api.dismissVisualFlag(target.id, target.step, true);
+    expect((await status()).decisionsToSend).toBe(1);
+    await api.syncProject(QC);
+    await api.switchUser('u-sam');
+    await api.syncProject(QC);
+    expect((await api.getResult(target.id)).steps.find((s) => s.index === target!.step)!.visual!.dismissed).toMatchObject({ by: 'Ali Rahman' });
+  });
+});
+
+describe('scenario 2: updates from Ali', () => {
+  beforeEach(async () => {
+    await api.applyDemoScenario(2);
+  });
+  it('Sam gets two changed suites, a new suite, a platform URL, a knowledge document and results', async () => {
+    const { send, get, conflict, s } = await byDirection();
+    expect(send).toEqual([]);
+    expect(conflict).toEqual([]);
+    expect(get).toEqual(['01 Navigation', '09 Contact Us', '13 Careers', 'Admin portal', 'Contact form FRS v1.2.pdf']);
+    expect(s.resultsToGet).toBe(3);
+    const review = await api.getSyncReview(QC);
+    const platform = review.items.find((i) => i.kind === 'platform')!;
+    expect(platform.diff.type === 'fields' && platform.diff.fields.find((f) => f.label === 'URL · UAT')).toMatchObject({ mine: 'https://uat-admin.qcfixer.com', cloud: 'https://uat-admin2.qcfixer.com', changed: true });
+    expect(platform.cloud).toMatchObject({ by: 'Ali Rahman' });
+  });
+  it("Sync takes everything; the desktop then matches the cloud, with Ali's run in History (BR-SYNC-10)", async () => {
+    const out = await api.syncProject(QC);
+    expect(out.sync).toBeUndefined(); // nothing sent: no new entry in Sync history
+    expect(out.resultsGot).toBe(3);
+    expect((await status()).items).toEqual([]);
+    expect((await api.listLibraryTests(QC)).some((t) => t.testId === 'CAR-02')).toBe(true);
+    expect(getDb().knowledge.some((k) => k.name === 'Contact form FRS v1.2.pdf')).toBe(true);
+    expect((await api.listLatestResults(QC))['t-cnt-02']).toMatchObject({ status: 'failed', runId: 'run-ali-1' });
+    expect((await api.getTest('t-cnt-02')).version).toBe(2); // versions travel with the suite (BR-SYNC-08)
+  });
+});
+
+describe('conflicts (BR-SYNC-13)', () => {
+  it('scenario 3: Homepage to send, the account to get, Contact Us in conflict; every conflict needs a choice', async () => {
+    await api.applyDemoScenario(3);
+    const { send, get, conflict } = await byDirection();
+    expect(send).toEqual(['03 Homepage']);
+    expect(get).toEqual(['Registered customer · Customer website · UAT']);
+    expect(conflict).toEqual(['09 Contact Us']);
+    const review = await api.getSyncReview(QC);
+    const c = review.items.find((i) => i.direction === 'conflict')!;
+    expect(c).toMatchObject({ replaces: ['Ali Rahman'], diff: { type: 'suite', leftLabel: 'Yours', rightLabel: 'Cloud' } });
+    await expect(api.syncProject(QC, { token: review.token })).rejects.toThrow('every conflict');
+    await api.syncProject(QC, { token: review.token, resolutions: { [c.key]: 'keep_mine' }, note: 'Mobile checks' });
+    expect(getDb().accountPasswords['acc-customer']).toBe('Uat-Customer-2026-Dec!');
+    const cloud = getWorld().cloud.revisions.filter((r) => r.kind === 'suite' && r.itemId === CNT).sort((a, b) => b.number - a.number)[0]!;
+    expect(cloud.by).toBe('u-sam');
+    const cnt02 = (cloud.content as { tests: { id: string; version: number }[] }).tests.find((t) => t.id === 't-cnt-02')!;
+    expect(cnt02.version).toBe(3); // Keep mine: above both sides (BR-SYNC-08)
+    expect((await status()).items).toEqual([]);
+  });
+
+  it('scenario 3: Take cloud discards my changes in that item only', async () => {
+    await api.applyDemoScenario(3);
+    const review = await api.getSyncReview(QC);
+    const c = review.items.find((i) => i.direction === 'conflict')!;
+    await api.syncProject(QC, { token: review.token, resolutions: { [c.key]: 'take_cloud' } });
+    expect((await api.getTest('t-cnt-03')).title).not.toMatch(/mobile/);
+    expect((await api.getTest('t-home-02')).title).toMatch(/mobile/); // Homepage was sent, not discarded
+  });
+
+  it('scenario 4: deleted by Ali; Keep mine restores it, Take cloud deletes it here', async () => {
+    await api.applyDemoScenario(4);
+    const review = await api.getSyncReview(QC);
+    const c = review.items.find((i) => i.direction === 'conflict')!;
+    expect(c).toMatchObject({ name: '08 News Feed', cloudChange: 'removed', change: 'changed' });
+    await api.syncProject(QC, { token: review.token, resolutions: { [c.key]: 'take_cloud' } });
+    expect((await api.listSuites(QC)).some((x) => x.name === '08 News Feed')).toBe(false);
+
+    await api.applyDemoScenario(4);
+    const again = await api.getSyncReview(QC);
+    await api.syncProject(QC, { token: again.token, resolutions: { [again.items.find((i) => i.direction === 'conflict')!.key]: 'keep_mine' } });
+    await api.switchUser('u-ali');
+    await api.syncProject(QC);
+    expect((await api.listSuites(QC)).some((x) => x.name === '08 News Feed')).toBe(true);
+  });
+
+  it('two people changing different items never conflict (item by item, D95)', async () => {
+    await api.switchUser('u-ali');
+    await editTest('t-nav-01', { title: 'Ali nav' });
+    await api.syncProject(QC);
+    await api.switchUser('u-sam');
+    await editTest('t-cnt-01', { title: 'Sam contact' });
+    const { send, get, conflict } = await byDirection();
+    expect({ send, get, conflict }).toEqual({ send: ['09 Contact Us'], get: ['01 Navigation'], conflict: [] });
+  });
+});
+
+describe('scenario 5: offline', () => {
+  it("Sam is offline with a change; back online, Check again shows Ali's update too", async () => {
+    await api.applyDemoScenario(5);
+    const offline = (await api.listSyncStatuses({ refresh: true }))[0]!;
+    expect(offline.offline).toBe(true);
+    const named = (items: { kind: string; name: string; direction: string }[]) => items.filter((i) => i.kind !== 'script').map((i) => [i.name, i.direction]);
+    expect(named(offline.items)).toEqual([['03 Homepage', 'send']]);
+    await api.setOffline(false);
+    const online = (await api.listSyncStatuses({ refresh: true }))[0]!;
+    expect(named(online.items).sort()).toEqual([
+      ['01 Navigation', 'get'],
+      ['03 Homepage', 'send'],
+    ]);
+  });
+});
+
+describe('Sync history (BR-SYNC-16, scenario 6)', () => {
+  it("Bring this version back makes Ali's Contact Us a change here; the next Sync restores it for everyone", async () => {
+    await api.applyDemoScenario(6);
+    const history = await api.getSyncHistory('cp-qcfixer');
+    const ali = history.find((e) => e.by === 'Ali Rahman' && e.note?.startsWith('Field messages'))!;
+    const sam = history.find((e) => e.note === 'Mobile checks')!;
+    expect(sam.number).toBeGreaterThan(ali.number);
+    const change = ali.changes.find((c) => c.kind === 'suite')!;
+    const diff = await api.getSyncChange('cp-qcfixer', ali.number, change.key);
+    expect(diff).toMatchObject({ type: 'suite', leftLabel: 'Before', rightLabel: `After Sync #${ali.number}` });
+    await api.bringBackVersion(QC, ali.number, change.key);
+    expect((await api.listLibraryTests(QC)).some((t) => t.testId === 'CNT-05')).toBe(true);
+    const { send } = await byDirection();
+    expect(send).toEqual(['09 Contact Us']);
+    await api.syncProject(QC, { note: "Ali's version back" });
+    await api.switchUser('u-ali');
+    await api.syncProject(QC);
+    expect((await api.listLibraryTests(QC)).some((t) => t.testId === 'CNT-05')).toBe(true);
+  });
+});
+
+describe('QAI Cloud views (read-only)', () => {
+  it('a Viewer sees the projects, suites, environments (no passwords), knowledge and history', async () => {
+    await api.switchUser('u-mei');
+    const list = await api.listCloudProjects();
+    expect(list.map((p) => p.project.name).sort()).toEqual(['Client Retail Portal', 'qcfixer.com']);
+    expect(list.find((p) => p.project.id === 'cp-qcfixer')).toMatchObject({ role: 'viewer', suites: 12, tests: 85 }); // D98: 2 tests in Not in a suite
+    const v = await api.getCloudProjectView('cp-qcfixer');
+    expect(v.canManage).toBe(false);
+    expect(v.suites[0]).toMatchObject({ sync: 1 });
+    const env = await api.getCloudEnvironments('cp-qcfixer');
+    expect(env.environments.map((e) => e.name)).toEqual(['Dev', 'UAT', 'Prod']);
+    expect(env.accounts.find((a) => a.role === 'Admin')).toMatchObject({ platform: 'Admin portal', environment: 'UAT', hasPassword: true });
+    expect(JSON.stringify(env)).not.toContain('Uat-Admin-2026!');
+    const knowledge = await api.getCloudKnowledge('cp-qcfixer');
+    expect(knowledge.find((k) => k.name === 'Contact form FRS.pdf')!.fields.find((f) => f.label === 'Applies to')!.value).toBe('Suite: 09 Contact Us');
+    expect((await api.getSyncHistory('cp-qcfixer'))[0]!.number).toBeGreaterThan(1);
+  });
+});
+
+describe('workspace, members and connecting (scenarios 7-9)', () => {
+  it('scenario 7: Nadia creates an empty project and adds Sam; Sam connects Client HRMS: everything goes up as Sync #1', async () => {
+    await api.applyDemoScenario(7);
+    const cp = await api.createCloudProject('Client HRMS');
+    await api.addProjectMember(cp.id, 'u-sam', 'qa');
+    await expect(api.setProjectMemberRole(cp.id, 'u-nadia', 'qa')).rejects.toThrow('at least one Admin');
+    await api.switchUser('u-sam');
+    const options = await api.listConnectableCloudProjects();
+    expect(options.find((o) => o.id === cp.id)).toMatchObject({ empty: true, role: 'qa' });
+    await api.connectProjectToCloud('p-hrms', cp.id);
+    expect((await api.getSyncStatus('p-hrms', { refresh: true }))!.items).toEqual([]);
+    const [first] = await api.getSyncHistory(cp.id);
+    expect(first).toMatchObject({ number: 1, note: 'First sync' });
+    expect(first!.changes.filter((c) => c.kind === 'suite').map((c) => c.name)).toEqual(['01 Login', '02 Leave', '03 Payroll']);
+    expect(first!.changes.some((c) => c.kind === 'environment')).toBe(true);
+  });
+
+  it('scenario 8: Ali gets the project from the cloud with its suites and environments', async () => {
+    await api.applyDemoScenario(8);
+    const project = await api.getProjectFromCloud('cp-hrms');
+    expect(project).toMatchObject({ name: 'Client HRMS', cloud: { cloudProjectId: 'cp-hrms' } });
+    expect((await api.listLibraryTests(project.id)).length).toBe(10);
+    expect((await api.listProjects()).find((p) => p.id === project.id)!.environments.map((e) => e.name)).toEqual(['SIT', 'UAT', 'Prod']);
+    expect((await api.getSyncStatus(project.id))!.items).toEqual([]);
+  });
+
+  it('scenario 9: connect is refused when the cloud project has content; Get project names the copy "(2)"', async () => {
+    await api.applyDemoScenario(9);
+    await expect(api.connectProjectToCloud('p-hrms-ali', 'cp-hrms')).rejects.toThrow("This cloud project already has content. Use 'Get project from cloud'.");
+    const copy = await api.getProjectFromCloud('cp-hrms');
+    expect(copy.name).toBe('Client HRMS (2)');
+  });
+
+  it('a Viewer cannot connect; Disconnect keeps the project and stops syncing', async () => {
+    await api.applyDemoScenario(8);
+    await api.switchUser('u-mei');
+    expect(await api.listConnectableCloudProjects()).toEqual([]);
+    await api.switchUser('u-sam');
+    await api.disconnectProject('p-hrms');
+    expect(await api.getSyncStatus('p-hrms')).toBeNull();
+    expect((await api.listLibraryTests('p-hrms')).length).toBe(10);
+  });
+
+  it('workspace users: add, the last Workspace admin stays', async () => {
+    await api.switchUser('u-nadia');
+    const u = await api.addWorkspaceUser({ name: 'Priya Nair', email: 'priya@example.com' });
+    expect((await api.listWorkspaceUsers()).some((x) => x.id === u.id)).toBe(true);
+    await expect(api.setWorkspaceRole('u-nadia', 'viewer')).rejects.toThrow('at least one Workspace admin');
+    await api.setWorkspaceRole(u.id, 'viewer');
+    expect((await api.listWorkspaceUsers()).find((x) => x.id === u.id)?.workspaceRole).toBe('viewer');
+    await api.removeWorkspaceUser(u.id);
+    expect((await api.listWorkspaceUsers()).some((x) => x.id === u.id)).toBe(false);
+  });
+});
+
+describe('dashboards (D93, BR-DASH)', () => {
+  it('project dashboard: counts from the cloud only, the team history in it, the environment filter', async () => {
+    const d = await api.getProjectDashboard('cp-qcfixer');
+    expect(d.summary.tests).toBe(85); // D98: Not in a suite syncs too
+    expect(d.environments).toEqual(['Prod', 'UAT']);
+    expect(d.summary.environments).toEqual(['UAT']); // every latest result is UAT, yet NAV-07 failed on Prod (BR-DASH-03)
+    expect(d.rows.find((r) => r.test.testId === 'NAV-07')).toMatchObject({ status: 'passed', environment: 'UAT', ranBy: 'Ali Rahman' });
+    expect(d.rows.find((r) => r.test.testId === 'HOME-08')).toMatchObject({ status: 'passed', overridden: true });
+    expect(d.rows.find((r) => r.test.testId === 'ABT-03')).toMatchObject({ status: 'failed', stale: true, ranBy: 'Sam Tan' });
+    expect(d.trend).toHaveLength(8);
+    expect(d.recentResults).toBe(29 + 15); // Ali's runs 2 and 5 days ago
+    expect(d.activity[0]).toMatchObject({ kind: 'results', by: 'Ali Rahman', tests: 29 });
+    const prod = await api.getProjectDashboard('cp-qcfixer', { environment: 'prod' });
+    expect(prod.environment).toBe('Prod');
+    expect(prod.rows.find((r) => r.test.testId === 'NAV-07')).toMatchObject({ status: 'failed', environment: 'Prod' });
+    expect(prod.summary.notRun).toBe(85 - 15);
+    expect((await api.getProjectDashboard('cp-qcfixer', { environment: 'Staging' })).environment).toBeNull(); // unknown → All
+  });
+
+  it('the same counts as QAI Cloud › Suites (one latest result per test, BR-SYNC-10)', async () => {
+    const [d, v] = await Promise.all([api.getProjectDashboard('cp-qcfixer'), api.getCloudProjectView('cp-qcfixer')]);
+    for (const r of d.rows) expect(r.status).toBe(v.latest[r.test.id]?.status ?? 'not_run');
+  });
+
+  it('Retail: a known issue and a test edited after its last result', async () => {
+    const retail = await api.getProjectDashboard('cp-retail');
+    expect(retail.summary).toMatchObject({ failedKnown: 1, failedNotKnown: 0, olderVersion: 1, tests: 11 });
+  });
+
+  it('only members (and Workspace admins) open a project dashboard (BR-SYNC-15)', async () => {
+    await api.applyDemoScenario(7); // Nadia creates Client HRMS; Sam is not in it yet
+    const cp = await api.createCloudProject('Client HRMS');
+    expect((await api.getProjectDashboard(cp.id)).suites).toHaveLength(0); // empty: Nothing pushed yet
+    await api.switchUser('u-sam');
+    await expect(api.getProjectDashboard(cp.id)).rejects.toThrow('not a member');
+  });
+
+  it('scenario 11: a Workspace viewer sees every project read-only, never syncs or manages (BR-SYNC-15, D97)', async () => {
+    const open = await api.applyDemoScenario(11);
+    expect(open).toMatchObject({ userId: 'u-omar', screen: 'cloud' });
+    const projects = await api.listCloudProjects();
+    expect(projects.map((p) => p.project.id).sort()).toEqual(['cp-qcfixer', 'cp-retail']);
+    expect(projects.every((p) => p.role === null && p.access === 'Workspace viewer')).toBe(true);
+    const v = await api.getCloudProjectView('cp-qcfixer');
+    expect(v).toMatchObject({ role: null, access: 'Workspace viewer', canManage: false });
+    expect((await api.getProjectDashboard('cp-retail')).summary.tests).toBe(11);
+    expect(await api.listConnectableCloudProjects()).toEqual([]);
+    await expect(api.addProjectMember('cp-qcfixer', 'u-omar', 'viewer')).rejects.toThrow('Only an Admin');
+    await expect(api.createCloudProject('Client HRMS')).rejects.toThrow('Only a Workspace admin');
+  });
+
+  it('scenario 10: a new failure comes first under Needs attention and in the activity', async () => {
+    const open = await api.applyDemoScenario(10);
+    expect(open).toMatchObject({ userId: 'u-sam', screen: 'cloud-project', cloudProjectId: 'cp-qcfixer' });
+    const d = await api.getProjectDashboard('cp-qcfixer');
+    const failed = d.rows.filter((r) => r.status === 'failed' && !r.knownIssue).sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
+    expect(failed[0]!.test.testId).toBe('FTR-06');
+    expect(d.activity[0]).toMatchObject({ kind: 'results', by: 'Ali Rahman', environment: 'UAT' });
+  });
+});
+
+describe('runs and scripts (D98)', () => {
+  it('QAI Cloud › Runs: every synced run, newest first; a run opens whole with the cloud tests, Not in a suite included', async () => {
+    await api.switchUser('u-omar');
+    const runs = await api.listCloudRuns('cp-qcfixer');
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs[0]!.run.ranBy).toBe('Ali Rahman');
+    expect(runs.map((r) => r.run.startedAt)).toEqual([...runs.map((r) => r.run.startedAt)].sort().reverse());
+    const sam = runs.find((r) => r.run.ranBy === 'Sam Tan')!;
+    const d = await api.getCloudRun('cp-qcfixer', sam.run.id);
+    expect(d.results.length).toBeGreaterThan(0);
+    expect(d.tests.filter((t) => t.suiteId === null)).toHaveLength(2);
+    expect(d.tests.some((t) => t.script.state === 'recorded')).toBe(true);
+    await expect(api.getCloudRun('cp-qcfixer', 'nope')).rejects.toThrow('not in QAI Cloud');
+  });
+
+  it("a newer script from Ali replaces Sam's; a title edit keeps it; a steps edit drops it in the cloud (BR-SYNC-18)", async () => {
+    await api.switchUser('u-ali');
+    mutate((db) => {
+      const t = db.tests.find((x) => x.id === 't-nav-01')!;
+      t.script = { state: 'recorded', fromRunId: 'run-ali-h4', at: '2099-01-01T00:00:00.000Z', by: 'Ali Rahman', version: t.version };
+    });
+    await api.syncProject(QC);
+    await api.switchUser('u-sam');
+    await editTest('t-nav-01', { title: 'Sam renamed it' }); // BR-SCRIPT-02: a title does not reset the script
+    const s = await status();
+    expect(s.items.find((i) => i.kind === 'script' && i.itemId === 't-nav-01')).toMatchObject({ direction: 'get', module: 'scripts' });
+    await api.syncProject(QC);
+    expect((await api.getTest('t-nav-01')).script).toMatchObject({ state: 'recorded', by: 'Ali Rahman', fromRunId: 'run-ali-h4' });
+    expect((await status()).items).toEqual([]);
+
+    await editTest('t-nav-01', { steps: ['Open the home page.', 'Click Our Process.'] }); // resets the script here
+    await api.syncProject(QC);
+    const heads = getWorld().cloud.revisions.filter((r) => r.kind === 'script' && r.itemId === 't-nav-01').sort((a, b) => b.number - a.number);
+    expect(heads[0]!.deleted).toBe(true); // the cloud dropped the script for the old steps
+    await api.switchUser('u-ali');
+    await api.syncProject(QC);
+    expect((await api.getTest('t-nav-01')).script.state).toBe('reset');
+    expect((await status()).items).toEqual([]);
+  });
+});

@@ -37,6 +37,11 @@
   --inverse-accent: #c9c0ff; /* actions inside a toast (Undo) */
   --inverse-hover: rgba(255, 255, 255, 0.12); /* buttons on an inverse surface (bulk bar) */
 
+  /* QAI Cloud (D92): the website's top bar, deep violet in both themes so the cloud never looks like the desktop app. */
+  --cloud-bar: #4a30b0;
+  --cloud-bar-text: #ffffff;
+  --cloud-bar-hover: rgba(255, 255, 255, 0.14);
+
   --passed-fill: #e6f3ea;
   --passed-border: #b5dbc0;
   --passed-text: #1e5c2d;
@@ -93,6 +98,10 @@
   --inverse-text: #161a21;
   --inverse-accent: #4a30b0;
   --inverse-hover: rgba(22, 26, 33, 0.08);
+
+  --cloud-bar: #2f2373;
+  --cloud-bar-text: #ffffff;
+  --cloud-bar-hover: rgba(255, 255, 255, 0.12);
 
   --passed-fill: #10291a;
   --passed-border: #24583a;

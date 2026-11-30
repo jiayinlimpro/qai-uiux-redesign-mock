@@ -18,7 +18,8 @@ import { useProject } from '@/app/projectContext';
 import { OverviewLink } from '@/app/WayBackLink';
 import { to, type TestTab } from '@/app/routes';
 import { NEEDS_FIXING_TIP, showsNeedsFixingBadge } from '@/lib/exploreRules';
-import { formatDate, plural } from '@/lib/format';
+import { formatClock, formatDate, plural } from '@/lib/format';
+import { isPulledRun, runName } from '@/lib/syncRules';
 import { latestByBrowser } from '@/lib/resultRules';
 import { deleteImpact } from '@/lib/suiteRules';
 import { browserLabels, browserShortLabels, scriptLabels, sourceLabels, statusLabels } from '@/lib/labels';
@@ -227,6 +228,7 @@ export function TestDetail() {
         </div>
       </div>
 
+
       {/* Latest result: one line, no full result here (results live in Runs). */}
       <LatestCard
         status={latest && latestRun ? latest.status : 'not_run'}
@@ -234,13 +236,13 @@ export function TestDetail() {
         details={
           latest && latestRun ? (
             <>
-              Run #{latestRun.number} · {latestRun.environment.name} ·{' '}
+              {isPulledRun(latestRun) ? `Ran by ${latestRun.ranBy ?? 'a teammate'}` : `Run #${latestRun.number}`} · {latestRun.environment.name} ·{' '}
               {latest.perBrowser.length > 1 ? (
                 <BrowserMarks className="text-text" marks={latest.perBrowser.map((b) => ({ key: b.browser, status: b.status, label: browserShortLabels[b.browser] }))} />
               ) : (
                 latest.perBrowser.map((b) => browserLabels[b.browser]).join(', ')
               )}{' '}
-              · {formatDate(latestRun.startedAt)}
+              · {isPulledRun(latestRun) ? `${formatDate(latestRun.startedAt)}, ${formatClock(latestRun.startedAt)}` : formatDate(latestRun.startedAt)}
             </>
           ) : (
             'This test hasn’t run yet.'
@@ -254,12 +256,18 @@ export function TestDetail() {
                 const run = s.runs.find((r) => r.id === b.result.runId);
                 if (!run) return null;
                 const { Icon, className } = statusIcons[b.status];
+                const body = (
+                  <>
+                    <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', className)} />
+                    <span className="sr-only">{statusLabels[b.status]}: </span>
+                    {browserLabels[b.browser]} · {isPulledRun(run) ? runName(run) : `#${run.number}`} {run.environment.name}
+                  </>
+                );
                 return (
                   <li key={b.browser}>
+                    {/* D98: a teammate's run opens too (BR-SYNC-11). */}
                     <Link to={to.run(project.id, run.id, b.result.id, b.browser)} className="inline-flex items-center gap-1 rounded-control text-accent underline underline-offset-2">
-                      <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', className)} />
-                      <span className="sr-only">{statusLabels[b.status]}: </span>
-                      {browserLabels[b.browser]} · #{run.number} {run.environment.name}
+                      {body}
                     </Link>
                   </li>
                 );
@@ -311,6 +319,7 @@ function LatestCard({
   reason?: Parameters<typeof ReasonChip>[0]['reason'];
   details: ReactNode;
   href?: string;
+  /** BR-SYNC-11: the latest result is a teammate's run, so there is nothing to open here. */
   /** D86: each browser's most recent result, when the test ran in more than one browser. */
   byBrowser?: ReactNode;
 }) {

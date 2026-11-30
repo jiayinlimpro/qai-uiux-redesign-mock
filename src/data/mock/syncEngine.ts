@@ -1,0 +1,754 @@
+/**
+ * D91, D95, D98: the fake sync service (docs/16-cloud.md, BR-SYNC). One **Sync** per project sends this computer's
+ * changes and gets the team's, for every module: suites (and Not in a suite), environments (environments, platforms,
+ * accounts), knowledge and scripts, plus runs with their full results. Matching is item by item, so two people changing
+ * different items never conflict (BR-SYNC-02); scripts never conflict at all (BR-SYNC-18).
+ * Works on a world for a given user, so the api (current user) and the demo scenarios (any user) share one
+ * implementation. No store access here.
+ */
+import type {
+  AccountContent,
+  EnvironmentContent,
+  ID,
+  ItemRevision,
+  KnowledgeContent,
+  PlatformContent,
+  Project,
+  ProjectSyncStatus,
+  Result,
+  Run,
+  ScriptContent,
+  SuiteContent,
+  SyncChange,
+  SyncContent,
+  SyncItem,
+  SyncKind,
+  TestCase,
+} from '../types';
+import { canSyncAs } from '@/lib/accessRules';
+import { changeEffect } from '@/lib/suiteRules';
+import { decisionDiff, decisionKeys, mergeResultDecisions } from '@/lib/resultRules';
+import {
+  NO_SUITE_ID,
+  NO_SUITE_NAME,
+  changeOf,
+  contentHash,
+  itemKey,
+  itemName,
+  keepMineVersion,
+  moduleOf,
+  parseItemKey,
+  resultForCloud,
+  reviewToken,
+  runForCloud,
+  sameContent,
+  sameTest,
+  scriptBasis,
+  scriptDirection,
+  syncDirection,
+  toScriptContent,
+  toSuiteContent,
+  toSyncedTest,
+  type NameContext,
+} from '@/lib/syncRules';
+import { uniqueProjectName, isProjectNameTaken } from '@/lib/projectRules';
+import type { CloudCheck, LocalSync, MockDb } from './seed';
+import { userName, type MockWorld } from './world';
+
+export class OfflineError extends Error {
+  constructor() {
+    super("You're offline. Sync works again when you're back online.");
+    this.name = 'OfflineError';
+  }
+}
+export class NotConnectedError extends Error {
+  constructor() {
+    super('This project is not connected to QAI Cloud.');
+    this.name = 'NotConnectedError';
+  }
+}
+export class NoSyncRoleError extends Error {
+  constructor() {
+    super('You can view this project in QAI Cloud only. Ask an admin for the QA role to sync.');
+    this.name = 'NoSyncRoleError';
+  }
+}
+export class CloudProjectNotEmptyError extends Error {
+  constructor() {
+    super("This cloud project already has content. Use 'Get project from cloud'.");
+    this.name = 'CloudProjectNotEmptyError';
+  }
+}
+/** BR-SYNC-06: the cloud or this computer changed after the review was opened. */
+export class SyncChangedError extends Error {
+  constructor() {
+    super('Something changed since you opened this review. Review the changes again, then sync.');
+    this.name = 'SyncChangedError';
+  }
+}
+
+/** BR-SYNC-15: the person's role in a cloud project (undefined = not a member). */
+export const roleIn = (w: MockWorld, cloudProjectId: ID, userId: ID) => w.cloud.projects.find((p) => p.id === cloudProjectId)?.members.find((m) => m.userId === userId)?.role;
+/** BR-SYNC-15: Admin and QA sync; a Viewer only views in QAI Cloud. */
+export const canSync = (w: MockWorld, cloudProjectId: ID, userId: ID) => canSyncAs(roleIn(w, cloudProjectId, userId));
+function assertCanSync(w: MockWorld, cloudProjectId: ID, userId: ID): void {
+  if (!canSync(w, cloudProjectId, userId)) throw new NoSyncRoleError();
+}
+
+export function desktopOf(w: MockWorld, userId: ID): MockDb {
+  const db = w.desktops[userId];
+  if (!db) throw new Error('There is no desktop for this user.');
+  return db;
+}
+
+function projectOf(db: MockDb, projectId: ID): Project {
+  const p = db.projects.find((x) => x.id === projectId);
+  if (!p) throw new Error('Project not found.');
+  return p;
+}
+
+function connection(db: MockDb, projectId: ID) {
+  const cloud = projectOf(db, projectId).cloud;
+  if (!cloud) throw new NotConnectedError();
+  return cloud;
+}
+
+export function localSyncOf(db: MockDb, projectId: ID): LocalSync {
+  db.sync ??= {};
+  return (db.sync[projectId] ??= { items: {}, pushedResultIds: [] });
+}
+
+// ---------- items on this computer (BR-SYNC-01) ----------
+export interface LocalItem {
+  kind: SyncKind;
+  itemId: ID;
+  content: SyncContent;
+}
+
+/** Every item of a project on this computer as it would travel, by key ("<kind>:<itemId>"). */
+export function localItems(db: MockDb, projectId: ID): Map<string, LocalItem> {
+  const project = projectOf(db, projectId);
+  const out = new Map<string, LocalItem>();
+  const put = (kind: SyncKind, itemId: ID, content: SyncContent) => out.set(itemKey(kind, itemId), { kind, itemId, content });
+  const library = db.tests.filter((t) => t.projectId === projectId && t.location === 'suites');
+  for (const s of db.suites.filter((x) => x.projectId === projectId)) {
+    put('suite', s.id, toSuiteContent(s, library.filter((t) => t.suiteId === s.id)));
+  }
+  // D98: Not in a suite is library too; it travels as one more suite item while it has tests.
+  const noSuite = library.filter((t) => t.suiteId === null);
+  if (noSuite.length) put('suite', NO_SUITE_ID, toSuiteContent({ name: NO_SUITE_NAME, idPrefix: '' }, noSuite));
+  // BR-SYNC-18: one script item per test that has a script valid for its current version.
+  for (const t of library) {
+    const sc = toScriptContent(t);
+    if (sc) put('script', t.id, sc);
+  }
+  project.environments.forEach((e, order) => put('environment', e.id, { name: e.name, order } satisfies EnvironmentContent));
+  project.platforms.forEach((p, order) => put('platform', p.id, { name: p.name, urls: { ...p.urls }, order } satisfies PlatformContent));
+  for (const a of db.accounts.filter((x) => x.projectId === projectId)) {
+    put('account', a.id, { role: a.role, platformId: a.platformId, environmentId: a.environmentId, username: a.username, password: db.accountPasswords[a.id] ?? '' } satisfies AccountContent);
+  }
+  for (const k of db.knowledge.filter((x) => x.projectId === projectId)) {
+    const { id: _id, projectId: _p, ...content } = k;
+    put('knowledge', k.id, structuredClone(content) satisfies KnowledgeContent);
+  }
+  return out;
+}
+
+/** Names inside items, from this computer. */
+export function localNames(db: MockDb, projectId: ID): NameContext {
+  const project = projectOf(db, projectId);
+  return {
+    environment: (id) => project.environments.find((e) => e.id === id)?.name,
+    platform: (id) => project.platforms.find((p) => p.id === id)?.name,
+    suite: (id) => (id === NO_SUITE_ID ? NO_SUITE_NAME : db.suites.find((s) => s.id === id)?.name),
+    test: (id) => {
+      const t = db.tests.find((x) => x.id === id);
+      return t ? `${t.testId} ${t.title}` : undefined;
+    },
+    knowledge: (id) => db.knowledge.find((k) => k.id === id)?.name,
+  };
+}
+
+// ---------- the cloud ----------
+/** Latest revision of every item in a cloud project, by key. */
+export function cloudHeads(w: MockWorld, cloudProjectId: ID): Map<string, ItemRevision> {
+  const out = new Map<string, ItemRevision>();
+  for (const r of w.cloud.revisions) {
+    if (r.cloudProjectId !== cloudProjectId) continue;
+    const key = itemKey(r.kind, r.itemId);
+    const prev = out.get(key);
+    if (!prev || r.number > prev.number) out.set(key, r);
+  }
+  return out;
+}
+
+/** Names inside items, from the cloud's latest revisions. */
+export function cloudNames(w: MockWorld, cloudProjectId: ID): NameContext {
+  const heads = cloudHeads(w, cloudProjectId);
+  const content = (kind: SyncKind, id: ID) => heads.get(itemKey(kind, id))?.content;
+  const tests = new Map<ID, string>();
+  for (const h of heads.values()) if (h.kind === 'suite' && h.content) for (const t of (h.content as SuiteContent).tests) tests.set(t.id, `${t.testId} ${t.title}`);
+  return {
+    environment: (id) => (content('environment', id) as EnvironmentContent | undefined)?.name,
+    platform: (id) => (content('platform', id) as PlatformContent | undefined)?.name,
+    suite: (id) => (content('suite', id) as SuiteContent | undefined)?.name,
+    test: (id) => tests.get(id),
+    knowledge: (id) => (content('knowledge', id) as KnowledgeContent | undefined)?.name,
+  };
+}
+
+/** An item's name in its newest revision that has content (a deleted revision has none). */
+function lastCloudName(w: MockWorld, cloudProjectId: ID, kind: SyncKind, itemId: ID, ctx: NameContext): string {
+  const named = w.cloud.revisions.filter((r) => r.cloudProjectId === cloudProjectId && r.kind === kind && r.itemId === itemId && r.content).sort((a, b) => b.number - a.number)[0];
+  return named?.content ? itemName(kind, named.content, ctx) : 'An item';
+}
+
+/** A run that ended on this computer (its results can be sent, BR-SYNC-09). */
+const endedHere = (run: Run | undefined) => Boolean(run && !run.pulledAt && run.state === 'completed');
+
+/** BR-SYNC-03: read the cloud's state for this project (refused offline). Nothing on this computer changes. */
+export function checkCloud(w: MockWorld, userId: ID, projectId: ID, now: string): CloudCheck {
+  const db = desktopOf(w, userId);
+  const cp = connection(db, projectId);
+  if (db.offline) throw new OfflineError();
+  const ctx = cloudNames(w, cp.cloudProjectId);
+  const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === cp.cloudProjectId).map((r) => r.id));
+  const check: CloudCheck = {
+    at: now,
+    heads: [...cloudHeads(w, cp.cloudProjectId).entries()].map(([key, r]) => ({
+      key,
+      kind: r.kind,
+      itemId: r.itemId,
+      name: r.content ? itemName(r.kind, r.content, ctx) : lastCloudName(w, cp.cloudProjectId, r.kind, r.itemId, ctx),
+      revision: r.number,
+      sync: r.sync,
+      by: userName(w, r.by),
+      at: r.at,
+      ...(r.deleted ? { deleted: true } : { hash: contentHash(r.kind, r.content!) }),
+      ...(r.kind === 'script' && r.content ? { recordedAt: (r.content as ScriptContent).at } : {}),
+    })),
+    resultIds: w.cloud.results.filter((r) => cloudRuns.has(r.runId)).map((r) => r.id),
+    decisions: Object.fromEntries(
+      w.cloud.results
+        .filter((r) => cloudRuns.has(r.runId))
+        .map((r) => [r.id, decisionKeys(r)] as const)
+        .filter(([, keys]) => keys.length > 0),
+    ),
+  };
+  localSyncOf(db, projectId).lastCheck = check;
+  return check;
+}
+
+/** Results of runs that ended here, not sent yet, for this project's tests (BR-SYNC-09). */
+function resultsToSend(db: MockDb, projectId: ID): Result[] {
+  const sent = new Set(localSyncOf(db, projectId).pushedResultIds);
+  const runs = new Map(db.runs.filter((r) => r.projectId === projectId).map((r) => [r.id, r]));
+  return db.results.filter((r) => !sent.has(r.id) && endedHere(runs.get(r.runId)));
+}
+
+/** BR-SYNC-19 (D99): result decisions each way, for results both this computer and the cloud have (as of the last check). */
+function decisionsToSync(db: MockDb, check: CloudCheck | undefined): { toSend: number; toGet: number } {
+  const inCloud = new Set(check?.resultIds ?? []);
+  let toSend = 0;
+  let toGet = 0;
+  for (const r of db.results) {
+    if (!inCloud.has(r.id)) continue;
+    const d = decisionDiff(decisionKeys(r), check?.decisions?.[r.id] ?? []);
+    toSend += d.toSend;
+    toGet += d.toGet;
+  }
+  return { toSend, toGet };
+}
+
+/** BR-SYNC-02 (D95): every item that differs, from this computer and the last check. Null when the project isn't connected. */
+export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSyncStatus | null {
+  const db = desktopOf(w, userId);
+  const project = db.projects.find((p) => p.id === projectId);
+  if (!project?.cloud) return null;
+  const sync = localSyncOf(db, projectId);
+  const check = sync.lastCheck;
+  const local = localItems(db, projectId);
+  const heads = new Map((check?.heads ?? []).map((h) => [h.key, h]));
+  const keys = [...new Set([...local.keys(), ...Object.keys(sync.items), ...heads.keys()])];
+  const ctx = localNames(db, projectId);
+  const items = keys.flatMap((key): SyncItem[] => {
+    const { kind, itemId } = parseItemKey(key);
+    const here = local.get(key)?.content;
+    const entry = sync.items[key];
+    const head = heads.get(key);
+    const changedHere = !sameContent(kind, entry?.base, here);
+    const cloudMovedOn = Boolean(head && head.revision > (entry?.basedOn ?? 0));
+    const sameAsCloud = head ? (head.deleted ? !here : Boolean(here) && head.hash === contentHash(kind, here!)) : !here;
+    let direction = syncDirection({ changedHere, cloudMovedOn, sameAsCloud });
+    if (!direction || (direction === 'get' && sameAsCloud)) return []; // already as the cloud has it (e.g. a removal applied)
+    // BR-SYNC-18: a script never conflicts: the newest recording wins; a removal (steps changed) wins over a recording.
+    if (direction === 'conflict' && kind === 'script') direction = scriptDirection(here as ScriptContent | undefined, { removed: Boolean(head?.deleted), ...(head?.recordedAt ? { recordedAt: head.recordedAt } : {}) });
+    if (kind === 'script' && direction === 'send' && !here) return []; // a computer never sends a script removal
+    const cloudChange: SyncItem['change'] = head?.deleted ? 'removed' : entry ? 'changed' : 'added';
+    const change = direction === 'get' ? cloudChange : (changeOf(kind, entry?.base, here) ?? 'changed');
+    const name = here ? itemName(kind, here, ctx) : (head?.name ?? (entry ? itemName(kind, entry.base, ctx) : 'An item'));
+    return [
+      {
+        key,
+        kind,
+        module: moduleOf[kind],
+        itemId,
+        name,
+        direction,
+        change,
+        ...(direction === 'conflict' ? { cloudChange } : {}),
+        ...(head && direction !== 'send' ? { cloud: { by: head.by, at: head.at, sync: head.sync } } : {}),
+      },
+    ];
+  });
+  const have = new Set(db.results.map((r) => r.id));
+  const decisions = decisionsToSync(db, check);
+  return {
+    projectId,
+    cloudProjectId: project.cloud.cloudProjectId,
+    cloudProjectName: project.cloud.name,
+    offline: Boolean(db.offline),
+    ...(check ? { lastCheckedAt: check.at } : {}),
+    ...(sync.lastSyncedAt ? { lastSyncedAt: sync.lastSyncedAt } : {}),
+    canSync: canSync(w, project.cloud.cloudProjectId, userId),
+    items,
+    resultsToSend: resultsToSend(db, projectId).length,
+    resultsToGet: (check?.resultIds ?? []).filter((id) => !have.has(id)).length,
+    decisionsToSend: decisions.toSend,
+    decisionsToGet: decisions.toGet,
+  };
+}
+
+// ---------- applying the cloud's content here ----------
+/** Fields a test keeps from this computer when the cloud's content replaces it (BR-SYNC-01). */
+function localOnly(t: TestCase): Partial<TestCase> {
+  const out: Partial<TestCase> = { projectId: t.projectId, isNew: t.isNew, script: t.script };
+  if (t.locationChange) out.locationChange = t.locationChange;
+  if (t.aiValidationStatus) out.aiValidationStatus = t.aiValidationStatus;
+  if (t.aiOrigin) out.aiOrigin = t.aiOrigin;
+  return out;
+}
+
+/**
+ * Make these suites match the given content (undefined = deleted). Tests are matched across all of them, so a test the
+ * cloud moved from one suite to another moves here too instead of being deleted and re-added (BR-SYNC-07).
+ */
+export function applySuites(db: MockDb, projectId: ID, contents: Map<ID, SuiteContent | undefined>): void {
+  const incoming = new Map<ID, ID>(); // test id → suite id
+  for (const [suiteId, c] of contents) for (const t of c?.tests ?? []) incoming.set(t.id, suiteId);
+  db.tests = db.tests.filter((t) => !(t.projectId === projectId && t.location === 'suites' && contents.has(t.suiteId ?? NO_SUITE_ID) && !incoming.has(t.id)));
+  for (const [suiteId, content] of contents) {
+    const noSuite = suiteId === NO_SUITE_ID; // D98: Not in a suite has no suite record; its tests have none
+    if (!content) {
+      if (!noSuite) db.suites = db.suites.filter((s) => s.id !== suiteId);
+      continue;
+    }
+    if (!noSuite) {
+      const suite = db.suites.find((s) => s.id === suiteId);
+      if (suite) Object.assign(suite, { name: content.name, idPrefix: content.idPrefix });
+      else db.suites.push({ id: suiteId, projectId, name: content.name, idPrefix: content.idPrefix });
+    }
+    for (const ct of content.tests) {
+      const local = db.tests.find((t) => t.id === ct.id);
+      const next = {
+        ...(local ? localOnly(local) : { projectId, isNew: false, script: { state: 'none' as const } }),
+        ...structuredClone(ct),
+        projectId,
+        suiteId: noSuite ? null : suiteId,
+        location: 'suites',
+      } as TestCase;
+      if (local && changeEffect(local, next).resetScript && local.script.state === 'recorded') next.script = { state: 'reset' }; // BR-SCRIPT-02
+      db.tests = local ? db.tests.map((t) => (t.id === next.id ? next : t)) : [...db.tests, next];
+    }
+  }
+}
+
+/**
+ * BR-SYNC-18: a script here becomes the cloud's. It is only taken while the test still has the steps it was recorded on
+ * (same basis). A script the cloud dropped changes nothing here: the suite's own change resets it (BR-SCRIPT-02).
+ */
+function applyScript(db: MockDb, testId: ID, content: ScriptContent | undefined): void {
+  const t = db.tests.find((x) => x.id === testId);
+  if (!t || !content) return;
+  if (content.basis !== scriptBasis(t)) return; // recorded on other steps: not valid here
+  t.script = { state: 'recorded', at: content.at, ...(content.version !== undefined ? { version: content.version } : {}), ...(content.by ? { by: content.by } : {}), ...(content.fromRunId ? { fromRunId: content.fromRunId } : {}) };
+}
+
+/** Make one environment, platform, account or knowledge item here match the given content (undefined = deleted). */
+function applyItem(db: MockDb, projectId: ID, kind: Exclude<SyncKind, 'suite' | 'script'>, itemId: ID, content: SyncContent | undefined, order: Map<ID, number>): void {
+  const project = projectOf(db, projectId);
+  switch (kind) {
+    case 'environment': {
+      project.environments = project.environments.filter((e) => e.id !== itemId);
+      if (content) {
+        const c = content as EnvironmentContent;
+        project.environments.push({ id: itemId, name: c.name });
+        order.set(itemId, c.order);
+      }
+      return;
+    }
+    case 'platform': {
+      project.platforms = project.platforms.filter((p) => p.id !== itemId);
+      if (content) {
+        const c = content as PlatformContent;
+        project.platforms.push({ id: itemId, name: c.name, urls: { ...c.urls } });
+        order.set(itemId, c.order);
+      }
+      return;
+    }
+    case 'account': {
+      db.accounts = db.accounts.filter((a) => a.id !== itemId);
+      delete db.accountPasswords[itemId];
+      if (content) {
+        const c = content as AccountContent;
+        db.accounts.push({ id: itemId, projectId, role: c.role, platformId: c.platformId, environmentId: c.environmentId, username: c.username, hasPassword: Boolean(c.password) });
+        db.accountPasswords[itemId] = c.password;
+      }
+      return;
+    }
+    case 'knowledge': {
+      db.knowledge = db.knowledge.filter((k) => k.id !== itemId);
+      if (content) db.knowledge.push({ id: itemId, projectId, ...structuredClone(content as KnowledgeContent) });
+      return;
+    }
+  }
+}
+
+/** Apply many items at once: environments, platforms, accounts and knowledge, then suites, then scripts (they need the tests' versions); keep the stored order. */
+function applyAll(db: MockDb, projectId: ID, items: { kind: SyncKind; itemId: ID; content: SyncContent | undefined }[]): void {
+  const project = projectOf(db, projectId);
+  const order = new Map<ID, number>();
+  project.environments.forEach((e, i) => order.set(e.id, i));
+  project.platforms.forEach((p, i) => order.set(p.id, i));
+  for (const i of items) if (i.kind !== 'suite' && i.kind !== 'script') applyItem(db, projectId, i.kind, i.itemId, i.content, order);
+  const byOrder = <T extends { id: ID }>(xs: T[]) => [...xs].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  project.environments = byOrder(project.environments);
+  project.platforms = byOrder(project.platforms);
+  const suites = items.filter((i) => i.kind === 'suite');
+  if (suites.length) applySuites(db, projectId, new Map(suites.map((i) => [i.itemId, i.content as SuiteContent | undefined])));
+  for (const i of items) if (i.kind === 'script') applyScript(db, i.itemId, i.content as ScriptContent | undefined);
+}
+
+/** Each cloud test's script basis, from the latest suites (BR-SYNC-18). */
+function cloudBases(w: MockWorld, cloudProjectId: ID): Map<ID, string> {
+  const bases = new Map<ID, string>();
+  for (const h of cloudHeads(w, cloudProjectId).values()) if (h.kind === 'suite' && h.content) for (const t of (h.content as SuiteContent).tests) bases.set(t.id, scriptBasis(t));
+  return bases;
+}
+
+/**
+ * BR-SYNC-18 (D98): scripts on this computer that the cloud has none of, and that fit the cloud's tests after this sync
+ * (e.g. Keep mine brought this computer's steps back), go up in the same Sync #n.
+ */
+function sendFittingScripts(w: MockWorld, cloudProjectId: ID, syncNumber: number, userId: ID, now: string, sync: LocalSync, local: Map<string, LocalItem>): SyncChange[] {
+  const heads = cloudHeads(w, cloudProjectId);
+  const bases = cloudBases(w, cloudProjectId);
+  const ctx = cloudNames(w, cloudProjectId);
+  const out: SyncChange[] = [];
+  for (const [key, item] of local) {
+    if (item.kind !== 'script') continue;
+    const head = heads.get(key);
+    const sc = item.content as ScriptContent;
+    if (head?.content || bases.get(sc.testId) !== sc.basis) continue;
+    const revision = (head?.number ?? 0) + 1;
+    w.cloud.revisions.push({ id: `rev-${cloudProjectId}-${key}-${revision}`, cloudProjectId, kind: 'script', itemId: item.itemId, number: revision, sync: syncNumber, by: userId, at: now, content: structuredClone(sc) });
+    sync.items[key] = { basedOn: revision, base: structuredClone(sc) };
+    out.push({ kind: 'script', itemId: item.itemId, name: itemName('script', sc, ctx), change: 'added', revision });
+  }
+  return out;
+}
+
+/**
+ * BR-SYNC-18 (D98): after a sync, the cloud drops scripts whose test no longer has the steps they were recorded on (or
+ * was removed), as part of the same Sync #n. Returns the changes, for Sync history.
+ */
+function dropStaleScripts(w: MockWorld, cloudProjectId: ID, syncNumber: number, userId: ID, now: string, sync: LocalSync): SyncChange[] {
+  const heads = cloudHeads(w, cloudProjectId);
+  const bases = cloudBases(w, cloudProjectId);
+  const ctx = cloudNames(w, cloudProjectId);
+  const out: SyncChange[] = [];
+  for (const [key, h] of heads) {
+    if (h.kind !== 'script' || !h.content) continue;
+    const sc = h.content as ScriptContent;
+    if (bases.get(sc.testId) === sc.basis) continue;
+    const revision = h.number + 1;
+    w.cloud.revisions.push({ id: `rev-${cloudProjectId}-${key}-${revision}`, cloudProjectId, kind: 'script', itemId: h.itemId, number: revision, sync: syncNumber, by: userId, at: now, deleted: true });
+    delete sync.items[key];
+    out.push({ kind: 'script', itemId: h.itemId, name: itemName('script', sc, ctx), change: 'removed', revision });
+  }
+  return out;
+}
+
+/** Add the cloud's results this computer doesn't have, whole, with their runs as teammates' runs (BR-SYNC-09, BR-SYNC-11). */
+function addCloudResults(w: MockWorld, db: MockDb, projectId: ID, cloudProjectId: ID, now: string): number {
+  const have = new Set(db.results.map((r) => r.id));
+  const cloudRuns = new Map(w.cloud.runs.filter((r) => r.projectId === cloudProjectId).map((r) => [r.id, r]));
+  let added = 0;
+  for (const r of w.cloud.results) {
+    const run = cloudRuns.get(r.runId);
+    if (!run || have.has(r.id)) continue;
+    if (!db.runs.some((x) => x.id === run.id)) db.runs.push({ ...structuredClone(run), projectId, pulledAt: now });
+    db.results.push(structuredClone(r));
+    added++;
+  }
+  return added;
+}
+
+/**
+ * BR-SYNC-19 (D99): result decisions follow their result. Every result this computer and the cloud both have takes the
+ * other's overrides and newer Looks fine / Undo; both copies end the same. Never a conflict.
+ */
+function mergeDecisions(w: MockWorld, db: MockDb, cloudProjectId: ID): { sent: number; got: number } {
+  const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === cloudProjectId).map((r) => r.id));
+  const cloudIndex = new Map(w.cloud.results.map((r, i) => [r.id, i]));
+  let sent = 0;
+  let got = 0;
+  db.results = db.results.map((r) => {
+    const i = cloudIndex.get(r.id);
+    const c = i === undefined ? undefined : w.cloud.results[i]!;
+    if (!c || !cloudRuns.has(c.runId)) return r;
+    const d = decisionDiff(decisionKeys(r), decisionKeys(c));
+    if (!d.toSend && !d.toGet) return r;
+    sent += d.toSend;
+    got += d.toGet;
+    const merged = mergeResultDecisions(r, c);
+    w.cloud.results[i!] = resultForCloud(merged);
+    return merged;
+  });
+  return { sent, got };
+}
+
+// ---------- Sync (BR-SYNC-04..06, BR-SYNC-13) ----------
+export type Resolution = 'keep_mine' | 'take_cloud';
+export interface SyncOutcome {
+  sent: Pick<SyncItem, 'kind' | 'itemId' | 'name' | 'change'>[];
+  got: Pick<SyncItem, 'kind' | 'itemId' | 'name' | 'change'>[];
+  resultsSent: number;
+  resultsGot: number;
+  /** D99: result decisions sent and got (BR-SYNC-19). */
+  decisionsSent: number;
+  decisionsGot: number;
+  /** The new Sync # when something was sent. */
+  sync?: number;
+}
+
+/**
+ * BR-SYNC-04..06 (D95): one Sync for the whole project. Items the cloud changed (and conflicts resolved Take cloud) come
+ * here; items changed here (and conflicts resolved Keep mine) go up as one numbered sync with the note; results go both
+ * ways. `expect`: the review's token; a different status refuses (SyncChangedError). Every conflict needs a choice.
+ */
+export function syncProject(
+  w: MockWorld,
+  userId: ID,
+  projectId: ID,
+  opts: { resolutions?: Record<string, Resolution>; note?: string; expect?: string },
+  now: string,
+): SyncOutcome {
+  checkCloud(w, userId, projectId, now);
+  const db = desktopOf(w, userId);
+  const cp = connection(db, projectId);
+  assertCanSync(w, cp.cloudProjectId, userId);
+  const status = syncStatus(w, userId, projectId)!;
+  if (opts.expect !== undefined && opts.expect !== reviewToken(status)) throw new SyncChangedError();
+  const resolutions = opts.resolutions ?? {};
+  if (status.items.some((i) => i.direction === 'conflict' && !resolutions[i.key])) throw new Error('Choose Keep mine or Take cloud for every conflict.');
+  const sync = localSyncOf(db, projectId);
+  const heads = cloudHeads(w, cp.cloudProjectId);
+  const incoming = status.items.filter((i) => i.direction === 'get' || (i.direction === 'conflict' && resolutions[i.key] === 'take_cloud'));
+  const outgoing = status.items.filter((i) => i.direction === 'send' || (i.direction === 'conflict' && resolutions[i.key] === 'keep_mine'));
+
+  // Get: the cloud's content here; this computer is then based on it.
+  applyAll(
+    db,
+    projectId,
+    incoming.map((i) => ({ kind: i.kind, itemId: i.itemId, content: heads.get(i.key)?.content })),
+  );
+  const applied = localItems(db, projectId);
+  for (const i of incoming) {
+    const head = heads.get(i.key)!;
+    if (head.content) sync.items[i.key] = { basedOn: head.number, base: structuredClone(applied.get(i.key)?.content ?? head.content) };
+    else delete sync.items[i.key];
+  }
+
+  // Keep mine on a suite: tests that differ from the cloud get the next version above both sides (BR-SYNC-08).
+  for (const i of outgoing) {
+    if (i.kind !== 'suite' || i.direction !== 'conflict') continue;
+    const cloudTests = new Map(((heads.get(i.key)?.content as SuiteContent | undefined)?.tests ?? []).map((t) => [t.id, t]));
+    for (const t of db.tests) {
+      if (t.projectId !== projectId || t.suiteId !== i.itemId || t.location !== 'suites') continue;
+      const ct = cloudTests.get(t.id);
+      if (ct && !sameTest(toSyncedTest(t), ct)) t.version = keepMineVersion(t.version, ct.version);
+    }
+  }
+
+  // Send: one numbered sync with every item changed here.
+  const local = localItems(db, projectId);
+  const toSend = resultsToSend(db, projectId);
+  const number = outgoing.length || toSend.length || status.decisionsToSend ? w.cloud.syncs.filter((s) => s.cloudProjectId === cp.cloudProjectId).reduce((n, s) => Math.max(n, s.number), 0) + 1 : undefined;
+  const changes: SyncChange[] = [];
+  for (const i of outgoing) {
+    const here = local.get(i.key)?.content;
+    if (i.kind === 'script' && !here) continue; // BR-SYNC-18: reset by a suite this sync got; the cloud drops its own copy
+    const revision = (heads.get(i.key)?.number ?? 0) + 1;
+    w.cloud.revisions.push({
+      id: `rev-${cp.cloudProjectId}-${i.key}-${revision}`,
+      cloudProjectId: cp.cloudProjectId,
+      kind: i.kind,
+      itemId: i.itemId,
+      number: revision,
+      sync: number!,
+      by: userId,
+      at: now,
+      ...(here ? { content: structuredClone(here) } : { deleted: true }),
+    });
+    if (here) sync.items[i.key] = { basedOn: revision, base: structuredClone(here) };
+    else delete sync.items[i.key];
+    changes.push({ kind: i.kind, itemId: i.itemId, name: i.name, change: i.change, revision });
+  }
+  if (number && outgoing.some((i) => i.kind === 'suite')) {
+    changes.push(...sendFittingScripts(w, cp.cloudProjectId, number, userId, now, sync, local));
+    changes.push(...dropStaleScripts(w, cp.cloudProjectId, number, userId, now, sync));
+  }
+
+  // Results both ways (BR-SYNC-09, BR-SYNC-11).
+  const me = userName(w, userId);
+  const runById = new Map(db.runs.map((r) => [r.id, r]));
+  for (const r of toSend) {
+    const run = runById.get(r.runId)!;
+    if (!w.cloud.runs.some((x) => x.id === run.id)) w.cloud.runs.push({ ...runForCloud(run, me), projectId: cp.cloudProjectId });
+    w.cloud.results.push(resultForCloud(r));
+    sync.pushedResultIds.push(r.id);
+  }
+  const resultsGot = addCloudResults(w, db, projectId, cp.cloudProjectId, now);
+  const decided = mergeDecisions(w, db, cp.cloudProjectId);
+  if (number) {
+    w.cloud.syncs.push({
+      id: `sync-${cp.cloudProjectId}-${number}`,
+      cloudProjectId: cp.cloudProjectId,
+      number,
+      by: userId,
+      at: now,
+      ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
+      changes,
+      results: toSend.length,
+      ...(decided.sent ? { decisions: decided.sent } : {}),
+    });
+  }
+  sync.lastSyncedAt = now;
+  checkCloud(w, userId, projectId, now);
+  const pick = (i: SyncItem) => ({ kind: i.kind, itemId: i.itemId, name: i.name, change: i.change });
+  return { sent: outgoing.map(pick), got: incoming.map(pick), resultsSent: toSend.length, resultsGot, decisionsSent: decided.sent, decisionsGot: decided.got, ...(number ? { sync: number } : {}) };
+}
+
+/** What the sync review compares for one item: this computer, the version it is based on, and the cloud's latest. */
+export interface ItemStates {
+  here?: SyncContent;
+  base?: SyncContent;
+  cloud?: SyncContent;
+  /** People whose cloud changes after the version this computer is based on Keep mine would replace (user ids). */
+  replacedBy: ID[];
+}
+
+/** The states of every item in the status (checks the cloud first). */
+export function itemStates(w: MockWorld, userId: ID, projectId: ID): Map<string, ItemStates> {
+  const db = desktopOf(w, userId);
+  const cp = connection(db, projectId);
+  const local = localItems(db, projectId);
+  const heads = cloudHeads(w, cp.cloudProjectId);
+  const sync = localSyncOf(db, projectId);
+  const out = new Map<string, ItemStates>();
+  for (const i of syncStatus(w, userId, projectId)?.items ?? []) {
+    const entry = sync.items[i.key];
+    const head = heads.get(i.key);
+    const basedOn = entry?.basedOn ?? 0;
+    const here = local.get(i.key)?.content;
+    out.set(i.key, {
+      ...(here ? { here } : {}),
+      ...(entry ? { base: entry.base } : {}),
+      ...(head?.content ? { cloud: head.content } : {}),
+      replacedBy: [...new Set(w.cloud.revisions.filter((r) => r.cloudProjectId === cp.cloudProjectId && itemKey(r.kind, r.itemId) === i.key && r.number > basedOn).map((r) => r.by))],
+    });
+  }
+  return out;
+}
+
+// ---------- Sync history (BR-SYNC-16) ----------
+/**
+ * Bring this version back: an item here becomes its state in an earlier sync, as a change on this computer, so the next
+ * Sync sends it. A suite's tests that differ from the cloud's latest get the next version (BR-SYNC-08).
+ */
+export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: number, key: string, now: string): void {
+  const db = desktopOf(w, userId);
+  const cp = connection(db, projectId);
+  assertCanSync(w, cp.cloudProjectId, userId);
+  const { kind, itemId } = parseItemKey(key);
+  const rev = w.cloud.revisions.find((r) => r.cloudProjectId === cp.cloudProjectId && r.kind === kind && r.itemId === itemId && r.sync === syncNumber);
+  if (!rev?.content) throw new Error('That sync removed it, so there is no version to bring back.');
+  const content = structuredClone(rev.content);
+  if (kind === 'suite') {
+    const latest = new Map(((cloudHeads(w, cp.cloudProjectId).get(key)?.content as SuiteContent | undefined)?.tests ?? []).map((t) => [t.id, t]));
+    for (const t of (content as SuiteContent).tests) {
+      const lt = latest.get(t.id);
+      if (lt && !sameTest(t, lt)) t.version = keepMineVersion(t.version, lt.version);
+    }
+  }
+  applyAll(db, projectId, [{ kind, itemId, content }]);
+  if (!db.offline) checkCloud(w, userId, projectId, now);
+}
+
+// ---------- connecting projects (BR-SYNC-17) ----------
+/** A cloud project has content when anything was ever synced to it. */
+export const cloudProjectHasContent = (w: MockWorld, cloudProjectId: ID) => w.cloud.revisions.some((r) => r.cloudProjectId === cloudProjectId);
+
+/** Connect a local project to an empty cloud project and send everything as the first sync (with ended runs' results). */
+export function connectProject(w: MockWorld, userId: ID, projectId: ID, cloudProjectId: ID, now: string): SyncOutcome {
+  const db = desktopOf(w, userId);
+  const project = db.projects.find((p) => p.id === projectId);
+  const cp = w.cloud.projects.find((p) => p.id === cloudProjectId);
+  if (!project || !cp) throw new Error('Project not found.');
+  if (project.cloud) throw new Error('This project is already connected. Disconnect it first.');
+  assertCanSync(w, cloudProjectId, userId);
+  if (db.offline) throw new OfflineError();
+  if (cloudProjectHasContent(w, cloudProjectId)) throw new CloudProjectNotEmptyError();
+  if (db.projects.some((p) => p.cloud?.cloudProjectId === cloudProjectId)) throw new Error('Another project on this computer is already connected to it.');
+  project.cloud = { cloudProjectId, name: cp.name, connectedAt: now };
+  db.sync ??= {};
+  db.sync[projectId] = { items: {}, pushedResultIds: [] };
+  return syncProject(w, userId, projectId, { note: 'First sync' }, now);
+}
+
+/** Get project from cloud: a new local project, already connected, with everything at its latest (passwords included, D95). */
+export function getProjectFromCloud(w: MockWorld, userId: ID, cloudProjectId: ID, now: string, newId: () => ID): Project {
+  const db = desktopOf(w, userId);
+  const cp = w.cloud.projects.find((p) => p.id === cloudProjectId);
+  if (!cp) throw new Error('Cloud project not found.');
+  assertCanSync(w, cloudProjectId, userId);
+  if (db.offline) throw new OfflineError();
+  const existing = db.projects.find((p) => p.cloud?.cloudProjectId === cloudProjectId);
+  if (existing) throw new Error(`"${existing.name}" on this computer is already connected to it.`);
+  const names = db.projects.map((p) => p.name);
+  const project: Project = {
+    id: newId(),
+    name: isProjectNameTaken(cp.name, names) ? uniqueProjectName(cp.name, names) : cp.name, // BR-PROJECT-01: "<name> (2)"
+    createdAt: now,
+    defaultModel: db.globalSettings.providers[0]?.defaultModel ?? 'gpt-4.1',
+    environments: [],
+    platforms: [],
+    settings: { visualComparison: true, runDefaults: { headless: false, parallel: false, workers: 2, maxAiSteps: 40, maxActionsPerStep: 10 } },
+    cloud: { cloudProjectId, name: cp.name, connectedAt: now },
+  };
+  db.projects.push(project);
+  db.sync ??= {};
+  db.sync[project.id] = { items: {}, pushedResultIds: [] };
+  syncProject(w, userId, project.id, {}, now);
+  return project;
+}
+
+/** Disconnect: the local project stays as it is and stops syncing. */
+export function disconnectProject(w: MockWorld, userId: ID, projectId: ID): void {
+  const db = desktopOf(w, userId);
+  const project = db.projects.find((p) => p.id === projectId);
+  if (!project?.cloud) return;
+  delete project.cloud;
+  delete db.sync?.[projectId];
+}

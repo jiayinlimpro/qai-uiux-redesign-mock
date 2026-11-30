@@ -25,7 +25,7 @@ import type {
   TestCase,
   TestData,
 } from './types';
-import { delay, getDb, mutate, replaceDb } from './mock/store';
+import { currentUserName, delay, getDb, mutate, replaceDb } from './mock/store';
 import { createSeed, type MockDb } from './mock/seed';
 import { copyName, isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
 import { canRemoveProvider, projectsToSwitch } from '@/lib/providers';
@@ -41,9 +41,10 @@ export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
-import { CURRENT_USER } from './mock/seed';
+import { latestResultsByStart } from '@/lib/syncRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
 export type { BugReport };
+export * from './cloud';
 
 export class NotFoundError extends Error {
   constructor(what: string, id: ID) {
@@ -377,7 +378,7 @@ export async function exportProject(projectId: ID, opts: { includePasswords?: bo
     format: PROJECT_FORMAT,
     version: 1,
     exportedAt: new Date().toISOString(),
-    project,
+    project: { ...project, cloud: undefined }, // BR-SYNC-17: an exported copy is not connected
     accounts: db.accounts.filter((x) => x.projectId === projectId).map((a) => (includePasswords ? a : { ...a, hasPassword: false })),
     knowledge: db.knowledge.filter((x) => x.projectId === projectId),
     suites: db.suites.filter((x) => x.projectId === projectId),
@@ -419,6 +420,7 @@ export async function importProject(file: File, onExisting?: ExistingProjectChoi
       }
       const names = db.projects.map((p) => p.name);
       if (isProjectNameTaken(x.project.name, names)) x.project.name = uniqueProjectName(x.project.name, names);
+      delete x.project.cloud; // BR-SYNC-17: an imported project is not connected
       db.projects.push(x.project);
       db.accounts.push(...(x.accounts ?? []));
       db.knowledge.push(...(x.knowledge ?? []));
@@ -805,24 +807,17 @@ export async function getLatestResult(testId: ID): Promise<Result | null> {
     return latestResultsOf(db, t.projectId)[testId] ?? null;
   });
 }
-/** Every result of a test, newest run first. */
+/** Every result of a test (this machine's and teammates' pulled runs), newest run start first (BR-SYNC-10). */
 export async function getTestHistory(testId: ID): Promise<Result[]> {
   return respond(() => {
     const db = getDb();
-    const number = new Map(db.runs.map((r) => [r.id, r.number]));
-    return db.results.filter((r) => r.testId === testId).sort((a, b) => (number.get(b.runId) ?? 0) - (number.get(a.runId) ?? 0));
+    const start = new Map(db.runs.map((r) => [r.id, r.startedAt]));
+    return db.results.filter((r) => r.testId === testId).sort((a, b) => ((start.get(b.runId) ?? '') > (start.get(a.runId) ?? '') ? 1 : -1));
   });
 }
+/** BR-STATUS-01 / BR-SYNC-10: each test's latest result, by the newest run start (teammates' pulled runs included). */
 function latestResultsOf(db: MockDb, projectId: ID): Record<ID, Result> {
-  const number = new Map(db.runs.filter((r) => r.projectId === projectId).map((r) => [r.id, r.number]));
-  const out: Record<ID, Result> = {};
-  for (const r of db.results) {
-    const n = number.get(r.runId);
-    if (n === undefined) continue;
-    const prev = out[r.testId];
-    if (!prev || n > (number.get(prev.runId) ?? 0)) out[r.testId] = r;
-  }
-  return out;
+  return latestResultsByStart(db.results, new Map(db.runs.filter((r) => r.projectId === projectId).map((r) => [r.id, r.startedAt])));
 }
 /**
  * Suggest test data rows (BR-DATA-06), simulated AI. Uses the linked FRS if the test has one in scope, else the hint.
@@ -1007,7 +1002,7 @@ export async function startRun(options: RunOptions): Promise<Run> {
     const project = find(db.projects, options.projectId, 'Project');
     if (options.testIds.length === 0) throw new Error('Select at least one test.');
     if (options.browsers.length === 0) throw new Error('Select at least one browser.');
-    const projectRuns = db.runs.filter((r) => r.projectId === options.projectId);
+    const projectRuns = db.runs.filter((r) => r.projectId === options.projectId && !r.pulledAt); // BR-SYNC-11: numbering is per machine
     const tests = libraryOf(db, options.projectId);
     // BR-EXPLORE-07: only library tests can run (an AI case must be moved to Suites first).
     for (const id of options.testIds) if (!tests.some((t) => t.id === id)) throw new NotFoundError('Test', id);
@@ -1030,6 +1025,7 @@ export async function startRun(options: RunOptions): Promise<Run> {
       startedAt: new Date().toISOString(),
       durationMs: 0,
       cost: 0,
+      ranBy: currentUserName(),
     };
     db.runs.push(r);
     return r;
@@ -1068,10 +1064,20 @@ export function subscribeRun(runId: ID, cb: (event: RunEvent) => void): () => vo
 export function setRunSpeedForTests(ms: number): void {
   engine.setMockRunSpeed(ms);
 }
-export async function listRuns(projectId: ID): Promise<Run[]> {
+/**
+ * This machine's runs, newest first by start time. BR-SYNC-11 (D98): `includeTeammates` adds teammates' runs that came
+ * with a sync (Runs, Run results, Suites: History, latest result, Visual check); the Projects list and Environments
+ * count only this machine's.
+ */
+export async function listRuns(projectId: ID, opts: { includeTeammates?: boolean } = {}): Promise<Run[]> {
   engine.ensureEngine(); // a run that was running keeps going after a reload
-  return respond(() => getDb().runs.filter((r) => r.projectId === projectId).sort((a, b) => b.number - a.number));
+  return respond(() =>
+    getDb()
+      .runs.filter((r) => r.projectId === projectId && (opts.includeTeammates || !r.pulledAt))
+      .sort((a, b) => (b.startedAt < a.startedAt ? -1 : b.startedAt > a.startedAt ? 1 : b.number - a.number)),
+  );
 }
+/** A run on this machine: one of its own, or a teammate's that came with a sync (D98: whole, read-only, BR-SYNC-11). */
 export async function getRun(runId: ID): Promise<Run> {
   engine.ensureEngine();
   return respond(() => find(getDb().runs, runId, 'Run'));
@@ -1098,7 +1104,10 @@ export async function getResult(resultId: ID): Promise<Result> {
 }
 
 // ---------- result actions ----------
-/** BR-ACTION-01 / BR-STATUS-05: new status with reason + proof (a file, a link, or both, D99); the AI verdict is kept; who and when are stored. */
+/**
+ * BR-ACTION-01 / BR-STATUS-05: new status with reason + proof (a file, a link, or both, D99); the AI verdict is kept; who
+ * and when are stored. Any result on this computer, a teammate's too; it reaches the team with the next sync (BR-SYNC-19).
+ */
 export async function overrideResult(resultId: ID, input: OverrideInput): Promise<Result> {
   await delay();
   const errors = validateOverride(input);
@@ -1108,7 +1117,7 @@ export async function overrideResult(resultId: ID, input: OverrideInput): Promis
     mutate((db) => {
       const r = find(db.results, resultId, 'Result');
       if (!canOverride(r)) throw new Error('A Not run result has no verdict to override.');
-      const next = applyOverride(r, input, CURRENT_USER, new Date().toISOString());
+      const next = applyOverride(r, input, currentUserName(), new Date().toISOString());
       db.results = db.results.map((x) => (x.id === resultId ? next : x));
       return next;
     }),
@@ -1122,7 +1131,7 @@ export async function markKnownIssue(testIds: ID[], input: KnownIssueInput): Pro
       const at = new Date().toISOString();
       return testIds.map((id) => {
         const t = findLibraryTest(db, id);
-        t.knownIssue = { ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.ticketRef?.trim() ? { ticketRef: input.ticketRef.trim() } : {}), markedAt: at, by: CURRENT_USER };
+        t.knownIssue = { ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.ticketRef?.trim() ? { ticketRef: input.ticketRef.trim() } : {}), markedAt: at, by: currentUserName() };
         return t;
       });
     }),
@@ -1165,7 +1174,7 @@ export async function dismissVisualFlag(resultId: ID, stepIndex: number, dismiss
   return structuredClone(
     mutate((db) => {
       const r = find(db.results, resultId, 'Result');
-      const next = setVisualDismissed(r, stepIndex, dismissed ? { by: CURRENT_USER, at: new Date().toISOString() } : null, browser);
+      const next = setVisualDismissed(r, stepIndex, dismissed, { by: currentUserName(), at: new Date().toISOString() }, browser);
       db.results = db.results.map((x) => (x.id === resultId ? next : x));
       return next;
     }),
@@ -1341,7 +1350,7 @@ function discardIn(db: MockDb, cases: TestCase[]): void {
   const at = new Date().toISOString();
   for (const c of cases) {
     c.location = 'discarded';
-    c.locationChange = { by: CURRENT_USER, at };
+    c.locationChange = { by: currentUserName(), at };
   }
   void db;
 }
@@ -1381,7 +1390,7 @@ export async function restoreToTray(testIds: ID[]): Promise<TestCase[]> {
         }
         if (c.duplicateChoice === 'discard') delete c.duplicateChoice; // a duplicate needs a choice again
         c.location = 'tray';
-        c.locationChange = { by: CURRENT_USER, at };
+        c.locationChange = { by: currentUserName(), at };
         return c;
       });
     }),
@@ -1420,14 +1429,14 @@ export async function moveToSuites(testIds: ID[]): Promise<MoveToSuitesResult> {
           const updated = applySave(db, { ...existing, ...fields, title: c.title });
           out.replaced.push(updated);
           c.location = 'discarded';
-          c.locationChange = { by: CURRENT_USER, at, replacedTestId: existing.id };
+          c.locationChange = { by: currentUserName(), at, replacedTestId: existing.id };
           continue;
         }
         c.location = 'suites';
         c.suiteId = null;
         c.testId = nextTestId(NOT_IN_A_SUITE_PREFIX, libraryOf(db, c.projectId).map((t) => t.testId));
         c.isNew = true;
-        c.locationChange = { by: CURRENT_USER, at };
+        c.locationChange = { by: currentUserName(), at };
         out.moved.push(c);
       }
       return out;

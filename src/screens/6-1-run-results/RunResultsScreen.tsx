@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, CircleStop, Coins, Globe, Layers, Server, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CircleStop, Coins, Globe, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
 import { listKnowledge, listLatestResults, listResults, listRuns, listSuites, listLibraryTests } from '@/data/api';
 import type { Browser, ID, Run } from '@/data/types';
 import { SplitPane } from '@/components/ui/split-pane';
@@ -19,6 +19,7 @@ import { formatCost, formatStarted, plural } from '@/lib/format';
 import { browserLabels, statusLabels } from '@/lib/labels';
 import { browserEvidence, buildResultRows, hasBugReport, newerResultThan, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState, type ResultRow } from '@/lib/resultRules';
 import { countByStatus } from '@/lib/status';
+import { isPulledRun, runName } from '@/lib/syncRules';
 import { ResultsList } from './ResultsList';
 import { ResultDetail } from './ResultDetail';
 import { KnownIssueDialog, OverrideDialog } from './ResultDialogs';
@@ -55,7 +56,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
         listLibraryTests(project.id),
         listSuites(project.id),
         listKnowledge(project.id),
-        listRuns(project.id),
+        listRuns(project.id, { includeTeammates: true }),
         modelOptions(settings.providers),
         listLatestResults(project.id),
       ]);
@@ -81,6 +82,8 @@ export function RunResultsScreen({ run }: { run: Run }) {
     }
   };
 
+  // D98: a teammate's run came whole with a sync. D99: Override and Looks fine work on it too; they sync back (BR-SYNC-19).
+  const teammate = isPulledRun(run);
   const rows = useMemo(() => (data.status === 'ready' ? buildResultRows(run, data.data.results, data.data.tests, data.data.suites) : []), [data, run]);
   const shown = useMemo(() => shownRows(rows, filters), [rows, filters]);
   const counts = useMemo(() => countByStatus(rows), [rows]);
@@ -108,7 +111,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
   // Copy bug report from the detail describes the selected browser when it did not pass, else the lead browser.
   const reportBrowser = selected?.result && browser && browserEvidence(selected.result, browser).status !== 'passed' ? browser : undefined;
   const testOf = (row: ResultRow) => d.tests.find((t) => t.id === row.testId) ?? null;
-  // D99: the test's newer result (BR-STATUS-01), when this one is not the latest: an override changes only this run.
+  // D99: the test's newer result (BR-SYNC-10), when this one is not the latest: an override changes only this run.
   const newerOf = (row: ResultRow) => {
     const newer = row.result ? newerResultThan(row.result, d.latest) : undefined;
     const newerRun = newer && d.runs.find((x) => x.id === newer.runId);
@@ -134,9 +137,10 @@ export function RunResultsScreen({ run }: { run: Run }) {
       <header className="flex flex-col gap-4 border-b border-border bg-surface px-6 pb-4 pt-5">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-h1">
-            Run #{run.number} · {plural(rows.length, 'test')}
+            {runName(run)} · {plural(rows.length, 'test')}
           </h1>
           <ul aria-label="Run details" className="flex flex-wrap gap-x-5 gap-y-1 text-text-muted">
+            {teammate && <Meta icon={UserRound}>Ran by {run.ranBy ?? 'a teammate'} · synced</Meta>}
             <Meta icon={Layers}>{run.scopeLabel}</Meta>
             <Meta icon={Server}>{run.environment.name}</Meta>
             {/* D85: the run's browsers; result rows mark browsers only where they disagree. */}
@@ -234,13 +238,14 @@ export function RunResultsScreen({ run }: { run: Run }) {
           label={dialog.row.displayId}
           {...(() => {
             const n = newerOf(dialog.row);
-            return n ? { newer: { label: `Run #${n.run.number}`, status: n.result.status } } : {};
+            return n ? { newer: { label: runName(n.run), status: n.result.status } } : {};
           })()}
+          syncs={Boolean(project.cloud)}
           onClose={() => setDialog(null)}
           onSaved={(r) => {
             setDialog(null);
             data.retry();
-            showToast(`${dialog.row.displayId} overridden to ${statusLabels[r.status]}`);
+            showToast(`${dialog.row.displayId} overridden to ${statusLabels[r.status]}${project.cloud ? '. Sync to share it with your team.' : ''}`);
           }}
         />
       )}

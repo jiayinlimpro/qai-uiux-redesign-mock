@@ -22,7 +22,8 @@ Read with: `07-data-model.md` (types and data layer), `05-business-rules.md` (ru
 | Result evidence | `src/data/mock/evidence.ts` | **Mock.** Fake actions, locators, URLs, AI thoughts, tokens and logs (D58). |
 | AI features | `mock/suggestRows.ts`, simulated chat turn in `api.ts`, `MOCK_MODELS` in `api.ts` | **Mock.** No AI provider is called anywhere. |
 | Import file reading | `mock/importFile.ts`; parsing in `lib/csv.ts` + `lib/importRules.ts` | CSV parsing and import rules are **real**; Excel is **simulated** with the seed CSV (D48). |
-| Current user | `CURRENT_USER` in `mock/seed.ts` ("Jia Yin") | **Mock.** Used for "who" on overrides, Looks fine, known issues and tray moves (rule 10). |
+| Current user | `currentUserName()` in `mock/store.ts`: the demo user chosen in Prototype › Acting as (default "Sam Tan", D91) | **Mock.** Used for "who" on overrides, Looks fine, known issues, tray moves and runs (rule 10). The real app takes it from the signed-in account. |
+| QAI Cloud and sync | `data/cloud.ts` (re-exported by `api.ts`) over `mock/syncEngine.ts`; world of desktops + cloud in `mock/world.ts`, `mock/cloudSeed.ts`, `mock/dashboardSeed.ts` (D93), `mock/scenarios.ts` (D91) | **Mock.** Replace with the QAI Cloud service; keep the BR-SYNC rules in `lib/syncRules.ts` and the BR-DASH dashboard rules in `lib/dashboardRules.ts` (the service can compute the same numbers server-side). Prototype controls (Acting as, Simulate offline, Demo scenarios) go with the mock. D95: the service syncs item by item (suites, environments, platforms, accounts, knowledge items) and stores numbered syncs; passwords travel in the prototype and need a real secret store. |
 
 ## 2. Replacing `src/data/api.ts` with real calls
 
@@ -108,10 +109,10 @@ return value were decided by the prototype and need the backend's agreement.
 | `getResult(id)` | `Result` | Stable | |
 | `setRunSpeedForTests(ms)` | | Test only | |
 | **Results actions** | | | |
-| `overrideResult(resultId, input)` | `Result` | Stable | Appends to `overrides[]`; newest applies (D62). D99: proof is `proofName` + `proofFile` (type, size, data URL) and/or `proofLink`. **Mock:** the file lives in browser storage (images scaled, other files ≤ 300 KB); the real product uploads it to file storage and keeps a reference. |
+| `overrideResult(resultId, input)` | `Result` | Stable | Appends to `overrides[]`; newest applies (D62). D99: proof is `proofName` + `proofFile` (type, size, data URL) and/or `proofLink`. **Mock:** the file lives in browser storage (images scaled, other files ≤ 300 KB); the real product uploads it to QAI Cloud storage and keeps a reference. |
 | `markKnownIssue(testIds, input)` | `TestCase[]` | Stable | Stores who and when. |
 | `buildBugReport(resultId, { visualStepIndex? })` | `BugReport` | **Shape to confirm** | Editable fields; `formatBugReport` in `lib/resultRules.ts` makes the text (D60). |
-| `dismissVisualFlag(resultId, stepIndex, dismissed)` | `Result` | **Shape to confirm** | Looks fine / Undo (D59). |
+| `dismissVisualFlag(resultId, stepIndex, dismissed)` | `Result` | **Shape to confirm** | Looks fine / Undo (D59); each stores who and when (D99: Undo as `visual.reopened`), so copies can merge (BR-SYNC-19). |
 | **AI explore and Ready for Suites** | | | |
 | `listChats(projectId)` / `getChat(id)` | `Chat[]` / `Chat` | Stable | Newest first. |
 | `createChat(projectId, firstMessage)` | `Chat` | **Shape to confirm** | First Send of a new chat. |

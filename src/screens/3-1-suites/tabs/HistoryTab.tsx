@@ -7,7 +7,8 @@ import { BrowserMarks, ReasonChip, StatusChip } from '@/components/StatusViews';
 import { useAsync } from '@/app/hooks/useAsync';
 import { useProject } from '@/app/projectContext';
 import { to } from '@/app/routes';
-import { formatDate } from '@/lib/format';
+import { formatClock, formatDate } from '@/lib/format';
+import { isPulledRun } from '@/lib/syncRules';
 import { browserShortLabels, modeLabels } from '@/lib/labels';
 import { useSuites } from '../suitesContext';
 
@@ -42,7 +43,13 @@ export function HistoryTab({ test }: { test: TestCase }) {
             return (
               <tr key={r.id} className="border-b border-border align-top last:border-b-0">
                 <td className="px-4 py-2">
-                  {run ? (
+                  {/* D98: a teammate's run opens too; it is named by who ran it (run numbers are per computer). */}
+                  {run && isPulledRun(run) ? (
+                    <Link to={to.run(project.id, run.id, r.id)} className="whitespace-nowrap text-accent underline underline-offset-2">
+                      {run.ranBy ?? 'Teammate'}
+                      <span className="sr-only"> (teammate's run)</span>
+                    </Link>
+                  ) : run ? (
                     <Link to={to.run(project.id, run.id, r.id)} className="text-accent underline underline-offset-2">
                       #{run.number}
                     </Link>
@@ -50,7 +57,7 @@ export function HistoryTab({ test }: { test: TestCase }) {
                     '—'
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-2">{run ? formatDate(run.startedAt) : ''}</td>
+                <td className="whitespace-nowrap px-4 py-2">{run ? (isPulledRun(run) ? `${formatDate(run.startedAt)}, ${formatClock(run.startedAt)}` : formatDate(run.startedAt)) : ''}</td>
                 <td className="px-4 py-2">{run?.environment.name}</td>
                 <td className="whitespace-nowrap px-4 py-2">
                   v{r.testVersion}
@@ -72,7 +79,10 @@ export function HistoryTab({ test }: { test: TestCase }) {
           })}
         </tbody>
       </table>
-      <p className="border-t border-border px-4 py-2 text-label font-normal text-text-muted">Each run number opens the result, showing the test version that ran.</p>
+      <p className="border-t border-border px-4 py-2 text-label font-normal text-text-muted">
+        Each run number opens the result, showing the test version that ran.
+        {history.data.some((r) => s.runs.find((x) => x.id === r.runId)?.pulledAt) && ' Teammates’ runs show who ran them.'}
+      </p>
     </div>
   );
 }

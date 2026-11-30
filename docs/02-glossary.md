@@ -24,6 +24,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **Status** | Passed · Failed · Couldn't complete · Not run. | See BR-STATUS. |
 | **Failure reason** | Why a result failed or couldn't complete. Set by the system. | See BR-REASON. Users cannot edit it. |
 | **Override** | A user's manual change of a result's status, with a mandatory reason and proof (a file, a link, or both, D99). The AI verdict is kept. | Shown as "Overridden" with an override card. |
+| **Result decision** | A person's decision on a result: an **Override**, or **Looks fine** (and its Undo) on a visual change. Stored with who and when; follows its result to every computer and QAI Cloud (BR-SYNC-19, D99). | Never changes the evidence. |
 | **Known issue** | A user mark on a test/result: failing for a known, reported reason. | Still runs and is recorded. |
 | **Visual comparison** | Project-level option: script replays compare screenshots at the end of each step with the **previous run** of the same test. Differences are **flagged, never failed**. | Per-test exclusion; ignore areas. |
 | **Ignore area** | A region of a step's screenshot excluded from visual comparison (rotating banners, counters). | Per test. |
@@ -35,6 +36,16 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **Pre-flight check** | Quick checks after Start run and before tests execute (key, site, browser). | [DEV-CONFIRM] |
 | **Worth a look** | A flag on results whose verdict may be wrong (e.g. passed using almost all AI steps). | [PROPOSAL] |
 | **Clone** | Copy test case(s): template fields + test data only. | See BR-CLONE. |
+| **QAI Cloud** | The website for creating cloud projects, members and oversight: dashboard and read-only suites, environments, knowledge and Sync history. QAs work in QAI Desktop. | D91, D95, `16-cloud.md`. "QAI Desktop" = the installed app. |
+| **Dashboard** | A cloud project's overview in QAI Cloud for team leads and management (the project's first tab). Computed from what the team synced. | D93, D94, BR-DASH. Not the desktop **Overview**, which stays local. No cross-project dashboard. |
+| **Stale** | A test whose latest result is more than 14 days old. It keeps its status. "Stale or not run" adds the tests that never ran. | BR-DASH-04. |
+| **Cloud project** | A project in QAI Cloud. A local project is **connected** to at most one cloud project. | Created by a Workspace admin, starts empty. |
+| **Sync** | One action per connected project (QAI Desktop › Projects): get the team's changes and send yours, for suites (and Not in a suite), environments, knowledge and scripts, plus runs with their full results (D98). Always reviewed first (**sync review**). Manual. | D95, BR-SYNC-04..06. Not "Pull" / "Push" (retired). |
+| **Sync #n** | One sync that sent something, numbered per project, with who, when and an optional note. | BR-SYNC-05. Not "revision" (retired); test cases keep versions (v3). |
+| **Sync history** | Every Sync #n of a project with what it changed; Bring this version back (QAI Desktop). | BR-SYNC-16. |
+| **Conflict** | You and a teammate changed the same item (a suite, environment, platform, account or knowledge item). Resolved per item in the sync review: Keep mine or Take cloud. | BR-SYNC-13. |
+| **Member** / **Role** | A person in a cloud project, with the role **Admin**, **QA** or **Viewer**. | BR-SYNC-15. |
+| **Workspace role** | What someone is in the whole workspace: **Workspace admin** (manages users, creates cloud projects, sees every project), **Workspace viewer** (sees every project read-only, for management) or **Member** (sees only the projects they are in). | BR-SYNC-15, D97. A workspace role alone never syncs. |
 
 ## Never use in the UI (legacy terms → new term)
 | Legacy | Use instead |

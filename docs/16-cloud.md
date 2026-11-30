@@ -1,0 +1,278 @@
+# 16 · QAI Cloud and project sync (D91–D95)
+
+Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
+data layer: no backend, no real sync, no real login. Decisions are in D91–D95 (`12-decision-log.md`); rules are BR-SYNC
+and BR-DASH (`05-business-rules.md`); terms are in the glossary.
+
+## Product shape
+- **QAI Desktop** stays local-first: all authoring and every run happen on the desktop. **QAs work only in QAI Desktop**,
+  including syncing (D95).
+- **QAI Cloud** is a website (its own address in the real product) for creating cloud projects, assigning members and
+  management oversight. In the prototype it is a set of routes under `#/cloud/...` in the same app, reached from the
+  **Prototype** menu.
+- What syncs (D95, D98: **everything that is project work, one Sync per project**): **suites** (each with all its test
+  cases and every tab: Definition, Test data, Visual check, History) and **Not in a suite**, **environments** (environments,
+  platforms with a URL per environment, accounts with username **and password**), **knowledge** (documents and skills of
+  every kind, with what they apply to and what uses them), **scripts** (BR-SYNC-18), and **runs with their full results**
+  (steps, evidence, actions, AI thoughts, logs) once a run has ended.
+- What does not sync: AI explore chats, Ready for Suites, the New and Needs fixing badges (personal), project settings
+  (default model, visual comparison, extension path, run defaults: set per computer), runs still running or paused.
+- Not built: real backend, authentication, hosting, locking, per-test-case sync, merging a local project with content into a
+  cloud project that has content, ClickUp, downloading knowledge files from QAI Cloud (the prototype keeps no file
+  contents). The cross-project dashboard was removed (D94).
+
+## Security (D95, D97)
+In this prototype **passwords sync like everything else** and every member of a cloud project can sync them. D97: passwords are
+ordinary project data with the same access as everything else (no separate credential roles, local-only values or vault).
+Encryption, audit and rotation are designed later (`09-parked.md`). QAI Cloud shows a password as dots, and the sync review only
+says that a password changed.
+
+## Roles (D97)
+Two levels (BR-SYNC-15, `src/lib/accessRules.ts`): the company decides who exists and who oversees; each project decides who
+works in it. Chosen after comparing Power BI workspaces (simple project roles), Cypress Cloud (organisation vs project) and
+Allure TestOps / TestRail (a global role beside project access); finer options are parked.
+
+| Level | Role | Can |
+|---|---|---|
+| Workspace (the company) | **Workspace admin** | Manage users and workspace roles, create cloud projects, see every project |
+| Workspace | **Workspace viewer** | See every cloud project in QAI Cloud read-only, including new ones, without being added to each (management) |
+| Workspace | **Member** | See only the projects they are in (the default for new users) |
+| Project | **Admin** | Add and remove members, change roles; Sync (including Keep mine); view |
+| Project | **QA** | Sync (including Keep mine); view |
+| Project | **Viewer** | View the project in QAI Cloud only (no desktop sync) |
+
+| Action | Workspace admin | Workspace viewer | Project Admin | QA | Viewer |
+|---|---|---|---|---|---|
+| Add or remove workspace users, set workspace roles | yes | | | | |
+| Create cloud projects | yes | | | | |
+| See every project in QAI Cloud | yes | yes | | | |
+| See own projects in QAI Cloud (all tabs) | yes | yes | yes | yes | yes |
+| Add members, change roles, remove members | yes | | yes | | |
+| Sync in QAI Desktop, change environments, accounts and passwords | if project Admin or QA | | yes | yes | |
+
+A workspace role alone never syncs: a Workspace admin or Workspace viewer who is not in a project sees it with their workspace
+role as the chip in the project header ("Workspace viewer"); C.1 cards show a chip only for a project role (the workspace
+role is the same on every card and is in the top bar). Environments, accounts and passwords follow the same project access as everything else.
+The last Admin of a project and the last Workspace admin cannot be removed (BR-SYNC-16).
+
+## Sync model (D95)
+- **One Sync per project**, on QAI Desktop › **Projects**: it gets the team's changes and sends this computer's, for every
+  module, plus results. Manual; never per test case, never per module.
+- **Item by item underneath**: each suite, each environment, each platform, each account and each knowledge item is matched on
+  its own, so two people changing different items never conflict. A conflict is only the same item changed on both sides (and
+  not to the same content).
+- **Review before every Sync** (BR-SYNC-06): the Sync button opens the sync review; nothing changes until the person confirms.
+- **No live status**: no per-suite sync states, no background refresh, no "teammate has unpushed changes" notes. The cloud is
+  checked when Projects opens, on **Check again**, and when the sync review opens.
+- **Numbered syncs**: a sync that sends anything (changes or results) becomes **Sync #n** with who, when and an optional note;
+  each item it changed gets its next stored version. A sync that only gets changes leaves no entry.
+- **Results never conflict**: they are add-only records and go both ways in every Sync. They go up once their run has ended.
+- **Test versions travel with the suite**: getting a suite sets each test to the cloud's version number. Keep mine gives every
+  test it changes the next number above both sides (BR-SYNC-08).
+- **After a sync the desktop matches the cloud**: teammates' results come down too, so History, the latest result, statuses and
+  counts use the newest result across the team (BR-SYNC-10). The Runs module lists only this machine's runs.
+- **Linked knowledge** travels by id with the test, and the knowledge item itself syncs, so links stay links (D95).
+
+## Desktop screens
+### Projects (1.2) — where QAs sync
+- A connected project shows its sync line under its name: icon + text ("Up to date", or "2 to send · 1 to get · 1 conflict";
+  results count once each way) · "synced Today 10:02" (offline: "offline, last known"; Viewer: "Viewer: view in QAI Cloud").
+- **Sync** button in the row (primary when there is something to sync; unavailable offline; not shown to Viewers) opens the
+  sync review.
+- Above the table: "QAI Cloud · Checked 10:55 · **Check again**" (offline: "Offline · last checked 10:42").
+- Row ⋯ menu: Export · **Sync history** · **Disconnect from cloud…** (connected) or **Connect to cloud…** (not connected) ·
+  Rename · Delete. **Get project from cloud** stays a page action.
+- After a Sync the page says what happened: "qcfixer.com: Synced (Sync #7): sent 2 suites; got Environments."
+- Suites, test detail and every other screen have **no sync UI** (D95).
+
+### Sync review (1.5, BR-SYNC-06, BR-SYNC-13)
+`Projects › Sync qcfixer.com`, a full page:
+- Three counts: Conflicts · You'll send (+ results) · You'll get (+ results).
+- **Conflicts** first, each a card: module chip, name, "Ali Rahman changed it in Sync #6 (Today 10:40), and you changed it on
+  this computer.", both versions side by side (**Yours | Cloud**), and the choice **Keep mine – overwrite the cloud with your
+  version** (names whose changes it replaces; they can bring them back from Sync history) or **Take cloud – discard your
+  changes to this <item>**. A deletion reads "deleted it".
+- **You'll send** and **You'll get**, grouped Suites · Environments · Knowledge; each item shows Added / Changed / Removed (and
+  who changed it in which sync, for items to get) and opens its comparison: to send, **In the cloud now | After sync**; to get,
+  **On this computer | After sync**. A suite compares test by test (unchanged tests folded); an environment, platform, account
+  or knowledge item compares field by field. A password shows as dots with "(changed)".
+- Sticky bar: **Note for your team (optional)** (only when something is sent) · "Choose for n conflicts to sync." · Cancel ·
+  **Sync** (disabled until every conflict has a choice).
+- If the cloud or this computer changed since the review opened, Sync refuses: "Something changed since you opened this review.
+  Review the changes again, then sync." and the review reloads.
+- Nothing to sync: "Everything is up to date".
+
+### Sync history (1.6, BR-SYNC-16)
+Projects › ⋯ › Sync history (and QAI Cloud › History, read-only). Newest first: "Sync #7 · Sam Tan · Today 10:05", the note,
+"1 suite, Environments · 29 results". Opening a sync lists its changes; **View changes** compares the item before and after that
+sync. Desktop only: **Bring this version back** (confirmation) makes the item as it was after that sync, as a change on this
+computer; the next Sync sends it (a suite's tests that differ from the cloud get the next version, BR-SYNC-08).
+
+### Test detail
+- **Teammates' runs** (D98) are named "26 Nov 2026, 14:32 · Ali Rahman" and open in Run results like this machine's runs
+  ("Run #12"). History links the person's name to the run; the Latest result card and Visual check link too.
+
+### Runs and scripts (D98)
+- **Runs list** (5.4): everyone's runs, with a **Ran by** column (You / the person) and a Ran by filter (shown when a
+  teammate's run is there: Everyone · You · each person, with counts). A teammate's run has no number ("–", run numbers
+  are per computer). Subtitle adds "Teammates' runs arrive when you sync." on a connected project.
+- **Run results** of a teammate's run: title "26 Nov 2026, 14:32 · Ali Rahman · 29 tests", a "Ran by Ali Rahman · synced"
+  fact; every action works (BR-SYNC-11). D99: Override and Looks fine too; they reach the team with the next sync.
+
+### Result decisions (D99, BR-SYNC-19)
+- An override, Looks fine or its Undo follows its result. Made before the result was sent: it travels inside the result.
+  Made after: it travels with the next Sync, from any computer that can sync (Admin, QA).
+- Never a conflict: two copies of a result merge; every override is kept and the newest applies (D62); each step keeps the
+  newer of Looks fine / Undo. Evidence never changes.
+- A newer run does not drop an older result's override: the newer result decides the test's status (BR-SYNC-10); the old
+  run keeps its decision on every computer, so it shows the same status everywhere.
+- Sync review: "+ n result decisions" under You'll send / You'll get, with a line saying what they are; the module lists say
+  "No suite, environment, knowledge or script changes." when only results or decisions travel. Projects line: decisions
+  count as one, like results. A Sync that sends only decisions is numbered; Sync history says "Only result decisions: n
+  result decisions (overrides, Looks fine)".
+- QAI Cloud shows the override card and proof read-only (C.9 run detail).
+- Proof files: the prototype keeps them in browser storage (images scaled down, other files up to 300 KB). The real product
+  stores proof files in QAI Cloud with the result.
+- **Scripts** (BR-SYNC-18) are a module of their own in the sync review ("Scripts · 3"), one row per test, compared as
+  Recorded on (v3 of the test) · Recorded (date, time, by) · From (a passing AI run / AI explore). Technical › Script now
+  names the run it came from ("from 26 Nov 2026, 14:32 · Ali Rahman").
+
+### Connecting projects (BR-SYNC-17)
+Projects › **Get project from cloud** and Projects › ⋯ › **Connect to cloud…** / **Disconnect from cloud…**, through one picker of
+cloud projects you are Admin or QA in ("Your role · Empty / Has content"; one already on this computer can't be picked again).
+Connect sends everything as **Sync #1** ("First sync") and refuses a cloud project with content, pointing to Get project from
+cloud. Get project from cloud brings suites, environments (with accounts and passwords), knowledge and results.
+
+## QAI Cloud looks like a website (D92)
+Products with a desktop app and a cloud version make the web version look like a website so people always know where they are
+(Microsoft Office desktop vs Office for the web, Power BI Desktop vs Power BI service, Tableau Desktop vs Tableau Cloud, Axure RP
+vs Axure Cloud, GitHub Desktop vs github.com). What they share, and QAI Cloud follows:
+- **A full-width coloured top bar** with the product name and the signed-in person (desktop: neutral title bar / ribbon).
+- **Top-level sections as tabs in that bar** and a person / workspace area on the right; no app-style left rail.
+- **Browse first**: content as cards (workspaces, projects, reports) rather than dense work tables.
+- **An item page with its own header and tabs** (repository, workspace, report).
+- **Viewing and sharing on the web, authoring on the desktop**: an "Open in Desktop" hand-off.
+QAI Cloud: deep violet top bar (`--cloud-bar`), "QAI Cloud" app tile, Projects · Users tabs, avatar; project
+cards; project header with Dashboard · Suites · Runs · Environments · Knowledge · History · Members tabs (D93, D95, D98) and **Open in QAI Desktop** (opens the connected local project's Suites; "Get it in QAI Desktop" when it
+is not on this computer; not shown to Viewers); browser tab "QAI Cloud". QAI Desktop is unchanged.
+
+## Dashboard (D93, D94, BR-DASH)
+A project's dashboard for team leads and management to oversee testing. It is **not** the desktop Overview synced: it is
+computed in QAI Cloud from what the team synced (each suite's latest version in the cloud and the synced results). The desktop Overview is
+unchanged and local. There is **no cross-project dashboard** (D94: removed; QAI Cloud opens on Projects).
+
+- **C.5 Project dashboard**: a project's first tab (Dashboard · Suites · Runs · Environments · Knowledge · History · Members); a project opens on it.
+- Members of the project, Workspace admins and Workspace viewers open it (BR-SYNC-15, D97), decided in one data-layer
+  function (`visibleProjects`). Every member, including Viewers, sees it; management sees every project as Workspace viewers.
+
+**What it shows** (every number is computed; BR-DASH)
+- **Freshness first**: "Latest result: 25 Nov · Ali Rahman · UAT" under the title. Results go up manually, so old data must
+  never look healthy.
+- **Environment** filter (above everything, in the address as `?env=`): All environments or one name. Runs are matched by
+  environment name (any case). With All environments and results from more than one environment, a note says a pass in one can
+  hide a failure in another (BR-DASH-03).
+- **Five tiles**: Pass rate (BR-STATUS-02, with passed · failed) · Failed (not known issues; "+ 1 known issue") · Couldn't
+  complete ("Not a product failure") · Stale or not run (no result in 14 days, or never run) · Results in the last 7 days.
+  Failed, Couldn't complete and Stale or not run jump to the list behind the number.
+- **Pass rate by week**: the last 8 rolling weeks; each test counts once a week (its newest result that week); a week without
+  results has no point (gap). Hover a week for its numbers; a table carries them for screen readers (BR-DASH-07).
+- **Status by suite**: the desktop Overview's bars (D77), from the cloud's latest statuses.
+- **Needs attention**: one list with a segmented filter and counts: Failed (not known issues) · Couldn't complete · Known
+  issues · Overridden · Older version (the latest result ran on an older version of the test, "Ran v1 · now v2"). It opens on
+  the first group that has tests. Newest result first; each test opens its History tab in Suites. Chips: Known issue,
+  Overridden, Older version, Stale (BR-DASH-05).
+- **Not tested recently**: suites with stale or never-run tests, the largest share first ("17 of 17 tests stale (oldest 8 Nov)").
+- **Recent activity**: syncs that changed something ("Sam Tan synced 1 suite, Environments (Sync #7)", with the note) and runs
+  whose results reached the cloud ("Ali Rahman ran 29 tests on UAT · 26 passed, 3 failed"). **Activity only: no ranking or score per person** (BR-DASH-09).
+- Footer: "Built from what the team synced. Results not synced yet and runs still in progress stay on each person's
+  computer." (D95: "Not in the cloud yet" was removed with the live status; D98: runs travel whole.)
+- States: loading, error (Try again), Nothing synced yet (empty state), no results in 8 weeks (trend message).
+
+**Deliberately left out** (product owner agreed, D93): a period filter (Stale already answers "how recent"; a second time window
+would count the same test differently on one page), per-person statistics, AI cost, AI vs script share, export / PDF, scheduled
+email summaries, custom widgets. D94: the cross-project dashboard.
+
+## QAI Cloud screens
+- **C.5 Project dashboard**: § Dashboard above.
+- **C.1 Projects** (D96): a full-width grid of project cards. Each card: letter tile, name, "12 suites · 83 test cases", your role
+  chip; **Pass rate** with a status bar of every test's latest status (passed, failed, couldn't complete, not run in grey) and
+  its counts in words; a footer with member avatars and "Synced 25 Nov · Ali Rahman", and a chevron. The whole card opens the
+  project's Dashboard; hover lifts it. Empty project: "Nothing synced yet. A QA connects a local project in QAI Desktop." Workspace admins: **New cloud project** (name; you become its Admin; opens Members).
+- **C.2 Suites** (read-only chip): the desktop tree (pass/fail bars, status icons, Known issue) with each suite's line "Changed in
+  Sync #7 · Sam Tan · 6 Nov" and an icon that opens that sync in History; no checkboxes, run, add, edit, delete or clone
+  (hidden). Test detail: suite · "Changed in Sync #7", ID and title, version
+  and source chips, Latest result ("Ran by Sam Tan · UAT · Chrome · 3 Nov 2026, 16:30", no link), tabs Definition · Test data ·
+  Visual check (ignore areas, latest comparison with thumbnails and corner marks, the screenshot viewer without actions) · History
+  (Ran by · When · Environment · Version · Mode · Browser(s) · Result). Linked knowledge reads as names (plain text).
+- **C.6 Environments** (read-only, D95): Platforms and URLs (one column per environment, "Not used" when empty) and Accounts
+  (Role · Platform · Environment · Username · Password as dots), with "Last changed in Sync #n by …".
+- **C.7 Knowledge** (read-only, D95): a card per item: name, Type, Applies to, Used by, File (uploaded date), "Changed in Sync #n · who ·
+  when". No download in the prototype.
+- **C.8 History** (read-only, D95): the project's Sync history (§ Sync history), without Bring this version back.
+- **C.9 Runs** (read-only, D98): every synced run, newest first: Started (link) · Ran by · Scope · Environment · Browsers ·
+  Duration · Results · Cost · Open; a Ran by filter; empty state "No runs synced yet". A run opens as Run results
+  (`Runs › <date, time · person>`, status tiles, results list and detail, Steps and evidence, Technical, screenshot viewer)
+  with no actions: no selection, Re-run, Override, Known issue, Edit test or bug report; Open test and View test history
+  go to C.2. C.2 History's When opens the run.
+- **C.3 Members**: Name · Email · Role. Project Admins and Workspace admins add members (person + role), change roles inline and
+  remove (confirmation: changes they haven't synced stay on their computer); the only Admin shows "Only Admin". A role legend explains
+  Admin / QA / Viewer.
+- **C.4 Users** (Workspace admins): Name (you) · Email · Workspace role (chip for Workspace admin / Workspace viewer, muted
+  "Member") · Projects · ⋯ (Make Workspace admin / Make Workspace viewer / Make Member, the two it isn't; Remove from workspace).
+  A legend under the table explains the three workspace roles and points to Members for project roles. **Add user** (name,
+  email; joins as Member; prototype: no invitation email). The last Workspace admin stays.
+
+## Prototype controls
+One **Prototype** menu in every masthead, with a dashed outline so it never reads as a product feature:
+**Open QAI Cloud / Open QAI Desktop** · **Acting as** (switch user; each user has their own desktop data, as if on their own
+computer; someone added in Users gets a fresh desktop) · **Simulate offline** · **Demo scenarios** (each resets every desktop and
+the cloud to a ready state and opens the right screen as the right person, e.g. scenario 7 as Nadia in QAI Cloud).
+
+Demo users: **Sam Tan** (QA, default "you") · **Ali Rahman** (QA) · **Nadia Lee** (Workspace admin, project Admin) ·
+**Mei Wong** (Viewer) · **Omar Hassan** (Workspace viewer, in no project; D97). The current user's own actions read "you" in sync texts.
+
+**Default world** (scenario 1, every scenario starts from it): Sam's desktop is the classic seed (`07` § Sample data); Sam
+connected qcfixer.com (Sync #1: every suite, environment, platform, account and knowledge item, and ended runs' results); Ali got
+the project from the cloud. **D93 team history**, dated relative to now so the dashboard always looks live
+(`mock/dashboardSeed.ts`): Ali ran qcfixer.com four times in the last three weeks and synced the results each time (results only): 01–03 on UAT 19 days ago (SVC-05, HOME-03 failed), 09–12 on UAT
+12 days ago (CNT-04 failed, WA-02 couldn't complete), 01 Navigation on **Prod** 5 days ago (NAV-07 failed), 01, 03, 09 on UAT 2
+days ago (HOME-06, CNT-02, CNT-04 failed; HOME-08 overridden to Passed with proof). Sam has synced all of it, so his History and
+latest statuses include Ali's runs. Ali also connected a second project, **Client Retail Portal** (cloud project created by Nadia;
+Nadia Admin, Ali and Sam QA, Mei Viewer; not on Sam's computer): 11 tests in 01 Catalogue, 02 Checkout, 03 Account; runs on SIT 30
+and 22 days ago; CHK-04 is a known issue (RET-88); CAT-02 was edited after its last result (older version). So qcfixer.com has
+failing tests and Client Retail Portal has not been tested for three weeks.
+
+| # | Scenario | Opens as |
+|---|---|---|
+| 1 | Everything up to date | Sam · Projects |
+| 2 | Updates from Ali: two suites changed, a new suite, a UAT URL, a knowledge document, three results | Sam · Projects |
+| 3 | Sync with a conflict: send Homepage, get an account's new password, choose for Contact Us | Sam · Projects |
+| 4 | Suite deleted by Ali while Sam edited it | Sam · Projects |
+| 5 | Offline (Check again after turning it off) | Sam · Projects |
+| 6 | Wrong overwrite → Sync history › Bring this version back → Sync | Sam · Projects |
+| 7 | Admin creates an empty cloud project → QA connects a local project (Sync #1) | Nadia · QAI Cloud |
+| 8 | Another QA gets the project from the cloud | Ali · Projects |
+| 9 | Connect blocked: the cloud project already has content | Ali · Projects |
+| 10 | A new failure just came in (Ali synced FTR-06 failed an hour ago; Sam's project dashboard) | Sam · QAI Cloud |
+| 11 | Management overview: Omar (Workspace viewer) sees every project read-only; no sync, no member changes (D97) | Omar · QAI Cloud |
+
+## Acceptance (D95)
+- Projects: sync line under each connected project; Check again; Sync (primary when something waits; not offline; not Viewers);
+  ⋯ Sync history, Connect / Disconnect. No sync UI anywhere else on the desktop.
+- Sync review: conflicts first with both versions and a choice each; to send / to get grouped by module with comparisons;
+  passwords never shown; note; Sync disabled until every conflict has a choice; a stale review refused.
+- Item by item: two people changing different suites, environments, platforms, accounts or knowledge items never conflict.
+- Sync #n with who, when, note; Sync history with comparisons; Bring this version back.
+- QAI Cloud: Dashboard · Suites · Runs · Environments · Knowledge · History · Members, read-only; C.1, C.3, C.4.
+- Result decisions (D99): Ali overrides Sam's synced result (link as proof); Sync review shows "+ 1 result decision"; after
+  Ali's and Sam's syncs both computers and QAI Cloud show the same override; both overriding the same result keeps both,
+  the newest applies, no conflict.
+- Runs and scripts (D98): teammates' runs in Runs (Ran by, filter) and openable (every action, D99); QAI Cloud › Runs lists every
+  synced run and opens its full results read-only; scripts travel and never conflict (newest wins; dropped when the steps
+  change); Not in a suite travels; badges and project settings stay on each computer.
+- Connect sends everything as Sync #1; Get project from cloud brings everything.
+- Dashboard (D93, D94): tiles, trend, status by suite, Needs attention, Not tested recently, activity; Environment filter with the
+  mixing note; the same latest statuses as C.2 Suites.
+- Scenarios 1–11 in the Prototype menu; checked by `api.cloud.test.ts`.
+- Roles (D97): a Workspace viewer sees every project with a "Workspace viewer" chip, cannot sync, add members or create
+  projects; a Workspace admin sets workspace roles in Users; the last Workspace admin stays.

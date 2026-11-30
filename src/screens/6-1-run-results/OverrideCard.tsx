@@ -20,7 +20,7 @@ const linkText = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/,
  * 6.1 › Override card (D99, D100, BR-ACTION-01): one format for every override. Fixed slots, always in this order:
  * header ("Overridden to <status> · <who> · <date>", "Not the latest result") · AI verdict (one line, always) · reason ·
  * proof (one row per item, the same shape for every kind). Footer rows only when they apply: the newer result
- * (BR-STATUS-01) and Earlier overrides (D62), each repeating header, reason and proof, smaller.
+ * (BR-SYNC-10) and Earlier overrides (D62), each repeating header, reason and proof, smaller.
  */
 export function OverrideCard({
   result,
@@ -79,7 +79,7 @@ export function OverrideCard({
   );
 }
 
-/** Slot 1: "Overridden to Passed · Jia Yin · 14 Oct 2026"; `aside` sits at the right. */
+/** Slot 1: "Overridden to Passed · Sam Tan · 14 Oct 2026"; `aside` sits at the right. */
 function OverrideHeader({ o, id, aside, small }: { o: ResultOverride; id?: string; aside?: ReactNode; small?: boolean }) {
   const Heading = small ? 'p' : 'h3';
   return (

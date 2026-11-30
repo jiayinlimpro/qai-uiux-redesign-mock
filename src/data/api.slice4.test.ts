@@ -5,23 +5,23 @@ beforeAll(() => setMockLatency(0));
 beforeEach(() => resetMockDb());
 
 describe('latest results and history (Slice 4)', () => {
-  it('latest result per test comes from the highest run number; never-run tests are absent', async () => {
+  // The default world (D93): Sam has also pulled Ali's runs on qcfixer.com (dashboardSeed.ts), dated in the last three weeks.
+  it("latest result per test comes from the newest run start, here or a teammate's (BR-SYNC-10); never-run tests are absent", async () => {
     const latest = await api.listLatestResults('p-qcfixer');
     const runNo = async (resultRunId: string) => (await api.getRun(resultRunId)).number;
-    expect(await runNo(latest['t-cnt-04']!.runId)).toBe(12);
-    expect(await runNo(latest['t-cnt-01']!.runId)).toBe(14); // done in the running run
-    expect(await runNo(latest['t-svc-17']!.runId)).toBe(13);
+    expect(await runNo(latest['t-abt-03']!.runId)).toBe(12); // About Us: only Sam's runs
+    expect(latest['t-cnt-04']!.runId).toBe('run-ali-h4'); // Ali ran Contact Us after Sam's #12 and #14
+    expect(latest['t-svc-17']!.runId).toBe('run-ali-h1'); // Ali's run is newer than Sam's #13
     expect(latest['t-t-01']).toBeUndefined();
     expect(latest['t-t-02']).toBeUndefined();
   });
   it('history is newest first', async () => {
     const h = await api.getTestHistory('t-cnt-04');
-    const numbers = await Promise.all(h.map(async (r) => (await api.getRun(r.runId)).number));
-    expect(numbers).toEqual([12, 11, 8, 5]);
+    expect(h.map((r) => r.runId)).toEqual(['run-ali-h4', 'run-ali-h2', 'run-12', 'run-11', 'run-8', 'run-5']);
   });
   it('listTests filters by latest status', async () => {
     const failed = await api.listLibraryTests('p-qcfixer', { latestStatus: 'failed' });
-    expect(failed.map((t) => t.testId).sort()).toEqual(['ABT-03', 'CNT-04', 'CONS-02', 'FTR-04', 'HOME-01', 'HOME-02', 'NWS-02', 'PRT-01', 'PRT-02', 'PRT-03', 'SVC-17']);
+    expect(failed.map((t) => t.testId).sort()).toEqual(['ABT-03', 'CNT-02', 'CNT-04', 'CONS-02', 'HOME-06', 'NWS-02', 'PRT-01', 'PRT-02', 'PRT-03', 'SVC-05']); // with Ali's pulled runs (D93)
     expect((await api.listLibraryTests('p-qcfixer', { latestStatus: 'not_run' })).map((t) => t.testId)).toEqual(['T-01', 'T-02']);
   });
 });
@@ -116,7 +116,7 @@ describe('BR-TEST-06 delete with Undo and result snapshots', () => {
     expect(r12.testSnapshot).toEqual({ testId: 'CNT-04', title: 'Contact phone and email links' });
     await api.restoreTests(removed);
     expect((await api.getTest('t-cnt-04')).testId).toBe('CNT-04');
-    expect((await api.getTestHistory('t-cnt-04')).length).toBe(4);
+    expect((await api.getTestHistory('t-cnt-04')).length).toBe(6); // Sam's 4 + Ali's 2 (pulled)
   });
   it('a display ID taken meanwhile gets the next free one', async () => {
     const removed = await api.deleteTests(['t-cnt-04']);

@@ -18,6 +18,19 @@ describe('routes (D26)', () => {
       [paths.exploreChat, to.exploreChat('p-1', 'chat-1', 2)],
       [paths.runs, to.runs('p-1')],
       [paths.run, to.run('p-1', 'run-12', 'res-12-cnt-04')],
+      [paths.syncReview, to.syncReview('p-1')],
+      [paths.syncHistory, to.syncHistory('p-1', 3)],
+      [paths.cloud, to.cloud()],
+      [paths.cloudUsers, to.cloudUsers()],
+      [paths.cloudProject, to.cloudProject('cp-1')],
+      [paths.cloudSuites, to.cloudSuites('cp-1')],
+      [paths.cloudTest, to.cloudTest('cp-1', 't-1', 'history')],
+      [paths.cloudRuns, to.cloudRuns('cp-1')],
+      [paths.cloudRun, to.cloudRun('cp-1', 'run-1', 'res-1', 'firefox')],
+      [paths.cloudEnvironments, to.cloudEnvironments('cp-1')],
+      [paths.cloudKnowledge, to.cloudKnowledge('cp-1')],
+      [paths.cloudHistory, to.cloudHistory('cp-1', 2)],
+      [paths.cloudMembers, to.cloudMembers('cp-1')],
     ];
     for (const [pattern, url] of cases) expect(matchPath(pattern, pathOnly(url))).not.toBeNull();
   });

@@ -1,0 +1,298 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, CloudCheck, CloudDownload, CloudUpload, GitCompare, RefreshCw, TriangleAlert } from 'lucide-react';
+import { getSyncReview, isOfflineError, syncProject, type Resolution, type SyncReviewItem } from '@/data/api';
+import type { SyncModule } from '@/data/types';
+import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { Field, Input } from '@/components/ui/field';
+import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { ItemDiffView } from '@/components/ItemDiffView';
+import { useAsync } from '@/app/hooks/useAsync';
+import { to } from '@/app/routes';
+import { formatStarted, plural } from '@/lib/format';
+import { MODULES, decisionsText, hasSomethingToSync, kindLabels, moduleLabels, syncOutcomeText } from '@/lib/syncRules';
+import { cn } from '@/lib/utils';
+
+const changeLabels = { added: 'Added', changed: 'Changed', removed: 'Removed' } as const;
+
+/**
+ * 1.5 Sync review (D95, BR-SYNC-06, 16-cloud.md § Sync): opened from Projects › Sync. Everything a Sync would do, as
+ * comparisons, before anything happens: conflicts first (each needs Keep mine or Take cloud, with both versions side by
+ * side, BR-SYNC-13), then what you'll send and what you'll get, by module. Confirm with Sync (optional note).
+ */
+export function SyncReviewScreen() {
+  const { projectId = '' } = useParams();
+  const navigate = useNavigate();
+  const [tick, setTick] = useState(0);
+  const review = useAsync(() => getSyncReview(projectId), [projectId, tick]);
+  const [choices, setChoices] = useState<Record<string, Resolution>>({});
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (review.status === 'loading') return <LoadingState label="Checking QAI Cloud…" />;
+  if (review.status === 'error') {
+    return (
+      <div className="mx-auto max-w-[1100px] px-6 py-8">
+        <ErrorState title="Couldn't open the sync review" message={review.error.name === 'OfflineError' ? "You're offline. Sync works again when you're back online." : review.error.message} onRetry={review.retry}>
+          <BackLink />
+        </ErrorState>
+      </div>
+    );
+  }
+  const { status, items, token } = review.data;
+  const conflicts = items.filter((i) => i.direction === 'conflict');
+  const sends = items.filter((i) => i.direction === 'send');
+  const gets = items.filter((i) => i.direction === 'get');
+  const unchosen = conflicts.filter((c) => !choices[c.key]).length;
+  const sendsSomething = sends.length > 0 || status.resultsToSend > 0 || status.decisionsToSend > 0 || conflicts.some((c) => choices[c.key] === 'keep_mine');
+  // Results and result decisions (D99) ride along with the items: shown as "+ 5 results · 2 result decisions".
+  const extras = (results: number, decisions: number) => [results && plural(results, 'result'), decisions && decisionsText(decisions)].filter(Boolean).join(' · ');
+  const sendExtra = extras(status.resultsToSend, status.decisionsToSend);
+  const getExtra = extras(status.resultsToGet, status.decisionsToGet);
+
+  async function confirmSync() {
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await syncProject(projectId, { resolutions: choices, note, token });
+      navigate(to.projects(), { state: { flash: `${status.cloudProjectName}: ${syncOutcomeText(out)}` } });
+    } catch (e) {
+      setBusy(false);
+      if (e instanceof Error && e.name === 'SyncChangedError') {
+        setChoices({});
+        setTick((n) => n + 1);
+      }
+      setError(isOfflineError(e) ? "You're offline. Sync works again when you're back online." : e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return (
+    <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-6 pt-8">
+      <div>
+        <BackLink />
+        <h1 className="mt-2 text-h1">Sync {status.cloudProjectName}</h1>
+        <p className="text-text-muted">
+          Review what changes before syncing. {status.lastSyncedAt ? `Last synced ${formatStarted(status.lastSyncedAt)}.` : 'Not synced from this computer yet.'}
+        </p>
+      </div>
+
+      {error && (
+        <p role="alert" className="flex items-start gap-2 rounded-card border border-cc-border bg-cc-fill px-4 py-2.5 text-cc-text">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {error}
+        </p>
+      )}
+
+      {!hasSomethingToSync(status) ? (
+        <EmptyState icon={CloudCheck} title="Everything is up to date" actions={<BackLink button />}>
+          This computer has the same suites, environments, knowledge and results as QAI Cloud.
+        </EmptyState>
+      ) : (
+        <>
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
+            <Summary label="Conflicts" value={conflicts.length} tone={conflicts.length ? 'cc' : undefined} />
+            <Summary label="You'll send" value={sends.length} sub={sendExtra ? `+ ${sendExtra}` : undefined} />
+            <Summary label="You'll get" value={gets.length} sub={getExtra ? `+ ${getExtra}` : undefined} />
+          </dl>
+
+          {conflicts.length > 0 && (
+            <Section icon={GitCompare} title={`Conflicts (${conflicts.length})`} description="You and a teammate both changed these. Compare both versions, then choose for each.">
+              {conflicts.map((c) => (
+                <ConflictCard key={c.key} item={c} choice={choices[c.key]} onChoose={(r) => setChoices((prev) => ({ ...prev, [c.key]: r }))} />
+              ))}
+            </Section>
+          )}
+          <Section
+            icon={CloudUpload}
+            title={`You'll send (${sends.length})`}
+            description="Your changes on this computer. Compare the cloud now with how it will be after the sync."
+            extra={
+              [
+                status.resultsToSend && `${plural(status.resultsToSend, 'result')} from runs that ended on this computer.`,
+                status.decisionsToSend && `${decisionsText(status.decisionsToSend)} (overrides, Looks fine) made here on results the team already has.`,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+          >
+            <ModuleGroups items={sends} empty={sendExtra ? 'No suite, environment, knowledge or script changes.' : 'Nothing to send.'} />
+          </Section>
+          <Section
+            icon={CloudDownload}
+            title={`You'll get (${gets.length})`}
+            description="Your team's changes. Compare this computer now with how it will be after the sync."
+            extra={
+              [
+                status.resultsToGet && `${plural(status.resultsToGet, 'result')} from teammates' runs.`,
+                status.decisionsToGet && `${decisionsText(status.decisionsToGet)} (overrides, Looks fine) teammates made on results you have.`,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+          >
+            <ModuleGroups items={gets} empty={getExtra ? 'No suite, environment, knowledge or script changes.' : 'Nothing to get.'} />
+          </Section>
+
+          {/* Confirm bar, stuck to the bottom of the page: the note goes with what you send (Sync history). */}
+          <div className="sticky bottom-0 z-20 -mx-6 mt-2 border-t border-border bg-surface shadow-lift">
+            <form
+              className="flex flex-wrap items-end gap-3 px-6 py-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void confirmSync();
+              }}
+            >
+              <div className="min-w-[16rem] flex-1">
+                {sendsSomething ? (
+                  <Field label="Note for your team (optional)">{(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Contact form checks for FRS v1.2" />}</Field>
+                ) : (
+                  <p className="text-text-muted">You only get changes in this sync.</p>
+                )}
+              </div>
+              <p className="text-label font-normal text-text-muted" aria-live="polite">
+                {unchosen > 0 ? `Choose for ${plural(unchosen, 'conflict')} to sync.` : ''}
+              </p>
+              <BackLink button label="Cancel" />
+              <Button type="submit" variant="primary" icon={RefreshCw} disabled={unchosen > 0 || busy}>
+                {busy ? 'Syncing…' : 'Sync'}
+              </Button>
+            </form>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function BackLink({ button = false, label = 'Projects' }: { button?: boolean; label?: string }) {
+  return button ? (
+    <Link to={to.projects()} className="inline-flex h-9 items-center rounded-control border border-border-control bg-surface px-3.5 font-medium hover:bg-hover">
+      {label}
+    </Link>
+  ) : (
+    <Link to={to.projects()} className="inline-flex items-center gap-1 rounded-control text-label text-accent hover:underline">
+      <ArrowLeft aria-hidden="true" className="size-4" />
+      {label}
+    </Link>
+  );
+}
+
+function Summary({ label, value, sub, tone }: { label: string; value: number; sub?: string; tone?: 'cc' }) {
+  return (
+    <div className={cn('flex flex-col-reverse rounded-card border bg-surface px-4 py-3', tone === 'cc' ? 'border-cc-border' : 'border-border')}>
+      <dt className={cn('text-label font-medium', tone === 'cc' ? 'text-cc-text' : 'text-text-muted')}>
+        {label}
+        {sub && <span className="font-normal text-text-muted"> {sub}</span>}
+      </dt>
+      <dd className="text-h1 tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Section({ icon: Icon, title, description, extra, children }: { icon: typeof CloudUpload; title: string; description: string; extra?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-start gap-3">
+        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-soft-text">
+          <Icon aria-hidden="true" className="size-[18px]" />
+        </span>
+        <div>
+          <h2 className="text-h3">{title}</h2>
+          <p className="text-label font-normal text-text-muted">{description}</p>
+          {extra && <p className="text-label font-normal text-text-muted">{extra}</p>}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Items of one direction, grouped Suites · Environments · Knowledge; each expands to its comparison. */
+function ModuleGroups({ items, empty }: { items: SyncReviewItem[]; empty: string }) {
+  if (items.length === 0) return <p className="rounded-control border border-dashed border-border px-4 py-3 text-text-muted">{empty}</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {MODULES.filter((m) => items.some((i) => i.module === m)).map((m: SyncModule) => (
+        <div key={m} className="rounded-card border border-border bg-surface">
+          <h3 className="border-b border-border px-4 py-2 text-label text-text-muted">
+            {moduleLabels[m]} · {items.filter((i) => i.module === m).length}
+          </h3>
+          <ul className="divide-y divide-border">
+            {items
+              .filter((i) => i.module === m)
+              .map((i) => (
+                <ItemRow key={i.key} item={i} />
+              ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ItemRow({ item }: { item: SyncReviewItem }) {
+  const [open, setOpen] = useState(false);
+  const panel = `diff-${item.key}`;
+  return (
+    <li>
+      <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((v) => !v)} className="flex w-full flex-wrap items-center gap-2 px-4 py-2.5 text-left hover:bg-hover">
+        <span className="min-w-0 flex-1">
+          <span className="font-medium">{item.name}</span>
+          <span className="text-text-muted"> · {kindLabels[item.kind]}</span>
+        </span>
+        <Chip tone={item.change === 'removed' ? 'failed' : item.change === 'added' ? 'passed' : 'neutral'}>{changeLabels[item.change]}</Chip>
+        {item.cloud && (
+          <span className="text-label font-normal text-text-muted">
+            {item.cloud.by} · Sync #{item.cloud.sync} · {formatStarted(item.cloud.at)}
+          </span>
+        )}
+        <span className="text-label text-accent">{open ? 'Hide changes' : 'Compare'}</span>
+      </button>
+      {open && (
+        <div id={panel} className="border-t border-border bg-bg px-4 py-3">
+          <ItemDiffView diff={item.diff} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** BR-SYNC-13: a conflict, both versions side by side, and the choice (Keep mine warns whose changes it replaces). */
+function ConflictCard({ item, choice, onChoose }: { item: SyncReviewItem; choice?: Resolution; onChoose: (r: Resolution) => void }) {
+  const name = `choice-${item.key}`;
+  const theirs = item.cloudChange === 'removed' ? `deleted it` : 'changed it';
+  const yours = item.change === 'removed' ? 'you deleted it' : 'you changed it';
+  return (
+    <article className={cn('flex flex-col gap-3 rounded-card border bg-surface p-4', choice ? 'border-border' : 'border-cc-border')} aria-labelledby={`${name}-title`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip tone="outline">{moduleLabels[item.module]}</Chip>
+        <h3 id={`${name}-title`} className="font-semibold">
+          {item.name}
+        </h3>
+        <span className="text-text-muted">· {kindLabels[item.kind]}</span>
+      </div>
+      <p className="text-text-muted">
+        {item.cloud ? `${item.cloud.by} ${theirs} in Sync #${item.cloud.sync} (${formatStarted(item.cloud.at)}), and ${yours} on this computer.` : `Changed in the cloud and on this computer.`}
+      </p>
+      <ItemDiffView diff={item.diff} />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-label text-text-muted">Which version stays?</legend>
+        <label className={cn('flex cursor-pointer items-start gap-2 rounded-control border px-3 py-2', choice === 'keep_mine' ? 'border-accent bg-accent-soft' : 'border-border')}>
+          <input type="radio" name={name} checked={choice === 'keep_mine'} onChange={() => onChoose('keep_mine')} className="mt-1 h-4 w-4 accent-accent" />
+          <span>
+            <span className="font-medium">Keep mine</span> – overwrite the cloud with your version
+            {choice === 'keep_mine' && item.replaces.length > 0 && <span className="block text-label font-normal text-cc-text">This replaces changes by {item.replaces.join(' and ')}. They can bring them back from Sync history.</span>}
+          </span>
+        </label>
+        <label className={cn('flex cursor-pointer items-start gap-2 rounded-control border px-3 py-2', choice === 'take_cloud' ? 'border-accent bg-accent-soft' : 'border-border')}>
+          <input type="radio" name={name} checked={choice === 'take_cloud'} onChange={() => onChoose('take_cloud')} className="mt-1 h-4 w-4 accent-accent" />
+          <span>
+            <span className="font-medium">Take cloud</span> – discard your changes to this {kindLabels[item.kind].toLowerCase()}
+          </span>
+        </label>
+      </fieldset>
+    </article>
+  );
+}

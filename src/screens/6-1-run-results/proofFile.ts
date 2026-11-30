@@ -39,7 +39,7 @@ async function scaledImage(file: File): Promise<string> {
 /**
  * D99: the proof file as it is kept with the override. An image is scaled down; another file is kept whole when it is
  * small enough. The prototype keeps files in the browser, so a large file keeps its name, type and size only; the real
- * product stores every proof file.
+ * product stores every proof file (16-cloud.md).
  */
 export async function readProofFile(file: File): Promise<NonNullable<ResultOverride['proofFile']>> {
   const type = file.type || 'application/octet-stream';

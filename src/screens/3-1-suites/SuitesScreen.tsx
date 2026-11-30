@@ -31,7 +31,7 @@ export function SuitesScreen() {
         listSuites(project.id),
         listLibraryTests(project.id),
         listLatestResults(project.id),
-        listRuns(project.id),
+        listRuns(project.id, { includeTeammates: true }), // teammates' runs name the History and Visual check rows (BR-SYNC-11)
         listKnowledge(project.id),
       ]);
       return { suites, tests, latest, runs, knowledge };

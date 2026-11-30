@@ -45,6 +45,12 @@ export function formatTime(iso: string): string {
   return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
+/** Time of day without seconds: "14:32" (local time). */
+export function formatClock(iso: string): string {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 /** "Today 10:02", "Yesterday 16:40", "16 Oct" (this year), "16 Oct 2025". Local time. */
 export function formatStarted(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
@@ -54,4 +60,10 @@ export function formatStarted(iso: string, now: Date = new Date()): string {
   if (diff === 0) return `Today ${time}`;
   if (diff === 1) return `Yesterday ${time}`;
   return d.getFullYear() === now.getFullYear() ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : formatDate(iso);
+}
+
+/** "16 Nov" (local time), for chart axes. */
+export function formatDayMonth(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }

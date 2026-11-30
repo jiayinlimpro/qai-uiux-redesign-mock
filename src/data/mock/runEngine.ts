@@ -330,7 +330,8 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
     run.cost = sumCost(db.results.filter((x) => x.runId === runId).map((x) => x.cost));
     // BR-SCRIPT-01: a script is only created from a passing AI run.
     if (!forced && a.plan.mode !== 'script' && !(a.plan.mode === 'data_rows' && test.script.state === 'recorded' && !run.forceAi)) {
-      if (status === 'passed') test.script = { state: 'recorded', fromRunId: run.id };
+      // D98: with the test version it fits, when and by whom, so it can travel (BR-SYNC-18).
+      if (status === 'passed') test.script = { state: 'recorded', fromRunId: run.id, version: test.version, at: new Date().toISOString(), ...(run.ranBy ? { by: run.ranBy } : {}) };
       else if (status === 'failed') test.script = { state: 'failed_ai' };
     }
     return r;

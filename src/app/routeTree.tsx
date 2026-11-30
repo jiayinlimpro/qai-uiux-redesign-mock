@@ -22,6 +22,20 @@ import { EditTestScreen } from '@/screens/3-2-edit-test/EditTestScreen';
 import { ImportDialog } from '@/screens/3-3-import/ImportDialog';
 import { AiExploreScreen } from '@/screens/3-4-ai-explore/AiExploreScreen';
 import { RunsScreen } from '@/screens/5-4-runs/RunsScreen';
+import { SyncReviewScreen } from '@/screens/1-5-sync-review/SyncReviewScreen';
+import { SyncHistoryScreen } from '@/screens/1-6-sync-history/SyncHistoryScreen';
+import { CloudShell } from './shell/CloudShell';
+import { CloudProjectsScreen } from '@/screens/c-1-cloud-projects/CloudProjectsScreen';
+import { CloudProjectLayout } from '@/screens/c-2-cloud-suites/CloudProjectLayout';
+import { CloudNoTestSelected, CloudSuitesScreen } from '@/screens/c-2-cloud-suites/CloudSuitesScreen';
+import { CloudTestDetail } from '@/screens/c-2-cloud-suites/CloudTestDetail';
+import { MembersScreen } from '@/screens/c-3-members/MembersScreen';
+import { UsersScreen } from '@/screens/c-4-users/UsersScreen';
+import { ProjectDashboardScreen } from '@/screens/c-5-project-dashboard/ProjectDashboardScreen';
+import { CloudEnvironmentsScreen } from '@/screens/c-6-cloud-environments/CloudEnvironmentsScreen';
+import { CloudKnowledgeScreen } from '@/screens/c-7-cloud-knowledge/CloudKnowledgeScreen';
+import { CloudHistoryScreen } from '@/screens/c-8-cloud-history/CloudHistoryScreen';
+import { CloudRunScreen, CloudRunsScreen } from '@/screens/c-9-cloud-runs/CloudRunsScreen';
 
 const handle = (h: RouteHandle) => h;
 
@@ -43,6 +57,9 @@ const screens: RouteObject[] = [
         element: <ProjectsScreen />,
         children: [{ path: paths.newProject, element: <NewProjectDialog /> }],
       },
+      // D95: QAs sync on Projects; the review and Sync history are project-level pages there.
+      { path: paths.syncReview, element: <SyncReviewScreen /> },
+      { path: paths.syncHistory, element: <SyncHistoryScreen /> },
     ],
   },
   {
@@ -80,6 +97,37 @@ const screens: RouteObject[] = [
   { path: '*', element: <NotFound /> },
 ];
 
+/**
+ * QAI Cloud (D91): a website in the real product, so it never needs a desktop AI provider: outside FirstLaunchGate.
+ */
+const cloud: RouteObject = {
+  element: <CloudShell />,
+  children: [
+    { path: paths.cloud, element: <CloudProjectsScreen /> },
+    { path: paths.cloudUsers, element: <UsersScreen /> },
+    {
+      path: paths.cloudProject,
+      element: <CloudProjectLayout />,
+      children: [
+        { index: true, element: <ProjectDashboardScreen /> },
+        {
+          element: <CloudSuitesScreen />,
+          children: [
+            { path: paths.cloudSuites, element: <CloudNoTestSelected /> },
+            { path: paths.cloudTest, element: <CloudTestDetail /> },
+          ],
+        },
+        { path: paths.cloudRuns, element: <CloudRunsScreen /> },
+        { path: paths.cloudRun, element: <CloudRunScreen /> },
+        { path: paths.cloudEnvironments, element: <CloudEnvironmentsScreen /> },
+        { path: paths.cloudKnowledge, element: <CloudKnowledgeScreen /> },
+        { path: paths.cloudHistory, element: <CloudHistoryScreen /> },
+        { path: paths.cloudMembers, element: <MembersScreen /> },
+      ],
+    },
+  ],
+};
+
 export const routeTree: RouteObject[] = [
-  { element: <SettingsRoot />, errorElement: <RouteError />, children: [{ element: <FirstLaunchGate />, children: screens }] },
+  { element: <SettingsRoot />, errorElement: <RouteError />, children: [cloud, { element: <FirstLaunchGate />, children: screens }] },
 ];

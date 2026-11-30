@@ -17,18 +17,21 @@ type ProofFile = { name: string; file: NonNullable<ResultOverride['proofFile']> 
 
 /**
  * 6.3 Override (dialog, 720 px), BR-ACTION-01: single result; a reason, and proof: a file, a link, or both (D99). The AI
- * verdict is kept for audit. `newer`: the test has a newer result, so this override changes only this run (BR-STATUS-01).
+ * verdict is kept for audit. `newer`: the test has a newer result, so this override changes only this run (BR-SYNC-10).
+ * `syncs`: the project is connected, so the override reaches the team with the next sync (BR-SYNC-19).
  */
 export function OverrideDialog({
   result,
   label,
   newer,
+  syncs,
   onClose,
   onSaved,
 }: {
   result: Result;
   label: string;
   newer?: { label: string; status: Result['status'] };
+  syncs?: boolean;
   onClose: () => void;
   onSaved: (r: Result) => void;
 }) {
@@ -165,7 +168,7 @@ export function OverrideDialog({
           </p>
         )}
         <p className="text-label font-normal text-text-muted">
-          The result shows who overrode it, with your reason and proof. The pass rate uses the new status.
+          The result shows who overrode it, with your reason and proof. The pass rate uses the new status.{syncs ? ' Your team gets it with the next sync.' : ''}
         </p>
         {error && (
           <p role="alert" className="text-failed-text">

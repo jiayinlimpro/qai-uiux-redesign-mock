@@ -17,6 +17,7 @@ import { formatDate } from '@/lib/format';
 import { browserLabels } from '@/lib/labels';
 import { browserEvidence, visualMark, visualResultText } from '@/lib/resultRules';
 import { latestComparison } from '@/lib/suiteRules';
+import { isPulledRun, runName } from '@/lib/syncRules';
 import { VisualCompare } from '@/components/VisualCompare';
 import { ScreenshotPlaceholder, VisualMarkBadge } from '@/components/Screenshot';
 import { useSuites } from '../suitesContext';
@@ -97,7 +98,7 @@ export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest 
             <h3 className="p-4 font-semibold">
               Latest comparison:{' '}
               <Link to={to.run(project.id, comparison.run.id, comparison.result.id, multi ? evidence?.browser : undefined)} className="text-accent underline underline-offset-2">
-                Run #{comparison.run.number}
+                {runName(comparison.run)}
               </Link>{' '}
               <span className="font-normal text-text-muted">({formatDate(comparison.run.startedAt)})</span>
               {comparison.previousRun && (
@@ -105,7 +106,7 @@ export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest 
                   {' '}
                   vs{' '}
                   <Link to={to.run(project.id, comparison.previousRun.id, previousResult?.id, multi ? evidence?.browser : undefined)} className="text-accent underline underline-offset-2">
-                    Run #{comparison.previousRun.number}
+                    {runName(comparison.previousRun)}
                   </Link>
                 </>
               )}
@@ -223,7 +224,7 @@ export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest 
           <p className="text-label font-normal text-text-muted">Optional: keep a signed-off look (e.g. after a release) to also compare against.</p>
         </div>
         <Button size="sm" disabled>
-          Pin{comparison ? ` Run #${comparison.run.number}` : ''}
+          Pin{comparison && !isPulledRun(comparison.run) ? ` Run #${comparison.run.number}` : ''}
         </Button>
       </section>
 

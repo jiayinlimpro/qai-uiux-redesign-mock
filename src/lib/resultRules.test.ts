@@ -3,7 +3,10 @@ import type { Result, ResultStep } from '@/data/types';
 import {
   allBrowserSteps,
   applyOverride,
+  decisionDiff,
+  decisionKeys,
   isOverruled,
+  mergeResultDecisions,
   newerResultThan,
   browserEvidence,
   browserNotRunNote,
@@ -181,7 +184,7 @@ describe('result detail', () => {
 });
 
 describe('override (BR-ACTION-01 / BR-STATUS-05)', () => {
-  it('needs a reason and a proof file', () => {
+  it('needs a reason and proof: a file, a link, or both (D99)', () => {
     expect(validateOverride({ reason: ' ', proofName: '' })).toEqual({ reason: 'Enter the reason.', proof: 'Add a proof file or a link.' });
     expect(validateOverride({ reason: 'PM confirmed', proofName: 'x.png' })).toEqual({});
     expect(validateOverride({ reason: 'PM confirmed', proofLink: 'https://app.clickup.com/t/86ex1' })).toEqual({});
@@ -190,18 +193,18 @@ describe('override (BR-ACTION-01 / BR-STATUS-05)', () => {
   });
   it('stores the proof file and link with the override; a link alone is enough (D99)', () => {
     const file = { type: 'image/jpeg', size: 1200, data: 'data:image/jpeg;base64,AAA' };
-    const r = applyOverride(result(), { status: 'passed', reason: 'ok', proofName: ' shot.png ', proofFile: file, proofLink: ' https://x.test/1 ' }, 'Jia Yin', 't');
-    expect(r.overrides![0]).toEqual({ status: 'passed', reason: 'ok', proofName: 'shot.png', proofFile: file, proofLink: 'https://x.test/1', by: 'Jia Yin', at: 't' });
-    const linkOnly = applyOverride(result(), { status: 'passed', reason: 'ok', proofLink: 'https://x.test/1' }, 'Jia Yin', 't');
-    expect(linkOnly.overrides![0]).toEqual({ status: 'passed', reason: 'ok', proofLink: 'https://x.test/1', by: 'Jia Yin', at: 't' });
+    const r = applyOverride(result(), { status: 'passed', reason: 'ok', proofName: ' shot.png ', proofFile: file, proofLink: ' https://x.test/1 ' }, 'Sam Tan', 't');
+    expect(r.overrides![0]).toEqual({ status: 'passed', reason: 'ok', proofName: 'shot.png', proofFile: file, proofLink: 'https://x.test/1', by: 'Sam Tan', at: 't' });
+    const linkOnly = applyOverride(result(), { status: 'passed', reason: 'ok', proofLink: 'https://x.test/1' }, 'Sam Tan', 't');
+    expect(linkOnly.overrides![0]).toEqual({ status: 'passed', reason: 'ok', proofLink: 'https://x.test/1', by: 'Sam Tan', at: 't' });
   });
-  it('the AI verdict reads as history only when the newest override disagrees with it (D99, D100)', () => {
+  it('the AI verdict reads as history only when the newest override disagrees with it (D99)', () => {
     expect(isOverruled(result())).toBe(false);
     expect(isOverruled(applyOverride(result(), { status: 'passed', reason: 'a', proofName: 'x' }, 'u', 't1'))).toBe(true);
     const back = applyOverride(applyOverride(result(), { status: 'passed', reason: 'a', proofName: 'x' }, 'u', 't1'), { status: 'failed', reason: 'b', proofName: 'y' }, 'u', 't2');
     expect(isOverruled(back)).toBe(false);
   });
-  it('a newer result of the same test means the override changes only this run (D99)', () => {
+  it('a newer result of the same test means the override changes only this run (D99, BR-SYNC-10)', () => {
     const old = result({ id: 'r-old' });
     const latest = { [old.testId]: result({ id: 'r-new' }) };
     expect(newerResultThan(old, latest)?.id).toBe('r-new');
@@ -209,16 +212,16 @@ describe('override (BR-ACTION-01 / BR-STATUS-05)', () => {
     expect(newerResultThan(old, {})).toBeUndefined();
   });
   it('replaces the status, keeps the AI verdict, stores who and when', () => {
-    const r = applyOverride(result(), { status: 'passed', reason: ' PM confirmed ', proofName: 'x.png' }, 'Jia Yin', '2026-11-10T10:00:00Z');
+    const r = applyOverride(result(), { status: 'passed', reason: ' PM confirmed ', proofName: 'x.png' }, 'Sam Tan', '2026-11-10T10:00:00Z');
     expect(r.status).toBe('passed');
     expect(r.reason).toBeUndefined();
     expect(r.aiVerdict).toEqual(result().aiVerdict);
-    expect(r.overrides).toEqual([{ status: 'passed', reason: 'PM confirmed', proofName: 'x.png', by: 'Jia Yin', at: '2026-11-10T10:00:00Z' }]);
+    expect(r.overrides).toEqual([{ status: 'passed', reason: 'PM confirmed', proofName: 'x.png', by: 'Sam Tan', at: '2026-11-10T10:00:00Z' }]);
   });
   it('keeps every override as history; the newest applies (D62)', () => {
-    const first = applyOverride(result(), { status: 'passed', reason: 'a', proofName: 'x.png' }, 'Jia Yin', 't1');
+    const first = applyOverride(result(), { status: 'passed', reason: 'a', proofName: 'x.png' }, 'Sam Tan', 't1');
     const second = applyOverride(first, { status: 'failed', reason: 'b', proofName: 'y.png' }, 'Sam', 't2');
-    expect(second.overrides!.map((o) => [o.status, o.by])).toEqual([['passed', 'Jia Yin'], ['failed', 'Sam']]);
+    expect(second.overrides!.map((o) => [o.status, o.by])).toEqual([['passed', 'Sam Tan'], ['failed', 'Sam']]);
     expect(latestOverride(second)?.reason).toBe('b');
     expect(second.status).toBe('failed');
     expect(latestOverride(result())).toBeUndefined();
@@ -255,7 +258,7 @@ describe('screenshot viewer and visual mark (D88, BR-VISUAL-01/02)', () => {
     const v = { previousScreenshotId: 'p', changedAreas: 3 };
     const shot = { screenshotId: 's' };
     expect(visualResultText({ ...shot, visual: v })).toEqual({ text: '3 areas changed', tone: 'cc' });
-    expect(visualResultText({ ...shot, visual: { ...v, dismissed: { by: 'Jia Yin', at: '2026-11-03T10:00:00' } } })).toEqual({ text: 'Looks fine · Jia Yin · 3 Nov 2026', tone: 'passed' });
+    expect(visualResultText({ ...shot, visual: { ...v, dismissed: { by: 'Sam Tan', at: '2026-11-03T10:00:00' } } })).toEqual({ text: 'Looks fine · Sam Tan · 3 Nov 2026', tone: 'passed' });
     expect(visualResultText({ ...shot, visual: { ...v, changedAreas: 0, ignoredAreas: 3 } })).toEqual({ text: 'No change · 3 areas ignored', tone: 'passed' });
     expect(visualResultText({ ...shot, visual: { ...v, changedAreas: 0, ignoredAreas: 1 } }).text).toBe('No change · 1 area ignored');
     expect(visualResultText({ ...shot, visual: { ...v, changedAreas: 0 } }).text).toBe('No change');
@@ -265,7 +268,7 @@ describe('screenshot viewer and visual mark (D88, BR-VISUAL-01/02)', () => {
   it('marks only open changes and Looks fine; no change and no comparison have no mark', () => {
     const v = { previousScreenshotId: 'p', changedAreas: 3 };
     expect(visualMark({ visual: v })).toEqual({ kind: 'changed', areas: 3 });
-    expect(visualMark({ visual: { ...v, dismissed: { by: 'Jia Yin', at: '2026-11-03T10:00:00.000Z' } } })).toEqual({ kind: 'looks_fine' });
+    expect(visualMark({ visual: { ...v, dismissed: { by: 'Sam Tan', at: '2026-11-03T10:00:00.000Z' } } })).toEqual({ kind: 'looks_fine' });
     expect(visualMark({ visual: { ...v, changedAreas: 0 } })).toBeNull();
     expect(visualMark({})).toBeNull();
   });
@@ -283,13 +286,53 @@ describe('visual flags (BR-VISUAL-03, D59)', () => {
     expect(visualFlagCount(visualResult().steps)).toBe(3);
     expect(comparedSteps(visualResult().steps).map((s) => s.index)).toEqual([1, 2]);
   });
-  it('Looks fine keeps the change with who and when; the flag count leaves it out; Undo restores it', () => {
-    const dismissed = setVisualDismissed(visualResult(), 2, { by: 'Jia Yin', at: 't' });
-    expect(dismissed.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, dismissed: { by: 'Jia Yin', at: 't' } });
+  it('Looks fine keeps the change with who and when; the flag count leaves it out; Undo restores it, with who and when (D99)', () => {
+    const dismissed = setVisualDismissed(visualResult(), 2, true, { by: 'Sam Tan', at: 't' });
+    expect(dismissed.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, dismissed: { by: 'Sam Tan', at: 't' } });
     expect(dismissed.flags.visualChanges).toBeUndefined();
-    const undone = setVisualDismissed(dismissed, 2, null);
-    expect(undone.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3 });
+    const undone = setVisualDismissed(dismissed, 2, false, { by: 'Ali', at: 't2' });
+    expect(undone.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, reopened: { by: 'Ali', at: 't2' } });
     expect(undone.flags.visualChanges).toBe(3);
+  });
+});
+
+describe('result decisions follow their result (BR-SYNC-19, D99)', () => {
+  const visual = () =>
+    result({
+      status: 'passed',
+      mode: 'script',
+      steps: [step(1, 'passed', { visual: { previousScreenshotId: 'p1', changedAreas: 2 } }), step(2, 'passed', { visual: { previousScreenshotId: 'p2', changedAreas: 1 } })],
+      flags: { visualChanges: 3 },
+    });
+  it('merging keeps every override from both copies, oldest first; the newest applies', () => {
+    const mine = applyOverride(result(), { status: 'passed', reason: 'mine', proofName: 'a.png' }, 'Sam Tan', '2026-11-28T10:00:00Z');
+    const theirs = applyOverride(result(), { status: 'failed', reason: 'theirs', proofLink: 'https://x.test' }, 'Ali Rahman', '2026-11-29T09:00:00Z');
+    const merged = mergeResultDecisions(mine, theirs);
+    expect(merged.overrides!.map((o) => o.reason)).toEqual(['mine', 'theirs']);
+    expect(merged.status).toBe('failed');
+    expect(mergeResultDecisions(theirs, mine)).toEqual(merged);
+    expect(mergeResultDecisions(merged, mine).overrides).toHaveLength(2); // the same override is never added twice
+    expect(decisionDiff(decisionKeys(mine), decisionKeys(theirs))).toEqual({ toSend: 1, toGet: 1 });
+  });
+  it('each step keeps the newer Looks fine or Undo; flags are counted again', () => {
+    const mine = setVisualDismissed(visual(), 1, true, { by: 'Sam Tan', at: '2026-11-28T10:00:00Z' });
+    const theirs = setVisualDismissed(setVisualDismissed(visual(), 1, true, { by: 'Ali', at: '2026-11-27T10:00:00Z' }), 2, true, { by: 'Ali', at: '2026-11-27T11:00:00Z' });
+    const merged = mergeResultDecisions(mine, theirs);
+    expect(merged.steps[0]!.visual!.dismissed).toEqual({ by: 'Sam Tan', at: '2026-11-28T10:00:00Z' });
+    expect(merged.steps[1]!.visual!.dismissed).toEqual({ by: 'Ali', at: '2026-11-27T11:00:00Z' });
+    expect(merged.flags.visualChanges).toBeUndefined();
+    // Step 1: mine is newer (send); step 2: only theirs (get). Their older step-1 decision is not counted.
+    expect(decisionDiff(decisionKeys(mine), decisionKeys(theirs))).toEqual({ toSend: 1, toGet: 1 });
+    const reopened = setVisualDismissed(merged, 2, false, { by: 'Sam Tan', at: '2026-11-29T08:00:00Z' });
+    const again = mergeResultDecisions(merged, reopened);
+    expect(again.steps[1]!.visual!.reopened).toEqual({ by: 'Sam Tan', at: '2026-11-29T08:00:00Z' });
+    expect(again.steps[1]!.visual!.dismissed).toBeUndefined();
+    expect(again.flags.visualChanges).toBe(1);
+  });
+  it('the same decisions on both copies: nothing to send or get', () => {
+    const r = applyOverride(visual(), { status: 'failed', reason: 'x', proofName: 'y' }, 'u', 't');
+    expect(decisionDiff(decisionKeys(r), decisionKeys(structuredClone(r)))).toEqual({ toSend: 0, toGet: 0 });
+    expect(decisionKeys(visual())).toEqual([]);
   });
 });
 
@@ -411,11 +454,11 @@ describe('evidence per browser (D86)', () => {
   });
 
   it("Looks fine on one browser's step; flags count every browser", () => {
-    const next = setVisualDismissed(multi, 2, { by: 'QA', at: 'now' }, 'firefox');
+    const next = setVisualDismissed(multi, 2, true, { by: 'QA', at: 'now' }, 'firefox');
     expect(next.perBrowser[1]!.steps![1]!.visual!.dismissed).toEqual({ by: 'QA', at: 'now' });
     expect(next.steps[1]!.visual!.dismissed).toBeUndefined();
     expect(next.flags.visualChanges).toBe(3); // Safari 2 + Chrome 1; Firefox dismissed
-    const lead = setVisualDismissed(multi, 2, { by: 'QA', at: 'now' });
+    const lead = setVisualDismissed(multi, 2, true, { by: 'QA', at: 'now' });
     expect(lead.steps[1]!.visual!.dismissed).toBeDefined();
     expect(lead.perBrowser[2]!.steps![1]!.visual!.dismissed).toBeDefined();
     expect(lead.flags.visualChanges).toBe(2);

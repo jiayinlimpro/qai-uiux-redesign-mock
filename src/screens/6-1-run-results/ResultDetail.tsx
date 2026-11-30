@@ -10,6 +10,7 @@ import { to } from '@/app/routes';
 import { formatDate } from '@/lib/format';
 import { canOverride, failureHeadline, hasBugReport, latestOverride, versionLine, type ResultRow } from '@/lib/resultRules';
 import { Menu } from '@/components/ui/menu';
+import { runName, teamRunName } from '@/lib/syncRules';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
 import { TechnicalTab } from './TechnicalTab';
@@ -18,7 +19,9 @@ type DetailTab = 'steps' | 'technical';
 
 /**
  * 6.1 right: result detail (screens/07-results.md). Suite · "<ID> · <title>" · chips · version line with Open test /
- * View test history · Re-run (primary) · Copy bug report · Edit test · Override · override card (D99, D100) · tabs.
+ * View test history · Re-run (primary) · Copy bug report · Edit test · Override · override card (D99) · tabs.
+ * `readOnly` (QAI Cloud): no actions; Open test and View test history go to `testHref`. A teammate's run on this computer
+ * has every action: an override of it reaches the team with the next sync (D99, BR-SYNC-19).
  */
 export function ResultDetail({
   row,
@@ -36,6 +39,8 @@ export function ResultDetail({
   onOverride,
   onKnownIssue,
   onOpenVisual,
+  readOnly,
+  testHref,
   newer,
 }: {
   row: ResultRow;
@@ -54,7 +59,10 @@ export function ResultDetail({
   onOverride: () => void;
   onKnownIssue: () => void;
   onOpenVisual: (stepIndex: number) => void;
-  /** D99: the test's newer result (BR-STATUS-01), when this one is not the latest. */
+  readOnly?: boolean;
+  /** Where Open test / View test history go (QAI Cloud); default the desktop's Suites. */
+  testHref?: (testId: string, tab?: 'history') => string;
+  /** D99: the test's newer result (BR-SYNC-10), when this one is not the latest. */
   newer?: { result: Result; run: Run };
 }) {
   const [tab, setTab] = useState<DetailTab>('steps');
@@ -62,10 +70,14 @@ export function ResultDetail({
   const r = row.result;
   const multi = (r?.perBrowser.length ?? 0) > 1;
   const idPrefix = `result-${row.key}`;
-  // D62: every override is kept; the newest applies (D99, D100: shown in the override card).
+  // D62: every override is kept; the newest applies (D99: shown in the override card).
   const latest = r ? latestOverride(r) : undefined;
   // D79: Copy bug report sits in the failure card, next to the recommendation; the header keeps it only without a card.
-  const bugReport = Boolean(r && hasBugReport(r));
+  const all = Boolean(readOnly);
+  // BR-SYNC-11: a teammate's run (or any run in QAI Cloud) is named by when and who, not by a number from another computer.
+  const runLabel = all ? teamRunName(run) : runName(run);
+  const bugReport = !all && Boolean(r && hasBugReport(r));
+  const testLink = testHref ?? ((id: string, tab?: 'history') => to.suiteTest(projectId, id, tab));
   const failureCard = Boolean(r && r.failure && failureHeadline(r));
 
   return (
@@ -83,18 +95,18 @@ export function ResultDetail({
                 Copy bug report
               </Button>
             )}
-            {test && (
+            {test && !all && (
               <Link to={to.editTest(projectId, test.id, r?.id)} className={buttonClasses()}>
                 <Pencil aria-hidden="true" />
                 Edit test
               </Link>
             )}
-            {r && canOverride(r) && (
+            {r && canOverride(r) && !all && (
               <Button icon={ShieldCheck} onClick={onOverride}>
                 Override
               </Button>
             )}
-            {test && (
+            {test && !all && (
               <Menu
                 label={<Ellipsis aria-hidden="true" />}
                 iconOnly
@@ -104,9 +116,11 @@ export function ResultDetail({
                 items={[{ label: test.knownIssue ? 'Update known issue' : 'Mark known issue', onSelect: onKnownIssue }]}
               />
             )}
-            <Button variant="primary" icon={RotateCcw} onClick={onRerun} disabled={!test} title={test ? undefined : 'The test was deleted'}>
-              Re-run
-            </Button>
+            {!all && (
+              <Button variant="primary" icon={RotateCcw} onClick={onRerun} disabled={!test} title={test ? undefined : 'The test was deleted'}>
+                Re-run
+              </Button>
+            )}
           </div>
         </div>
         <h2 className="text-h2">
@@ -129,15 +143,15 @@ export function ResultDetail({
           {test?.knownIssue && <Chip tone="cc">Known issue{test.knownIssue.ticketRef ? ` · ${test.knownIssue.ticketRef}` : ''}</Chip>}
         </p>
         <p className="text-dense text-text-muted">
-          {r ? versionLine(r.testVersion, test?.version ?? null) : `Not run in Run #${run.number}`}
+          {r ? versionLine(r.testVersion, test?.version ?? null) : `Not run in ${runLabel}`}
           {test && (
             <>
               {' · '}
-              <Link to={to.suiteTest(projectId, test.id)} className="text-accent underline underline-offset-2">
+              <Link to={testLink(test.id)} className="text-accent underline underline-offset-2">
                 Open test
               </Link>
               {' · '}
-              <Link to={to.suiteTest(projectId, test.id, 'history')} className="text-accent underline underline-offset-2">
+              <Link to={testLink(test.id, 'history')} className="text-accent underline underline-offset-2">
                 View test history
               </Link>
             </>
@@ -155,7 +169,7 @@ export function ResultDetail({
         <OverrideCard
           result={r}
           idPrefix={idPrefix}
-          {...(newer ? { newer: { label: `Run #${newer.run.number}`, status: newer.result.status, href: to.run(projectId, newer.run.id, newer.result.id) } } : {})}
+          {...(newer ? { newer: { label: runName(newer.run), status: newer.result.status, ...(all ? {} : { href: to.run(projectId, newer.run.id, newer.result.id) }) } } : {})}
           onOpenProof={setProof}
         />
       )}
@@ -168,7 +182,7 @@ export function ResultDetail({
 
       {!r ? (
         <p className="rounded-card border border-border bg-surface p-4 text-text-muted">
-          This test did not run in Run #{run.number}, so there is no evidence. Select it and use Re-run to run it.
+          This test did not run in {runLabel}, so there is no evidence.{all ? '' : ' Select it and use Re-run to run it.'}
         </p>
       ) : (
         <div>
@@ -195,12 +209,12 @@ export function ResultDetail({
                 onCopyBugReport={bugReport ? onCopyBugReport : undefined}
               />
             ) : (
-              <TechnicalTab result={r} run={run} test={test} knowledge={knowledge} runs={runs} />
+              <TechnicalTab result={r} run={run} test={test} knowledge={knowledge} runs={runs} {...(all ? { nameRun: teamRunName } : {})} />
             )}
           </TabPanel>
         </div>
       )}
-      {r && proof && <ProofViewer result={r} run={run} runLabel={`Run #${run.number}`} displayId={row.displayId} override={proof} onClose={() => setProof(null)} />}
+      {r && proof && <ProofViewer result={r} run={run} runLabel={runLabel} displayId={row.displayId} override={proof} onClose={() => setProof(null)} />}
     </div>
   );
 }

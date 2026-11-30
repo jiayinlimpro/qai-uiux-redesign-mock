@@ -68,7 +68,7 @@ describe('a simulated run (BR-RUN-01/03/05, BR-SCRIPT-01)', () => {
     await api.stopRun('run-14'); // the seed's running run would otherwise run CNT-03 first
     const run = await api.startRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-03'], environmentId: 'env-uat', browsers: ['chrome'], model: 'gpt-4.1', forceAi: false, advanced });
     await waitFor(() => runState(run.id) === 'completed');
-    expect((await api.getTest('t-cnt-03')).script).toEqual({ state: 'recorded', fromRunId: run.id });
+    expect((await api.getTest('t-cnt-03')).script).toMatchObject({ state: 'recorded', fromRunId: run.id });
     expect((await api.listResults(run.id))[0]!.dataRows).toHaveLength(5);
     // D88: an AI run is not compared, and says so on every step with a screenshot.
     const shots = (await api.listResults(run.id))[0]!.steps.filter((s) => s.screenshotId);

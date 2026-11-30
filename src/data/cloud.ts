@@ -1,0 +1,820 @@
+/**
+ * D91, D95: the QAI Cloud and project sync part of the data layer (docs/16-cloud.md, BR-SYNC). Re-exported by api.ts,
+ * so screens still import only from `data/api` (CLAUDE.md rule 1). All functions are async and typed.
+ * The real product replaces this with calls to the QAI Cloud service; the shapes are what the screens need.
+ */
+import type {
+  AccountContent,
+  CloudProject,
+  EnvironmentContent,
+  ID,
+  KnowledgeContent,
+  KnowledgeItem,
+  PlatformContent,
+  Project,
+  ProjectRole,
+  ProjectSyncStatus,
+  Result,
+  Run,
+  ScriptContent,
+  SuiteContent,
+  SyncChange,
+  SyncContent,
+  SyncItem,
+  SyncKind,
+  SyncedTest,
+  TestCase,
+  User,
+  WorkspaceRole,
+} from './types';
+import { delay, getWorld, mutateWorld, setWorld } from './mock/store';
+import { DEMO_SCENARIOS, buildScenario, type DemoScenario, type ScenarioOpen } from './mock/scenarios';
+import {
+  OfflineError,
+  bringBack,
+  canSync,
+  checkCloud,
+  cloudHeads,
+  cloudNames,
+  cloudProjectHasContent,
+  connectProject,
+  desktopOf,
+  disconnectProject as disconnectIn,
+  getProjectFromCloud as getProjectIn,
+  itemStates,
+  localNames,
+  roleIn,
+  syncProject as syncIn,
+  syncStatus,
+  type Resolution,
+  type SyncOutcome,
+} from './mock/syncEngine';
+import { emptyDesktop } from './mock/cloudSeed';
+import { userName, type MockWorld } from './mock/world';
+import { accessLabel, canManageMembers, canSeeProject, managesWorkspace, projectRoleLabels, seesEveryProject } from '@/lib/accessRules';
+import { NO_SUITE_ID, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, type DiffField, type NameContext } from '@/lib/syncRules';
+import {
+  activityFeed,
+  environmentOptions,
+  recentResultCount,
+  staleBySuite,
+  summarize,
+  testRows,
+  weeklyTrend,
+  type ActivityItem,
+  type DashSummary,
+  type StaleSuite,
+  type TestRow,
+  type TrendWeek,
+} from '@/lib/dashboardRules';
+import { countByStatus, countRunStatuses, type StatusCounts } from '@/lib/status';
+
+export { OfflineError, NotConnectedError, NoSyncRoleError, CloudProjectNotEmptyError, SyncChangedError } from './mock/syncEngine';
+export type { DemoScenario, ScenarioOpen, Resolution, SyncOutcome };
+
+const now = () => new Date().toISOString();
+
+const me = (w: MockWorld) => w.cloud.users.find((u) => u.id === w.currentUserId)!;
+
+/** Names from this computer first, then the cloud (an item only on one side still has a name). */
+function bothNames(a: NameContext, b: NameContext): NameContext {
+  const pick = (k: keyof NameContext) => (id: ID) => a[k](id) ?? b[k](id);
+  return { environment: pick('environment'), platform: pick('platform'), suite: pick('suite'), test: pick('test'), knowledge: pick('knowledge') };
+}
+
+// ---------- Sync on QAI Desktop › Projects (D95, BR-SYNC-02..06) ----------
+/**
+ * The sync status of every connected project on this computer (QAI Desktop › Projects). `refresh` checks the cloud first
+ * (when Projects opens, and Check again; no background polling, D95); offline each shows the last known state.
+ */
+export async function listSyncStatuses(opts: { refresh?: boolean } = {}): Promise<ProjectSyncStatus[]> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) => {
+      const db = desktopOf(w, w.currentUserId);
+      return db.projects
+        .filter((p) => p.cloud)
+        .map((p) => {
+          if (opts.refresh && !db.offline) checkCloud(w, w.currentUserId, p.id, now());
+          return syncStatus(w, w.currentUserId, p.id)!;
+        });
+    }),
+  );
+}
+
+/** One connected project's sync status (null when not connected). */
+export async function getSyncStatus(projectId: ID, opts: { refresh?: boolean } = {}): Promise<ProjectSyncStatus | null> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) => {
+      const db = desktopOf(w, w.currentUserId);
+      const connected = Boolean(db.projects.find((p) => p.id === projectId)?.cloud);
+      if (opts.refresh && connected && !db.offline) checkCloud(w, w.currentUserId, projectId, now());
+      return syncStatus(w, w.currentUserId, projectId);
+    }),
+  );
+}
+
+/** How one item reads side by side: a suite (test by test) or fields (environments, platforms, accounts, knowledge). */
+export type ItemDiff =
+  | { type: 'suite'; left?: SuiteContent; right?: SuiteContent; leftLabel: string; rightLabel: string; knowledgeNames: Record<ID, string> }
+  | { type: 'fields'; fields: DiffField[]; leftLabel: string; rightLabel: string; leftMissing: boolean; rightMissing: boolean };
+
+export interface SyncReviewItem extends SyncItem {
+  diff: ItemDiff;
+  /** conflict: whose cloud changes Keep mine replaces (names). */
+  replaces: string[];
+}
+/** BR-SYNC-06: everything a Sync would do, for review before confirming. */
+export interface SyncReview {
+  status: ProjectSyncStatus;
+  items: SyncReviewItem[];
+  /** Pass back to syncProject: Sync refuses when anything changed since this review. */
+  token: string;
+}
+
+/** Every knowledge item name either side knows (for linked knowledge in suite diffs). */
+function knowledgeNameMap(w: MockWorld, projectId: ID, cloudProjectId: ID): Record<ID, string> {
+  const out: Record<ID, string> = {};
+  for (const h of cloudHeads(w, cloudProjectId).values()) if (h.kind === 'knowledge' && h.content) out[h.itemId] = (h.content as KnowledgeContent).name;
+  for (const k of desktopOf(w, w.currentUserId).knowledge) if (k.projectId === projectId) out[k.id] = k.name;
+  return out;
+}
+
+function diffOf(kind: SyncKind, left: SyncContent | undefined, right: SyncContent | undefined, labels: [string, string], ctx: NameContext, knowledgeNames: Record<ID, string>): ItemDiff {
+  if (kind === 'suite') {
+    return { type: 'suite', ...(left ? { left: left as SuiteContent } : {}), ...(right ? { right: right as SuiteContent } : {}), leftLabel: labels[0], rightLabel: labels[1], knowledgeNames };
+  }
+  return { type: 'fields', fields: itemDiff(kind, left, right, ctx), leftLabel: labels[0], rightLabel: labels[1], leftMissing: !left, rightMissing: !right };
+}
+
+/**
+ * BR-SYNC-06 (D95): open the sync review. Checks the cloud first. Each item reads as a comparison: to send, the cloud
+ * now vs after the sync; to get, this computer vs after the sync; a conflict, yours vs the cloud's (BR-SYNC-13).
+ */
+export async function getSyncReview(projectId: ID): Promise<SyncReview> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w): SyncReview => {
+      checkCloud(w, w.currentUserId, projectId, now());
+      const status = syncStatus(w, w.currentUserId, projectId);
+      if (!status) throw new Error('This project is not connected to QAI Cloud.');
+      const states = itemStates(w, w.currentUserId, projectId);
+      const ctx = bothNames(localNames(desktopOf(w, w.currentUserId), projectId), cloudNames(w, status.cloudProjectId));
+      const kn = knowledgeNameMap(w, projectId, status.cloudProjectId);
+      const items = status.items.map((i): SyncReviewItem => {
+        const st = states.get(i.key)!;
+        const diff =
+          i.direction === 'send'
+            ? diffOf(i.kind, st.base, st.here, ['In the cloud now', 'After sync'], ctx, kn)
+            : i.direction === 'get'
+              ? diffOf(i.kind, st.here, st.cloud, ['On this computer', 'After sync'], ctx, kn)
+              : diffOf(i.kind, st.here, st.cloud, ['Yours', 'Cloud'], ctx, kn);
+        return { ...i, diff, replaces: i.direction === 'conflict' ? st.replacedBy.map((id) => userName(w, id)) : [] };
+      });
+      return { status, items, token: reviewToken(status) };
+    }),
+  );
+}
+
+/**
+ * BR-SYNC-04..06 (D95): Sync the whole project: get the team's changes and results, send this computer's as one
+ * numbered sync with an optional note. Every conflict needs a choice; `token` from the review refuses a stale review.
+ */
+export async function syncProject(projectId: ID, opts: { resolutions?: Record<string, Resolution>; note?: string; token?: string } = {}): Promise<SyncOutcome> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) =>
+      syncIn(
+        w,
+        w.currentUserId,
+        projectId,
+        { ...(opts.resolutions ? { resolutions: opts.resolutions } : {}), ...(opts.note ? { note: opts.note } : {}), ...(opts.token !== undefined ? { expect: opts.token } : {}) },
+        now(),
+      ),
+    ),
+  );
+}
+
+/** The person using this machine (Prototype menu › Acting as). */
+export async function getCurrentUser(): Promise<User> {
+  await delay();
+  return structuredClone(me(getWorld()));
+}
+
+// ---------- QAI Cloud views (read-only) ----------
+export interface CloudProjectSummary {
+  project: CloudProject;
+  /** Your role; null for a Workspace admin or Workspace viewer who is not a member. */
+  role: ProjectRole | null;
+  /** The chip on the card: your project role, or the workspace role that lets you see it (BR-SYNC-15, D97). */
+  access: string;
+  suites: number;
+  tests: number;
+  members: number;
+  /** Member names, in the project's order (avatars on the card). */
+  memberNames: string[];
+  /** Latest status of each test in the cloud (BR-SYNC-10; never run = Not run): the card's health bar. */
+  counts: StatusCounts;
+  /** The newest sync that sent something (D95). */
+  lastSync?: { by: string; at: string; number: number };
+}
+export interface CloudSuiteView {
+  suiteId: ID;
+  name: string;
+  idPrefix: string;
+  /** The sync that last changed this suite (D95: "Changed in Sync #12"). */
+  sync: number;
+  by: string;
+  at: string;
+}
+export interface CloudProjectView {
+  project: CloudProject;
+  role: ProjectRole | null;
+  /** The chip beside the name: your project role, or the workspace role that lets you see it (BR-SYNC-15, D97). */
+  access: string;
+  /** May manage members (project Admin or Workspace admin, BR-SYNC-15). */
+  canManage: boolean;
+  members: { user: User; role: ProjectRole }[];
+  suites: CloudSuiteView[];
+  tests: (SyncedTest & { suiteId: ID })[];
+  /** Knowledge item names by id (linked knowledge reads as names). */
+  knowledgeNames: Record<ID, string>;
+  /** Latest result per test (newest run start, BR-SYNC-10). */
+  latest: Record<ID, Result>;
+  runs: Run[];
+}
+
+const workspaceRoleOf = (w: MockWorld): WorkspaceRole => me(w).workspaceRole;
+
+function visibleProject(w: MockWorld, cloudProjectId: ID): CloudProject {
+  const p = w.cloud.projects.find((x) => x.id === cloudProjectId);
+  if (!p) throw new Error('Cloud project not found.');
+  if (!canSeeProject(workspaceRoleOf(w), roleIn(w, cloudProjectId, w.currentUserId))) throw new Error("You're not a member of this cloud project.");
+  return p;
+}
+
+function latestSuites(w: MockWorld, cloudProjectId: ID) {
+  return [...cloudHeads(w, cloudProjectId).values()].filter((r) => r.kind === 'suite' && r.content).map((r) => ({ ...r, content: r.content as SuiteContent }));
+}
+
+/** The newest sync of a cloud project that sent something. */
+const lastSyncOf = (w: MockWorld, cloudProjectId: ID) => w.cloud.syncs.filter((x) => x.cloudProjectId === cloudProjectId).sort((a, b) => b.number - a.number)[0];
+
+/**
+ * BR-SYNC-15: the cloud projects this person sees (members; Workspace admins and Workspace viewers see all, D97). The one
+ * place that decides it, so every QAI Cloud screen agrees.
+ */
+function visibleProjects(w: MockWorld): CloudProject[] {
+  const ws = workspaceRoleOf(w);
+  return seesEveryProject(ws) ? w.cloud.projects : w.cloud.projects.filter((p) => canSeeProject(ws, roleIn(w, p.id, w.currentUserId)));
+}
+
+/** BR-SYNC-15: the cloud projects this person sees. */
+export async function listCloudProjects(): Promise<CloudProjectSummary[]> {
+  await delay();
+  const w = getWorld();
+  const projects = visibleProjects(w);
+  return structuredClone(
+    projects.map((project) => {
+      const suites = latestSuites(w, project.id);
+      const last = lastSyncOf(w, project.id);
+      const runs = w.cloud.runs.filter((r) => r.projectId === project.id);
+      const runIds = new Set(runs.map((r) => r.id));
+      const latest = latestResultsByStart(
+        w.cloud.results.filter((r) => runIds.has(r.runId)),
+        new Map(runs.map((r) => [r.id, r.startedAt])),
+      );
+      const testIds = suites.flatMap((s) => s.content.tests.map((t) => t.id));
+      return {
+        project,
+        role: roleIn(w, project.id, w.currentUserId) ?? null,
+        access: accessLabel(workspaceRoleOf(w), roleIn(w, project.id, w.currentUserId)),
+        suites: suites.filter((s) => s.itemId !== NO_SUITE_ID).length, // Not in a suite is not a suite (D98)
+        tests: testIds.length,
+        members: project.members.length,
+        memberNames: project.members.map((m) => userName(w, m.userId)),
+        counts: countByStatus(testIds.map((id) => ({ status: latest[id]?.status ?? 'not_run' }))),
+        ...(last ? { lastSync: { by: userName(w, last.by), at: last.at, number: last.number } } : {}),
+      };
+    }),
+  );
+}
+
+/** QAI Cloud › project: every suite at its latest revision, with the results the History tab shows. Read-only. */
+export async function getCloudProjectView(cloudProjectId: ID): Promise<CloudProjectView> {
+  await delay();
+  const w = getWorld();
+  const project = visibleProject(w, cloudProjectId);
+  // D98: Not in a suite last, as in QAI Desktop.
+  const suites = latestSuites(w, cloudProjectId).sort((a, b) => Number(a.itemId === NO_SUITE_ID) - Number(b.itemId === NO_SUITE_ID) || a.content.name.localeCompare(b.content.name, undefined, { numeric: true }));
+  const runs = w.cloud.runs.filter((r) => r.projectId === cloudProjectId);
+  const runIds = new Set(runs.map((r) => r.id));
+  const results = w.cloud.results.filter((r) => runIds.has(r.runId));
+  const role = roleIn(w, cloudProjectId, w.currentUserId) ?? null;
+  const knowledgeNames: Record<ID, string> = {};
+  for (const h of cloudHeads(w, cloudProjectId).values()) if (h.kind === 'knowledge' && h.content) knowledgeNames[h.itemId] = (h.content as KnowledgeContent).name;
+  return structuredClone({
+    project,
+    role,
+    access: accessLabel(workspaceRoleOf(w), role),
+    canManage: canManageMembers(workspaceRoleOf(w), role),
+    members: project.members.map((m) => ({ user: w.cloud.users.find((u) => u.id === m.userId)!, role: m.role })).filter((m) => m.user),
+    suites: suites.map((r) => ({ suiteId: r.itemId, name: r.content.name, idPrefix: r.content.idPrefix, sync: r.sync, by: userName(w, r.by), at: r.at })),
+    tests: suites.flatMap((r) => r.content.tests.map((t) => ({ ...t, suiteId: r.itemId }))),
+    knowledgeNames,
+    latest: latestResultsByStart(results, new Map(runs.map((r) => [r.id, r.startedAt]))),
+    runs,
+  });
+}
+
+/** A test's results in the cloud, newest run start first (QAI Cloud › History tab). */
+export async function getCloudTestHistory(cloudProjectId: ID, testId: ID): Promise<Result[]> {
+  await delay();
+  const w = getWorld();
+  visibleProject(w, cloudProjectId);
+  const start = new Map(w.cloud.runs.filter((r) => r.projectId === cloudProjectId).map((r) => [r.id, r.startedAt]));
+  return structuredClone(w.cloud.results.filter((r) => r.testId === testId && start.has(r.runId)).sort((a, b) => ((start.get(b.runId) ?? '') > (start.get(a.runId) ?? '') ? 1 : -1)));
+}
+
+// ---------- QAI Cloud › Runs (D98) ----------
+export interface CloudRunSummary {
+  run: Run;
+  /** Statuses of the run's tests (a test it stopped before is Not run, BR-STATUS-01). */
+  counts: StatusCounts;
+}
+/** One run in QAI Cloud with what Run results needs, read-only. Tests are the cloud's latest, as library tests. */
+export interface CloudRunDetail {
+  run: Run;
+  results: Result[];
+  tests: TestCase[];
+  suites: { id: ID; name: string }[];
+  knowledge: KnowledgeItem[];
+  runs: Run[];
+}
+
+const cloudRunsOf = (w: MockWorld, cloudProjectId: ID) => w.cloud.runs.filter((r) => r.projectId === cloudProjectId);
+
+/** D98: every run the team synced, newest first (BR-SYNC-09: runs travel with their results). */
+export async function listCloudRuns(cloudProjectId: ID): Promise<CloudRunSummary[]> {
+  await delay();
+  const w = getWorld();
+  visibleProject(w, cloudProjectId);
+  const runs = [...cloudRunsOf(w, cloudProjectId)].sort((a, b) => (b.startedAt > a.startedAt ? 1 : b.startedAt < a.startedAt ? -1 : 0));
+  return structuredClone(runs.map((run) => ({ run, counts: countRunStatuses(run.testIds, w.cloud.results.filter((r) => r.runId === run.id)) })));
+}
+
+/** D98: one synced run, whole (steps, evidence, AI thoughts, logs), with the cloud's tests, suites and knowledge. */
+export async function getCloudRun(cloudProjectId: ID, runId: ID): Promise<CloudRunDetail> {
+  await delay();
+  const w = getWorld();
+  visibleProject(w, cloudProjectId);
+  const run = cloudRunsOf(w, cloudProjectId).find((r) => r.id === runId);
+  if (!run) throw new Error('This run is not in QAI Cloud.');
+  const heads = [...cloudHeads(w, cloudProjectId).values()];
+  const scripts = new Map(heads.filter((h) => h.kind === 'script' && h.content).map((h) => [h.itemId, h.content as ScriptContent]));
+  const suites = latestSuites(w, cloudProjectId);
+  const tests: TestCase[] = suites.flatMap((s) =>
+    s.content.tests.map((t) => {
+      const sc = scripts.get(t.id);
+      return {
+        ...structuredClone(t),
+        projectId: cloudProjectId,
+        suiteId: s.itemId === NO_SUITE_ID ? null : s.itemId,
+        location: 'suites' as const,
+        isNew: false,
+        script: sc ? { state: 'recorded' as const, at: sc.at, ...(sc.version !== undefined ? { version: sc.version } : {}), ...(sc.by ? { by: sc.by } : {}), ...(sc.fromRunId ? { fromRunId: sc.fromRunId } : {}) } : { state: 'none' as const },
+      };
+    }),
+  );
+  const knowledge: KnowledgeItem[] = heads.filter((h) => h.kind === 'knowledge' && h.content).map((h) => ({ id: h.itemId, projectId: cloudProjectId, ...structuredClone(h.content as KnowledgeContent) }));
+  return structuredClone({
+    run,
+    results: w.cloud.results.filter((r) => r.runId === runId),
+    tests,
+    suites: suites.filter((s) => s.itemId !== NO_SUITE_ID).map((s) => ({ id: s.itemId, name: s.content.name })),
+    knowledge,
+    runs: cloudRunsOf(w, cloudProjectId),
+  });
+}
+
+/** QAI Cloud › Environments (D95): what the team synced, read-only. Passwords are never shown. */
+export interface CloudEnvironments {
+  environments: { id: ID; name: string }[];
+  platforms: { id: ID; name: string; urls: Record<ID, string | null> }[];
+  accounts: { id: ID; role: string; platform: string; environment: string; username: string; hasPassword: boolean }[];
+  lastChange?: { by: string; at: string; sync: number };
+}
+export async function getCloudEnvironments(cloudProjectId: ID): Promise<CloudEnvironments> {
+  await delay();
+  const w = getWorld();
+  visibleProject(w, cloudProjectId);
+  const heads = [...cloudHeads(w, cloudProjectId).values()].filter((r) => r.content);
+  const of = <T>(kind: SyncKind) => heads.filter((r) => r.kind === kind).map((r) => ({ id: r.itemId, c: r.content as T }));
+  const environments = of<EnvironmentContent>('environment').sort((a, b) => a.c.order - b.c.order);
+  const platforms = of<PlatformContent>('platform').sort((a, b) => a.c.order - b.c.order);
+  const envName = (id: ID) => environments.find((e) => e.id === id)?.c.name ?? 'Removed environment';
+  const last = w.cloud.revisions.filter((r) => r.cloudProjectId === cloudProjectId && ['environment', 'platform', 'account'].includes(r.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+  return structuredClone({
+    environments: environments.map((e) => ({ id: e.id, name: e.c.name })),
+    platforms: platforms.map((p) => ({ id: p.id, name: p.c.name, urls: p.c.urls })),
+    accounts: of<AccountContent>('account').map((a) => ({
+      id: a.id,
+      role: a.c.role,
+      platform: platforms.find((p) => p.id === a.c.platformId)?.c.name ?? 'Removed platform',
+      environment: envName(a.c.environmentId),
+      username: a.c.username,
+      hasPassword: Boolean(a.c.password),
+    })),
+    ...(last ? { lastChange: { by: userName(w, last.by), at: last.at, sync: last.sync } } : {}),
+  });
+}
+
+/** QAI Cloud › Knowledge (D95): every knowledge item the team synced, read-only. */
+export interface CloudKnowledgeItem {
+  id: ID;
+  name: string;
+  fields: { label: string; value: string }[];
+  changed: { by: string; at: string; sync: number };
+}
+export async function getCloudKnowledge(cloudProjectId: ID): Promise<CloudKnowledgeItem[]> {
+  await delay();
+  const w = getWorld();
+  visibleProject(w, cloudProjectId);
+  const ctx = cloudNames(w, cloudProjectId);
+  return structuredClone(
+    [...cloudHeads(w, cloudProjectId).values()]
+      .filter((r) => r.kind === 'knowledge' && r.content)
+      .map((r) => ({
+        id: r.itemId,
+        name: (r.content as KnowledgeContent).name,
+        fields: itemFields('knowledge', r.content!, ctx).filter((f) => f.label !== 'Name'),
+        changed: { by: userName(w, r.by), at: r.at, sync: r.sync },
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
+}
+
+/** One entry of Sync history (D95, BR-SYNC-16): a sync that sent something. */
+export interface SyncHistoryEntry {
+  number: number;
+  by: string;
+  at: string;
+  note?: string;
+  changes: (SyncChange & { key: string })[];
+  results: number;
+  /** D99: result decisions this sync sent (BR-SYNC-19). */
+  decisions?: number;
+}
+/** Sync history of a cloud project, newest first (QAI Desktop and QAI Cloud). */
+export async function getSyncHistory(cloudProjectId: ID): Promise<SyncHistoryEntry[]> {
+  await delay();
+  const w = getWorld();
+  visibleProject(w, cloudProjectId);
+  return structuredClone(
+    w.cloud.syncs
+      .filter((x) => x.cloudProjectId === cloudProjectId)
+      .sort((a, b) => b.number - a.number)
+      .map((x) => ({
+        number: x.number,
+        by: userName(w, x.by),
+        at: x.at,
+        ...(x.note ? { note: x.note } : {}),
+        changes: x.changes.map((c) => ({ ...c, key: itemKey(c.kind, c.itemId) })),
+        results: x.results,
+        ...(x.decisions ? { decisions: x.decisions } : {}),
+      })),
+  );
+}
+
+/** What one change in a sync did: the item before (its previous revision) and after (this sync's). */
+export async function getSyncChange(cloudProjectId: ID, syncNumber: number, key: string): Promise<ItemDiff> {
+  await delay();
+  const w = getWorld();
+  visibleProject(w, cloudProjectId);
+  const revs = w.cloud.revisions.filter((r) => r.cloudProjectId === cloudProjectId && itemKey(r.kind, r.itemId) === key).sort((a, b) => a.number - b.number);
+  const i = revs.findIndex((r) => r.sync === syncNumber);
+  if (i < 0) throw new Error('That change is not in this sync.');
+  const after = revs[i]!;
+  const before = revs[i - 1];
+  const kn: Record<ID, string> = {};
+  for (const h of cloudHeads(w, cloudProjectId).values()) if (h.kind === 'knowledge' && h.content) kn[h.itemId] = (h.content as KnowledgeContent).name;
+  return structuredClone(diffOf(after.kind, before?.content, after.content, ['Before', `After Sync #${syncNumber}`], cloudNames(w, cloudProjectId), kn));
+}
+
+/** QAI Desktop › Sync history › Bring this version back: the item here becomes its state in that sync; the next Sync sends it. */
+export async function bringBackVersion(projectId: ID, syncNumber: number, key: string): Promise<void> {
+  await delay();
+  mutateWorld((w) => bringBack(w, w.currentUserId, projectId, syncNumber, key, now()));
+}
+
+/**
+ * QAI Cloud › Open in QAI Desktop (D92): the local project connected to this cloud project on this person's computer, if
+ * any. The real product opens the installed app with a deep link; the prototype opens that project's Suites.
+ */
+export async function findLocalProject(cloudProjectId: ID): Promise<{ projectId: ID; name: string } | null> {
+  await delay();
+  const w = getWorld();
+  const p = desktopOf(w, w.currentUserId).projects.find((x) => x.cloud?.cloudProjectId === cloudProjectId);
+  return p ? { projectId: p.id, name: p.name } : null;
+}
+
+// ---------- Dashboard (D93, 16-cloud.md § Dashboard, BR-DASH) ----------
+export interface DashboardSuite {
+  suiteId: ID;
+  name: string;
+  testIds: ID[];
+  counts: StatusCounts;
+}
+/** QAI Cloud › project › Dashboard: what a team lead needs, computed from what the team pushed. */
+export interface ProjectDashboard {
+  project: { id: ID; name: string };
+  /** The environment shown (null = All environments) and the ones to pick from (BR-DASH-03). */
+  environment: string | null;
+  environments: string[];
+  rows: TestRow[];
+  summary: DashSummary;
+  suites: DashboardSuite[];
+  trend: TrendWeek[];
+  stale: StaleSuite[];
+  /** Results from runs in the last 7 days. */
+  recentResults: number;
+  activity: ActivityItem[];
+  /** When it was computed (Stale and "Today" are relative to it). */
+  at: string;
+}
+/** Everything the dashboard reads from one cloud project: latest suites' tests, synced runs and results, syncs. */
+function dashboardInputs(w: MockWorld, cloudProjectId: ID) {
+  const latest = latestSuites(w, cloudProjectId).sort((a, b) => a.content.name.localeCompare(b.content.name, undefined, { numeric: true }));
+  const suites = latest.map((r) => ({ suiteId: r.itemId, name: r.content.name }));
+  const tests = latest.flatMap((r) =>
+    r.content.tests.map((t) => ({ id: t.id, testId: t.testId, title: t.title, version: t.version, suiteId: r.itemId, ...(t.knownIssue ? { knownIssue: t.knownIssue } : {}) })),
+  );
+  const runs = w.cloud.runs.filter((r) => r.projectId === cloudProjectId);
+  const runIds = new Set(runs.map((r) => r.id));
+  const results = w.cloud.results.filter((r) => runIds.has(r.runId));
+  const syncs = w.cloud.syncs.filter((x) => x.cloudProjectId === cloudProjectId).map((x) => ({ at: x.at, by: userName(w, x.by), number: x.number, ...(x.note ? { note: x.note } : {}), changes: x.changes }));
+  return { suites, tests, runs, results, syncs };
+}
+
+/** BR-DASH-03: an environment name that exists in these runs (any case), else All environments. */
+function pickEnvironment(options: string[], wanted: string | null | undefined): string | null {
+  if (!wanted) return null;
+  return options.find((o) => o.trim().toLowerCase() === wanted.trim().toLowerCase()) ?? null;
+}
+
+/** QAI Cloud › project › Dashboard (BR-DASH-01..09). `environment`: a name, or null / omitted for All environments. */
+export async function getProjectDashboard(cloudProjectId: ID, opts: { environment?: string | null } = {}): Promise<ProjectDashboard> {
+  await delay();
+  const w = getWorld();
+  const project = visibleProject(w, cloudProjectId);
+  const at = new Date();
+  const d = dashboardInputs(w, cloudProjectId);
+  const environments = environmentOptions(d.runs.map((r) => r.environment.name));
+  const environment = pickEnvironment(environments, opts.environment);
+  const rows = testRows(d.tests, d.results, d.runs, environment, at);
+  return structuredClone({
+    project: { id: project.id, name: project.name },
+    environment,
+    environments,
+    rows,
+    summary: summarize(rows),
+    suites: d.suites.map((s) => {
+      const own = rows.filter((r) => r.test.suiteId === s.suiteId);
+      return { ...s, testIds: own.map((r) => r.test.id), counts: countByStatus(own) };
+    }),
+    trend: weeklyTrend(
+      d.tests.map((t) => t.id),
+      d.results,
+      d.runs,
+      environment,
+      at,
+    ),
+    stale: staleBySuite(rows, d.suites),
+    recentResults: recentResultCount(d.results, d.runs, environment, at),
+    activity: activityFeed(d.syncs, d.runs, d.results),
+    at: at.toISOString(),
+  });
+}
+
+// ---------- workspace, members, connecting projects ----------
+export class LastAdminError extends Error {
+  constructor(what: 'project' | 'workspace') {
+    super(what === 'project' ? 'A project needs at least one Admin. Make someone else Admin first.' : 'The workspace needs at least one Workspace admin.');
+    this.name = 'LastAdminError';
+  }
+}
+function assertWorkspaceAdmin(w: MockWorld): void {
+  if (!managesWorkspace(workspaceRoleOf(w))) throw new Error('Only a Workspace admin can do this.');
+}
+function manageable(w: MockWorld, cloudProjectId: ID): CloudProject {
+  const p = visibleProject(w, cloudProjectId);
+  if (!canManageMembers(workspaceRoleOf(w), roleIn(w, cloudProjectId, w.currentUserId))) throw new Error('Only an Admin of this project can manage its members.');
+  return p;
+}
+
+/** Workspace › Users (Workspace admins only), with how many projects each person is in. */
+export async function listWorkspaceUsers(): Promise<(User & { projects: number })[]> {
+  await delay();
+  const w = getWorld();
+  return structuredClone(w.cloud.users.map((u) => ({ ...u, projects: w.cloud.projects.filter((p) => p.members.some((m) => m.userId === u.id)).length })));
+}
+
+export async function addWorkspaceUser(input: { name: string; email: string }): Promise<User> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) => {
+      assertWorkspaceAdmin(w);
+      const name = input.name.trim();
+      const email = input.email.trim().toLowerCase();
+      if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a name and a valid email address.');
+      if (w.cloud.users.some((u) => u.email.toLowerCase() === email)) throw new Error('Someone with this email is already in the workspace.');
+      const user: User = { id: `u-${crypto.randomUUID().slice(0, 8)}`, name, email, workspaceRole: 'member' };
+      w.cloud.users.push(user);
+      return user;
+    }),
+  );
+}
+
+/** Removing someone from the workspace removes them from every project (BR-SYNC-16: never the last admin). */
+export async function removeWorkspaceUser(userId: ID): Promise<void> {
+  await delay();
+  mutateWorld((w) => {
+    assertWorkspaceAdmin(w);
+    const u = w.cloud.users.find((x) => x.id === userId);
+    if (!u) return;
+    if (userId === w.currentUserId) throw new Error("You can't remove yourself.");
+    if (u.workspaceRole === 'admin' && w.cloud.users.filter((x) => x.workspaceRole === 'admin').length === 1) throw new LastAdminError('workspace');
+    for (const p of w.cloud.projects) {
+      const m = p.members.find((x) => x.userId === userId);
+      if (m?.role === 'admin' && p.members.filter((x) => x.role === 'admin').length === 1) throw new Error(`${u.name} is the only Admin of ${p.name}. Make someone else Admin first.`);
+    }
+    for (const p of w.cloud.projects) p.members = p.members.filter((x) => x.userId !== userId);
+    w.cloud.users = w.cloud.users.filter((x) => x.id !== userId);
+  });
+}
+
+/** Workspace › Users: Workspace admin, Workspace viewer or Member (BR-SYNC-15/16, D97: never the last Workspace admin). */
+export async function setWorkspaceRole(userId: ID, role: WorkspaceRole): Promise<void> {
+  await delay();
+  mutateWorld((w) => {
+    assertWorkspaceAdmin(w);
+    const u = w.cloud.users.find((x) => x.id === userId);
+    if (!u) return;
+    if (role !== 'admin' && u.workspaceRole === 'admin' && w.cloud.users.filter((x) => x.workspaceRole === 'admin').length === 1) throw new LastAdminError('workspace');
+    u.workspaceRole = role;
+  });
+}
+
+/** A new, empty cloud project; the creator becomes its Admin (BR-SYNC-15, BR-SYNC-17). */
+export async function createCloudProject(name: string): Promise<CloudProject> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) => {
+      assertWorkspaceAdmin(w);
+      const n = name.trim();
+      if (!n) throw new Error('Enter a name.');
+      if (w.cloud.projects.some((p) => p.name.toLowerCase() === n.toLowerCase())) throw new Error('A cloud project with this name already exists.');
+      const project: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name: n, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
+      w.cloud.projects.push(project);
+      return project;
+    }),
+  );
+}
+
+export async function addProjectMember(cloudProjectId: ID, userId: ID, role: ProjectRole): Promise<void> {
+  await delay();
+  mutateWorld((w) => {
+    const p = manageable(w, cloudProjectId);
+    if (!w.cloud.users.some((u) => u.id === userId)) throw new Error('Unknown person.');
+    if (p.members.some((m) => m.userId === userId)) throw new Error('Already a member.');
+    p.members.push({ userId, role });
+  });
+}
+
+/** BR-SYNC-16: a project keeps at least one Admin. */
+export async function setProjectMemberRole(cloudProjectId: ID, userId: ID, role: ProjectRole): Promise<void> {
+  await delay();
+  mutateWorld((w) => {
+    const p = manageable(w, cloudProjectId);
+    const m = p.members.find((x) => x.userId === userId);
+    if (!m) return;
+    if (m.role === 'admin' && role !== 'admin' && p.members.filter((x) => x.role === 'admin').length === 1) throw new LastAdminError('project');
+    m.role = role;
+  });
+}
+
+/** BR-SYNC-16: never the last Admin. Changes they have not synced stay on their computer. */
+export async function removeProjectMember(cloudProjectId: ID, userId: ID): Promise<void> {
+  await delay();
+  mutateWorld((w) => {
+    const p = manageable(w, cloudProjectId);
+    const m = p.members.find((x) => x.userId === userId);
+    if (!m) return;
+    if (m.role === 'admin' && p.members.filter((x) => x.role === 'admin').length === 1) throw new LastAdminError('project');
+    p.members = p.members.filter((x) => x.userId !== userId);
+  });
+}
+
+export interface ConnectableCloudProject {
+  id: ID;
+  name: string;
+  role: ProjectRole;
+  /** Connect is only allowed to an empty cloud project (BR-SYNC-17). */
+  empty: boolean;
+  /** The local project already connected to it on this computer, if any. */
+  connectedHere?: string;
+}
+
+/** Cloud projects this person can sync with (Admin or QA), for Connect and Get project from cloud. */
+export async function listConnectableCloudProjects(): Promise<ConnectableCloudProject[]> {
+  await delay();
+  const w = getWorld();
+  const db = desktopOf(w, w.currentUserId);
+  return structuredClone(
+    w.cloud.projects
+      .filter((p) => canSync(w, p.id, w.currentUserId))
+      .map((p) => {
+        const here = db.projects.find((x) => x.cloud?.cloudProjectId === p.id);
+        return { id: p.id, name: p.name, role: roleIn(w, p.id, w.currentUserId)!, empty: !cloudProjectHasContent(w, p.id), ...(here ? { connectedHere: here.name } : {}) };
+      }),
+  );
+}
+
+/** Projects › ⋯ › Connect to cloud: only to an empty cloud project; everything goes up as the first sync (BR-SYNC-17). */
+export async function connectProjectToCloud(projectId: ID, cloudProjectId: ID): Promise<Project> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) => {
+      connectProject(w, w.currentUserId, projectId, cloudProjectId, now());
+      return desktopOf(w, w.currentUserId).projects.find((p) => p.id === projectId)!;
+    }),
+  );
+}
+
+/** Projects › Get project from cloud: a new local project, connected, with suites, environments and knowledge. */
+export async function getProjectFromCloud(cloudProjectId: ID): Promise<Project> {
+  await delay();
+  return structuredClone(mutateWorld((w) => getProjectIn(w, w.currentUserId, cloudProjectId, now(), () => `p-${crypto.randomUUID().slice(0, 8)}`)));
+}
+
+/** Projects › ⋯ › Disconnect: the local project stays; syncing stops. */
+export async function disconnectProject(projectId: ID): Promise<void> {
+  await delay();
+  mutateWorld((w) => disconnectIn(w, w.currentUserId, projectId));
+}
+
+// ---------- Prototype controls (16-cloud.md § Prototype controls; developers remove these with the mock) ----------
+export interface PrototypeState {
+  /** Each demo user with what they are, e.g. "QA", "Viewer", "Workspace admin". */
+  users: (User & { roleLabel: string })[];
+  currentUserId: ID;
+  offline: boolean;
+  scenarios: DemoScenario[];
+}
+
+export async function getPrototypeState(): Promise<PrototypeState> {
+  const w = getWorld();
+  const project = w.cloud.projects[0];
+  const users = w.cloud.users.map((u) => {
+    const role = project?.members.find((m) => m.userId === u.id)?.role;
+    return { ...u, roleLabel: u.workspaceRole !== 'member' ? accessLabel(u.workspaceRole, null) : role ? projectRoleLabels[role] : 'No project' };
+  });
+  return structuredClone({ users, currentUserId: w.currentUserId, offline: Boolean(desktopOf(w, w.currentUserId).offline), scenarios: DEMO_SCENARIOS });
+}
+
+/**
+ * Act as another demo user: their own desktop, as if on their own computer. Returns the projects on that desktop, so
+ * the app can stay on the current project when it is there too. The app reloads after this.
+ */
+export async function switchUser(userId: ID): Promise<{ projectIds: ID[] }> {
+  return mutateWorld((w) => {
+    if (!w.cloud.users.some((u) => u.id === userId)) throw new Error('Unknown user');
+    // Someone added in Workspace › Users gets a fresh desktop the first time.
+    const next = (w.desktops[userId] ??= emptyDesktop());
+    // A demo machine is already set up: one without an AI provider borrows the current one's, so it never opens on Welcome.
+    const mine = desktopOf(w, w.currentUserId).globalSettings;
+    if (next.globalSettings.providers.length === 0 && mine.providers.length > 0) next.globalSettings = { ...structuredClone(mine), theme: next.globalSettings.theme };
+    w.currentUserId = userId;
+    return { projectIds: next.projects.map((p) => p.id) };
+  });
+}
+
+/** Simulate this machine going offline (BR-SYNC-03): Sync waits until back online. */
+export async function setOffline(offline: boolean): Promise<void> {
+  mutateWorld((w) => {
+    desktopOf(w, w.currentUserId).offline = offline;
+  });
+}
+
+/** Reset every desktop and the cloud to a demo scenario. Returns who it opens as and where. */
+export async function applyDemoScenario(id: number): Promise<ScenarioOpen> {
+  const current = getWorld();
+  const keep = Object.fromEntries(Object.entries(current.desktops).map(([userId, db]) => [userId, db.globalSettings]));
+  const { world, open } = buildScenario(id, new Date(), keep);
+  setWorld(world);
+  return open;
+}
+
+/** True when the error means "offline", so screens can say so instead of a generic failure. */
+export const isOfflineError = (e: unknown): e is OfflineError => e instanceof Error && e.name === 'OfflineError';

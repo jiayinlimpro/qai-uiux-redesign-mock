@@ -1,10 +1,15 @@
-import { useRef, useState } from 'react';
-import { Link, Outlet } from 'react-router-dom';
-import { ArrowRight, CircleCheck, Download, Ellipsis, FolderKanban, Plus, Upload } from 'lucide-react';
-import { importProject, InvalidFileError, ProjectExistsError, type ExistingProjectChoice } from '@/data/api';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight, CircleCheck, Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, Ellipsis, FolderKanban, Plus, RefreshCw, Upload } from 'lucide-react';
+import { CloudProjectPicker } from '@/components/CloudProjectPicker';
+import { disconnectProject, importProject, InvalidFileError, listSyncStatuses, ProjectExistsError, type ExistingProjectChoice } from '@/data/api';
+import { useConfirm } from '@/components/useConfirm';
+import { checkedText, hasSomethingToSync, projectSyncText } from '@/lib/syncRules';
+import { formatStarted } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { copyName } from '@/lib/projectRules';
 import { ImportExistingDialog } from './ImportExistingDialog';
-import type { Project } from '@/data/types';
+import type { Project, ProjectSyncStatus } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { RunStateChip } from '@/components/RunStateChip';
@@ -20,9 +25,25 @@ import { DeleteProjectDialog, RenameProjectDialog } from '@/components/ProjectDi
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
-/** 1.2 Projects (screens/01-global.md). 1.3 New project opens over it as a child route. */
+/**
+ * 1.2 Projects (screens/01-global.md). 1.3 New project opens over it as a child route.
+ * D95: QAs sync here. Each connected project shows its sync status (the cloud is checked when Projects opens, and on
+ * Check again; no background polling) and a Sync button that opens the review; Connect, Sync history and Disconnect are
+ * in its ⋯ menu.
+ */
 export function ProjectsScreen() {
   const rows = useAsync(loadProjectRows, []);
+  const [checkTick, setCheckTick] = useState(0);
+  const sync = useAsync(() => listSyncStatuses({ refresh: true }), [checkTick], { keepPrevious: true });
+  const syncOf = (projectId: string) => (sync.status === 'ready' ? sync.data.find((x) => x.projectId === projectId) : undefined);
+  const [connecting, setConnecting] = useState<Project | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  // After a Sync, the review comes back here with what it did (D95).
+  const location = useLocation();
+  useEffect(() => {
+    const flash = (location.state as { flash?: string } | null)?.flash;
+    if (flash) setNotice({ tone: 'ok', text: flash });
+  }, [location.state]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [renaming, setRenaming] = useState<Project | null>(null);
@@ -61,8 +82,33 @@ export function ProjectsScreen() {
 
   const [exporting, setExporting] = useState<Project | null>(null);
 
+  /** Disconnect: the project stays on this computer and stops syncing (BR-SYNC-17). */
+  async function disconnect(project: Project) {
+    const ok = await confirm({
+      title: `Disconnect ${project.name} from QAI Cloud?`,
+      body: <p>The project stays on this computer as it is and stops syncing. Changes you haven't synced stay here only. You can connect it again only to an empty cloud project.</p>,
+      confirmLabel: 'Disconnect',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await disconnectProject(project.id);
+      setNotice({ tone: 'ok', text: `${project.name} is no longer connected to QAI Cloud.` });
+      rows.retry();
+      setCheckTick((n) => n + 1);
+    } catch (e) {
+      setNotice({ tone: 'error', text: `Couldn't disconnect: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  }
+  // D91 (BR-SYNC-17): a new local project from a cloud project, already connected.
+  const [gettingFromCloud, setGettingFromCloud] = useState(false);
+  const navigate = useNavigate();
+
   const actions = (
     <>
+      <Button icon={CloudDownload} onClick={() => setGettingFromCloud(true)}>
+        Get project from cloud
+      </Button>
       <Button icon={Upload} onClick={() => fileInput.current?.click()}>
         Import project
       </Button>
@@ -87,7 +133,7 @@ export function ProjectsScreen() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-h1">Projects</h1>
-          <p className="text-text-muted">One project per client system. All data stays on this computer.</p>
+          <p className="text-text-muted">One project per client system. Connected projects sync their suites, environments and knowledge with QAI Cloud.</p>
         </div>
         {rows.status === 'ready' && rows.data.length > 0 && <div className="flex gap-2">{actions}</div>}
       </div>
@@ -95,6 +141,19 @@ export function ProjectsScreen() {
       <div role="status" aria-live="polite" className="mt-4 empty:hidden">
         {notice && <p className={notice.tone === 'error' ? 'text-failed-text' : 'text-passed-text'}>{notice.text}</p>}
       </div>
+
+      {sync.status === 'ready' && sync.data.length > 0 && (
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 text-label font-normal text-text-muted" aria-live="polite">
+          <Cloud aria-hidden="true" className="size-3.5" />
+          QAI Cloud · {checkedText(sync.data[0]!.lastCheckedAt, sync.data[0]!.offline)}
+          {!sync.data[0]!.offline && (
+            <button type="button" onClick={() => setCheckTick((n) => n + 1)} className="rounded-control text-accent underline-offset-2 hover:underline">
+              Check again
+            </button>
+          )}
+        </p>
+      )}
+      {sync.status === 'error' && <p className="mt-4 text-label font-normal text-failed-text">Couldn't check QAI Cloud: {sync.error.message}</p>}
 
       <div className="mt-5">
         {rows.status === 'loading' && <LoadingState label="Loading projects…" />}
@@ -123,6 +182,12 @@ export function ProjectsScreen() {
                 <ProjectTableRow
                   key={row.project.id}
                   row={row}
+                  sync={syncOf(row.project.id)}
+                  checking={sync.status === 'loading'}
+                  onSync={() => navigate(to.syncReview(row.project.id))}
+                  onHistory={() => navigate(to.syncHistory(row.project.id))}
+                  onConnect={() => setConnecting(row.project)}
+                  onDisconnect={() => void disconnect(row.project)}
                   onExport={() => setExporting(row.project)}
                   onRename={() => setRenaming(row.project)}
                   onDelete={() => setDeleting(row.project)}
@@ -174,13 +239,59 @@ export function ProjectsScreen() {
           onClose={() => setExisting(null)}
         />
       )}
+      {gettingFromCloud && (
+        <CloudProjectPicker
+          mode="get"
+          onClose={() => setGettingFromCloud(false)}
+          onDone={(p) => {
+            setGettingFromCloud(false);
+            navigate(to.suites(p.id), { state: { flash: `${p.name} is on this computer now, connected to QAI Cloud, with its environments and knowledge.` } });
+          }}
+        />
+      )}
+      {connecting && (
+        <CloudProjectPicker
+          mode="connect"
+          project={connecting}
+          onClose={() => setConnecting(null)}
+          onDone={(p) => {
+            setConnecting(null);
+            setNotice({ tone: 'ok', text: `${p.name} is connected to QAI Cloud. Everything in it went up as the first sync.` });
+            rows.retry();
+            setCheckTick((n) => n + 1);
+          }}
+        />
+      )}
+      {confirmDialog}
       {/* 1.3 New project opens over this screen. */}
       <Outlet />
     </div>
   );
 }
 
-function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRow; onExport: () => void; onRename: () => void; onDelete: () => void }) {
+function ProjectTableRow({
+  row,
+  sync,
+  checking,
+  onSync,
+  onHistory,
+  onConnect,
+  onDisconnect,
+  onExport,
+  onRename,
+  onDelete,
+}: {
+  row: ProjectRow;
+  sync?: ProjectSyncStatus;
+  checking: boolean;
+  onSync: () => void;
+  onHistory: () => void;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  onExport: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
   const { project, suiteCount, lastRun, needsAttention: na } = row;
   return (
     <Tr>
@@ -192,6 +303,8 @@ function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRo
           </span>
           <span className="text-accent group-hover/p:underline">{project.name}</span>
         </Link>
+        {/* D95: a connected project's sync status sits under its name; no line = this computer only. */}
+        {project.cloud && <CloudLine sync={sync} checking={checking} />}
       </Td>
       <Td>{project.platforms.length > 0 ? project.platforms.map((a) => a.name).join(', ') : <span className="text-text-muted">No platforms yet</span>}</Td>
       <Td className="tabular-nums">{suiteCount}</Td>
@@ -216,9 +329,18 @@ function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRo
       </Td>
       <Td className="whitespace-nowrap text-right">
         <div className="inline-flex gap-1.5">
-          <Button size="xs" icon={Download} onClick={onExport}>
-            Export<span className="sr-only"> {project.name}</span>
-          </Button>
+          {project.cloud && sync?.canSync && (
+            <Button
+              size="xs"
+              variant={hasSomethingToSync(sync) ? 'primary' : 'secondary'}
+              icon={RefreshCw}
+              onClick={onSync}
+              disabled={sync.offline}
+              title={sync.offline ? "You're offline. Sync works again when you're back online." : 'Review what changes, then sync'}
+            >
+              Sync<span className="sr-only"> {project.name}</span>
+            </Button>
+          )}
           <Link to={to.overview(project.id)} className={buttonClasses({ size: 'xs' })}>
             Open<span className="sr-only"> {project.name}</span>
             <ArrowRight aria-hidden="true" />
@@ -230,6 +352,13 @@ function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRo
             label={<Ellipsis aria-hidden="true" />}
             accessibleLabel={`More actions for ${project.name}`}
             items={[
+              { label: 'Export', onSelect: onExport },
+              ...(project.cloud
+                ? [
+                    { label: 'Sync history', onSelect: onHistory },
+                    { label: 'Disconnect from cloud…', onSelect: onDisconnect },
+                  ]
+                : [{ label: 'Connect to cloud…', onSelect: onConnect }]),
               { label: 'Rename', onSelect: onRename },
               { label: 'Delete', onSelect: onDelete, danger: true },
             ]}
@@ -237,5 +366,28 @@ function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRo
         </div>
       </Td>
     </Tr>
+  );
+}
+
+/**
+ * D95: a connected project's sync line under its name: what a Sync would do ("3 to send · 2 to get · 1 conflict", icon +
+ * text) and when it last synced. Viewers only view in QAI Cloud.
+ */
+function CloudLine({ sync, checking }: { sync?: ProjectSyncStatus; checking: boolean }) {
+  const line = 'ml-[2.375rem] mt-0.5 flex flex-wrap items-center gap-x-1.5 text-label font-normal';
+  if (!sync) return <span className={cn(line, 'text-text-muted')}>{checking ? 'Checking QAI Cloud…' : 'Not checked'}</span>;
+  const conflicts = sync.items.some((i) => i.direction === 'conflict');
+  const something = hasSomethingToSync(sync);
+  const Icon = sync.offline ? CloudOff : conflicts ? CloudAlert : something ? Cloud : CloudCheck;
+  return (
+    <span className={line}>
+      <span className={cn('inline-flex items-center gap-1 font-medium', conflicts ? 'text-cc-text' : something ? 'text-text' : 'text-passed-text')}>
+        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+        {projectSyncText(sync)}
+      </span>
+      <span className="text-text-muted">
+        · {sync.canSync ? (sync.offline ? 'offline, last known' : sync.lastSyncedAt ? `synced ${formatStarted(sync.lastSyncedAt)}` : 'not synced yet') : 'Viewer: view in QAI Cloud'}
+      </span>
+    </span>
   );
 }

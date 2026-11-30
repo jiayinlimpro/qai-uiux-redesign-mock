@@ -2,6 +2,7 @@ import type { KnowledgeItem, Result, Run, TestCase } from '@/data/types';
 import { formatCost, formatTime } from '@/lib/format';
 import { browserLabels, modeLabels, scriptLabels } from '@/lib/labels';
 import { versionLine } from '@/lib/resultRules';
+import { runName } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
 
 const NOT_RECORDED = 'Not recorded';
@@ -10,7 +11,7 @@ const NOT_RECORDED = 'Not recorded';
  * 6.1 › Technical: Script & versions · AI thoughts · Usage (tokens, cost) · Knowledge used · Logs.
  * Evidence the engine didn't write shows "Not recorded" (D58, CLAUDE.md rule 10).
  */
-export function TechnicalTab({ result, run, test, knowledge, runs }: { result: Result; run: Run; test: TestCase | null; knowledge: KnowledgeItem[]; runs: Run[] }) {
+export function TechnicalTab({ result, run, test, knowledge, runs, nameRun = runName }: { result: Result; run: Run; test: TestCase | null; knowledge: KnowledgeItem[]; runs: Run[]; nameRun?: (run: Run) => string }) {
   const scriptRun = test?.script.fromRunId ? runs.find((r) => r.id === test.script.fromRunId) : undefined;
   const thoughts = result.steps.filter((s) => s.aiThought);
   return (
@@ -22,7 +23,8 @@ export function TechnicalTab({ result, run, test, knowledge, runs }: { result: R
           <dt className="text-text-muted">Test version</dt>
           <dd>{versionLine(result.testVersion, test?.version ?? null)}</dd>
           <dt className="text-text-muted">Script now</dt>
-          <dd>{test ? `${scriptLabels[test.script.state]}${scriptRun ? ` (from Run #${scriptRun.number})` : ''}` : 'The test was deleted'}</dd>
+          {/* D98: a script can come from a teammate's run (BR-SYNC-18): named by when and who. */}
+          <dd>{test ? `${scriptLabels[test.script.state]}${scriptRun ? ` (from ${nameRun(scriptRun)})` : ''}${test.script.state === 'recorded' && test.script.by && !scriptRun ? ` · by ${test.script.by}` : ''}` : 'The test was deleted'}</dd>
           <dt className="text-text-muted">Model</dt>
           <dd>{run.model}{run.forceAi ? ' · Force AI on' : ''}</dd>
           <dt className="text-text-muted">Browsers</dt>

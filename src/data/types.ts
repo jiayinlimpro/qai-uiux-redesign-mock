@@ -14,7 +14,8 @@ export interface GlobalSettings { providers: AiProvider[]; costSaving: CostSavin
 export interface Project { id: ID; name: string; createdAt: string; defaultModel: string;
   environments: Environment[];            // ordered, user-named
   platforms: Platform[];
-  settings: ProjectSettings }
+  settings: ProjectSettings;
+  cloud?: { cloudProjectId: ID; name: string; connectedAt: string } }   // D91: connected to this cloud project (BR-SYNC-01, BR-SYNC-17)
 export interface Environment { id: ID; name: string }                 // "Dev", "UAT", "SIT"...
 export interface Platform { id: ID; name: string; urls: Record<ID /*environmentId*/, string | null> }
 export interface ProjectSettings { visualComparison: boolean; browserExtensionPath?: string;
@@ -41,7 +42,8 @@ export interface TestCase { id: ID; projectId: ID; suiteId: ID | null;          
   aiValidationStatus?: 'not_checked'|'checked'|'needs_fixing';   // AI cases only (BR-EXPLORE-03); 'needs_fixing' → badge in Suites until the first run
   aiOrigin?: { chatId: ID; messageIndex: number };                // AI cases: the chat and its cases card (Open in chat / View in AI explore)
   duplicateOf?: ID; duplicateChoice?: 'keep_both'|'replace'|'discard';   // tray: possible duplicate of a library test (BR-EXPLORE-04)
-  script: { state: 'none'|'recorded'|'reset'|'failed_ai'; fromRunId?: ID };
+  script: { state: 'none'|'recorded'|'reset'|'failed_ai'; fromRunId?: ID;
+    version?: number; at?: string; by?: string };   // D98: the test version it was recorded on, when and by whom (written when recorded; absent on older scripts)
   visual: { excluded: boolean; ignoreAreas: { id: ID; stepIndex: number; label: string;
     rect?: { x: number; y: number; width: number; height: number } }[] };   // rect: share of the screenshot (0–1); absent = "Not drawn yet" (D45)
   knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // by: who marked it (CLAUDE.md rule 10)
@@ -71,7 +73,9 @@ export interface Run { id: ID; projectId: ID; number: number; environmentId: ID;
   pauseReason?: 'app_closed'|'provider_unavailable'|'environment_unresponsive'|'preflight_blocked';
   advanced?: { headless: boolean; parallel: boolean; workers: number; maxAiSteps: number; maxActionsPerStep: number }; // run dialog › Advanced
   stoppedAt?: { done: number; total: number; at: string };   // Stop: state Completed, shown "Stopped at done/total"; cannot resume (D55)
-  startedAt: string; finishedAt?: string; durationMs?: number; cost: number }   // durationMs: active time (pauses excluded)
+  startedAt: string; finishedAt?: string; durationMs?: number; cost: number;   // durationMs: active time (pauses excluded)
+  ranBy?: string;                       // D91: who ran it (written when the run starts; absent on older runs = this machine)
+  pulledAt?: string }                   // D91, D98: a teammate's run that came with a sync (when it arrived); read-only here (BR-SYNC-11)
 export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mode;
   testSnapshot: { testId: string; title: string };   // display ID + title when it ran; shown if the test is deleted (D46)
   status: Status;                       // effective status (after the latest override)
@@ -87,7 +91,7 @@ export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mo
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62)
+  overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62); syncs as a result decision (D99, BR-SYNC-19)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
   usage?: { inputTokens: number; outputTokens: number };
@@ -95,7 +99,7 @@ export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mo
   logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[] }
 /**
  * BR-ACTION-01 (D62, D99): one override of a result, with its proof: a file, a link, or both (at least one).
- * `proofName`: the file's name. `proofFile`: written when saved (D99); absent on older overrides → "Not stored".
+ * `proofName`: the file's name. `proofFile`: written when saved (D99); absent on older overrides → "File not stored".
  * `proofFile.data`: the file as a data URL (an image is scaled down first); absent when it was too large for the prototype.
  */
 export interface ResultOverride { status: 'passed'|'failed'; reason: string;
@@ -109,7 +113,8 @@ export interface ResultStep { index: number; text: string; status: Status; durat
   visual?: { previousScreenshotId?: ID; changedAreas: number;
     changedRegions?: { x: number; y: number; w: number; h: number }[];   // where they changed (share of the screenshot, 0–1); absent → placeholder outlines (D64)
     ignoredAreas?: number;              // drawn ignore areas on this step left out of this comparison, written when compared (D89)
-    dismissed?: { by: string; at: string } };   // "Looks fine" in Visual compare: kept, not counted as a flag (D59)
+    dismissed?: { by: string; at: string };     // "Looks fine" in Visual compare: kept, not counted as a flag (D59)
+    reopened?: { by: string; at: string } };    // its Undo, with who and when (D99); the newer of the two applies when results merge
   notCompared?: NotComparedReason }     // a step with a screenshot and no `visual`: why it was not compared, written when the result
                                         // is created (D88); absent on older results → "reason not recorded"
 
@@ -119,3 +124,66 @@ export type ChatMessage =
   | { kind: 'ai'; text: string; simulated?: boolean }   // simulated: prototype turn, labelled in the UI (D66)
   | { kind: 'plan'; suites: number; scenarios: number; pagesExplored: number; usedKnowledge: ID[] }
   | { kind: 'cases'; testIds: ID[]; simulated?: boolean };   // AI cases this turn wrote (TestCase ids); D65. simulated: prototype turn (D66)
+
+// ---------- QAI Cloud and project sync (D91, D95, docs/16-cloud.md) ----------
+/** A person in the workspace (BR-SYNC-15, D97): Workspace admins manage users and create cloud projects; Workspace viewers see every project read-only; Members see the projects they are in. */
+export type WorkspaceRole = 'admin'|'viewer'|'member';
+export interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole }
+export type ProjectRole = 'admin'|'qa'|'viewer';
+export interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
+/** A test as it travels: synced fields only (BR-SYNC-01). Linked knowledge by id: knowledge syncs too (D95). */
+export type SyncedTest = Pick<TestCase, 'id'|'testId'|'title'|'description'|'preconditions'|'steps'|'expectedResult'|'expectedKeywords'
+  |'startPage'|'browserPreference'|'testData'|'version'|'source'|'clonedFromId'|'visual'|'knownIssue'|'linkedKnowledge'|'createdAt'|'updatedAt'>;
+export interface SuiteContent { name: string; idPrefix: string; tests: SyncedTest[] }   // tests sorted by internal id
+
+/**
+ * D95, D98: what one sync carries, item by item, so two people changing different items never conflict (BR-SYNC-02).
+ * Modules: Suites (one item per suite, and Not in a suite as one more) · Environments (each environment, platform and
+ * account) · Knowledge (each item) · Scripts (one per test; never a conflict, BR-SYNC-18). Runs travel with their results.
+ */
+export type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'script';
+export type SyncModule = 'suites'|'environments'|'knowledge'|'scripts';
+export interface EnvironmentContent { name: string; order: number }
+export interface PlatformContent { name: string; urls: Record<ID /*environmentId*/, string | null>; order: number }
+/** D95: the password travels too in the prototype; securing it is designed later (16-cloud.md § Security). */
+export interface AccountContent { role: string; platformId: ID; environmentId: ID; username: string; password: string }
+export type KnowledgeContent = Omit<KnowledgeItem, 'id'|'projectId'>;
+/**
+ * D98: a test's recorded script as it travels (BR-SYNC-18). `basis`: a fingerprint of the fields a script depends on
+ * (BR-SCRIPT-02); a computer takes the script only while its test still has them. `version`: the test version it was
+ * recorded on (shown as "v3"; absent on older scripts).
+ */
+export interface ScriptContent { testId: ID; version?: number; basis: string; at: string; by?: string; fromRunId?: ID }
+export type SyncContent = SuiteContent | EnvironmentContent | PlatformContent | AccountContent | KnowledgeContent | ScriptContent;
+/** One stored state of an item in the cloud. `number` counts per item; `sync` is the project sync it came with. */
+export interface ItemRevision { id: ID; cloudProjectId: ID; kind: SyncKind; itemId: ID; number: number; sync: number; by: ID; at: string;
+  deleted?: boolean; content?: SyncContent }
+/** One change a sync sent (Sync history). */
+export interface SyncChange { kind: SyncKind; itemId: ID; name: string; change: 'added'|'changed'|'removed'; revision: number }
+/** One sync that sent something: "Sync #12" (D95). */
+export interface SyncRecord { id: ID; cloudProjectId: ID; number: number; by: ID; at: string; note?: string; changes: SyncChange[]; results: number;
+  decisions?: number }   // D99: result decisions sent (overrides, Looks fine and its Undo on results already in the cloud)
+
+/** D95: one item that differs between this computer and the cloud (BR-SYNC-02). Names, not user ids: ready to show. */
+export interface SyncItem {
+  key: string;                                   // "<kind>:<itemId>"
+  kind: SyncKind; module: SyncModule; itemId: ID; name: string;
+  direction: 'send'|'get'|'conflict';
+  /** send / conflict: what changed on this computer; get: what changed in the cloud. */
+  change: 'added'|'changed'|'removed';
+  /** conflict: what the cloud did. */
+  cloudChange?: 'added'|'changed'|'removed';
+  /** get / conflict: the newest cloud change of this item. */
+  cloud?: { by: string; at: string; sync: number };
+}
+/** D95: sync status of a connected project, as of the last check (offline: the last known one). */
+export interface ProjectSyncStatus {
+  projectId: ID; cloudProjectId: ID; cloudProjectName: string;
+  offline: boolean; lastCheckedAt?: string; lastSyncedAt?: string;
+  /** Admin and QA sync; a Viewer only views in QAI Cloud (BR-SYNC-15). */
+  canSync: boolean;
+  items: SyncItem[];
+  resultsToSend: number; resultsToGet: number;
+  /** D99: result decisions made on results already in the cloud, each way (BR-SYNC-19). */
+  decisionsToSend: number; decisionsToGet: number;
+}

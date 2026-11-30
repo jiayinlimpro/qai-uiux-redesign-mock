@@ -159,10 +159,17 @@ export const reasonGuidance: Record<Reason, { explanation: string; action: strin
 
 /** "Failed at step 2 of 3: <step>" for the failure summary card; null when there is no failure evidence. */
 export function failureHeadline(result: Pick<Result, 'aiVerdict' | 'failure' | 'steps'>): string | null {
-  if (!result.failure || (result.aiVerdict.status !== 'failed' && result.aiVerdict.status !== 'couldnt_complete')) return null;
+  const point = failurePoint(result);
+  if (!point) return null;
   const step = result.steps.find((s) => s.index === result.failure!.stepIndex);
+  return `${point}${step ? `: ${step.text}` : ''}`;
+}
+
+/** "Failed at step 2 of 3" without the step text (D99: the override card's AI verdict column). */
+export function failurePoint(result: Pick<Result, 'aiVerdict' | 'failure' | 'steps'>): string | null {
+  if (!result.failure || (result.aiVerdict.status !== 'failed' && result.aiVerdict.status !== 'couldnt_complete')) return null;
   const verb = result.aiVerdict.status === 'failed' ? 'Failed' : "Couldn't complete";
-  return `${verb} at step ${result.failure.stepIndex} of ${result.steps.length}${step ? `: ${step.text}` : ''}`;
+  return `${verb} at step ${result.failure.stepIndex} of ${result.steps.length}`;
 }
 
 /** The step to expand by default: the failed (or couldn't-complete) step (07-results 6.1). */
@@ -288,10 +295,84 @@ export function applyOverride(result: Result, input: OverrideInput, by: string, 
   return withOverrides(result, [...(result.overrides ?? []), entry]);
 }
 
-/** D99: the test's latest result (BR-STATUS-01) when it is not this one: an override of an older result changes only its run. */
+/** D99: the test's latest result (BR-SYNC-10) when it is not this one: an override of an older result changes only its run. */
 export function newerResultThan<R extends Pick<Result, 'id' | 'testId'>>(result: Pick<Result, 'id' | 'testId'>, latestByTest: Record<ID, R>): R | undefined {
   const latest = latestByTest[result.testId];
   return latest && latest.id !== result.id ? latest : undefined;
+}
+
+// ---------- result decisions (BR-SYNC-19, D99) ----------
+const overrideKey = (o: Pick<ResultOverride, 'by' | 'at'>) => `${o.at}|${o.by}`;
+/** When a step's visual decision was made: Looks fine or its Undo ('' when none). */
+const visualDecidedAt = (v: ResultStep['visual']) => v?.dismissed?.at ?? v?.reopened?.at ?? '';
+
+/**
+ * BR-SYNC-19: every result decision on a result, as keys: each override, and each step's Looks fine or Undo (per browser
+ * that keeps its own steps). Two copies of a result with the same keys have the same decisions.
+ */
+export function decisionKeys(r: Result): string[] {
+  const keys = (r.overrides ?? []).map((o) => `override|${overrideKey(o)}`);
+  const lead = leadBrowser(r.perBrowser);
+  const add = (label: string, steps: ResultStep[] | undefined) => {
+    for (const s of steps ?? []) {
+      const at = visualDecidedAt(s.visual);
+      if (at) keys.push(`visual|${label}|${s.index}|${s.visual!.dismissed ? 'fine' : 'back'}|${at}`);
+    }
+  };
+  add('lead', r.steps);
+  for (const b of r.perBrowser) if (b.browser !== lead) add(b.browser, b.steps);
+  return keys;
+}
+
+/**
+ * BR-SYNC-19: how many decisions each side would take from the other, from their keys. Overrides add up; a step keeps
+ * only its newest Looks fine or Undo, so an older one on either side is not counted.
+ */
+export function decisionDiff(mine: string[], theirs: string[]): { toSend: number; toGet: number } {
+  const mineSet = new Set(mine);
+  const theirSet = new Set(theirs);
+  const isOverride = (k: string) => k.startsWith('override|');
+  let toSend = mine.filter((k) => isOverride(k) && !theirSet.has(k)).length;
+  let toGet = theirs.filter((k) => isOverride(k) && !mineSet.has(k)).length;
+  // Visual keys: "visual|<browser>|<step>|<fine|back>|<at>"; per step, the newest wins.
+  const newest = new Map<string, string>();
+  for (const k of [...mine, ...theirs]) {
+    if (isOverride(k)) continue;
+    const parts = k.split('|');
+    const slot = parts.slice(0, 3).join('|');
+    const prev = newest.get(slot);
+    if (!prev || prev.split('|')[4]! < parts[4]!) newest.set(slot, k);
+  }
+  for (const k of newest.values()) {
+    if (mineSet.has(k) && !theirSet.has(k)) toSend++;
+    if (theirSet.has(k) && !mineSet.has(k)) toGet++;
+  }
+  return { toSend, toGet };
+}
+
+/** Each step takes the other copy's visual decision when it is newer (BR-SYNC-19). */
+function mergeVisual(steps: ResultStep[], other: ResultStep[] | undefined): ResultStep[] {
+  if (!other) return steps;
+  return steps.map((s) => {
+    const o = other.find((x) => x.index === s.index);
+    if (!s.visual || !o?.visual || visualDecidedAt(o.visual) <= visualDecidedAt(s.visual)) return s;
+    const { dismissed: _d, reopened: _r, ...visual } = s.visual;
+    return { ...s, visual: { ...visual, ...(o.visual.dismissed ? { dismissed: o.visual.dismissed } : {}), ...(o.visual.reopened ? { reopened: o.visual.reopened } : {}) } };
+  });
+}
+
+/**
+ * BR-SYNC-19 (D99): result decisions follow their result to every computer. Two copies of one result merge: every override
+ * from both is kept (oldest first) and the newest applies; each step keeps the newer Looks fine or Undo. Never a conflict;
+ * the evidence is never changed (CLAUDE.md rule 10). A newer run changes the test's status, not this result (BR-SYNC-10).
+ */
+export function mergeResultDecisions(here: Result, other: Result): Result {
+  const all = new Map<string, ResultOverride>();
+  for (const o of [...(here.overrides ?? []), ...(other.overrides ?? [])]) if (!all.has(overrideKey(o))) all.set(overrideKey(o), o);
+  const overrides = [...all.values()].sort((a, b) => a.at.localeCompare(b.at));
+  const steps = mergeVisual(here.steps, other.steps);
+  const perBrowser = here.perBrowser.map((b) => (b.steps ? { ...b, steps: mergeVisual(b.steps, other.perBrowser.find((x) => x.browser === b.browser)?.steps) } : b));
+  return withOverrides(withVisualCount(here, steps, perBrowser), overrides);
 }
 
 // ---------- evidence per browser (D86, BR-STATUS-03, BR-RUN-03) ----------
@@ -426,21 +507,27 @@ export function visualResultText(step: Pick<ResultStep, 'visual' | 'screenshotId
 }
 
 /**
- * "Looks fine" (dismiss) or Undo: the decision is stored with who and when (CLAUDE.md rule 10). `browser` (D86): the
- * browser whose step it is (default: the lead browser); its stored steps change, and the result-level steps when it leads.
+ * "Looks fine" (dismiss) or Undo: the decision is stored with who and when (CLAUDE.md rule 10; D99: Undo too, as
+ * `reopened`). `browser` (D86): the browser whose step it is (default: the lead browser); its stored steps change, and
+ * the result-level steps when it leads.
  */
-export function setVisualDismissed(result: Result, stepIndex: number, dismissed: { by: string; at: string } | null, browser?: Browser): Result {
+export function setVisualDismissed(result: Result, stepIndex: number, looksFine: boolean, who: { by: string; at: string }, browser?: Browser): Result {
   const mark = (steps: ResultStep[]) =>
     steps.map((s) => {
       if (s.index !== stepIndex || !s.visual) return s;
-      const { dismissed: _d, ...visual } = s.visual;
-      return { ...s, visual: dismissed ? { ...visual, dismissed } : visual };
+      const { dismissed: _d, reopened: _r, ...visual } = s.visual;
+      return { ...s, visual: looksFine ? { ...visual, dismissed: who } : { ...visual, reopened: who } };
     });
   const lead = leadBrowser(result.perBrowser);
   const which = browser ?? lead;
   const steps = !browser || which === lead || result.perBrowser.length < 2 ? mark(result.steps) : result.steps;
   const perBrowser = result.perBrowser.map((b) => (b.browser === which && b.steps ? { ...b, steps: mark(b.steps) } : b));
-  // Flags count every browser's open changes (each browser that ran once; the lead's are the result-level steps).
+  return withVisualCount(result, steps, perBrowser);
+}
+
+/** Flags count every browser's open changes (each browser that ran once; the lead's are the result-level steps). */
+function withVisualCount(result: Result, steps: ResultStep[], perBrowser: Result['perBrowser']): Result {
+  const lead = leadBrowser(result.perBrowser);
   const count = visualFlagCount(steps) + perBrowser.filter((b) => b.browser !== lead && b.steps).reduce((n, b) => n + visualFlagCount(b.steps!), 0);
   const { visualChanges: _v, ...flags } = result.flags;
   return { ...result, steps, perBrowser, flags: count > 0 ? { ...flags, visualChanges: count } : flags };

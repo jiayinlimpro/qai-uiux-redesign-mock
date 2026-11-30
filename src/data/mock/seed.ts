@@ -8,6 +8,8 @@
  */
 import seedCsv from '../../../docs/fixtures/qcfixer-tests-seed.csv?raw';
 import type {
+  SyncContent,
+  SyncKind,
   Account,
   Browser,
   CcReason,
@@ -32,7 +34,7 @@ import { sumCost } from '@/lib/status';
 import { leadBrowser, notComparedReason } from '@/lib/resultRules';
 import { actionsFor, aiThoughtFor, deriveSteps, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 
-export const SEED_VERSION = 19; // 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: override proof image and link (D99)
+export const SEED_VERSION = 24; // 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: cloud sync world (D91); 20: team history for the dashboard (D93); 21: project sync of every module (D95); 22: workspace roles (D97); 23: runs, scripts and Not in a suite sync (D98); 24: override proof image and link (D99)
 
 /**
  * Mock engine pace for seeded demo runs: timer ticks per work tick (normal runs: 1). Run #14 has 14 work ticks left
@@ -57,6 +59,32 @@ export interface MockDb {
   replacedTests: Record<ID, TestCase>;
   /** Mock-only: simulated AI turns still "thinking", chat id → when the reply is due (D66). */
   simulatedTurns: Record<ID, string>;
+  /** Mock-only (D91): this machine's sync bookkeeping per connected local project. */
+  sync?: Record<ID, LocalSync>;
+  /** Mock-only (D91): Prototype menu › Simulate offline. */
+  offline?: boolean;
+}
+
+/** D91, D95: what this machine knows about a connected project (16-cloud.md). */
+export interface LocalSync {
+  /** Per item ("<kind>:<itemId>"): the cloud revision this machine is based on and its content (to tell what changed here). */
+  items: Record<string, { basedOn: number; base: SyncContent }>;
+  /** Results this machine has sent (BR-SYNC-09). */
+  pushedResultIds: ID[];
+  /** The cloud as of the last check (BR-SYNC-03): shown offline as the last known state. */
+  lastCheck?: CloudCheck;
+  lastSyncedAt?: string;
+}
+export interface CloudCheck {
+  at: string;
+  /** Latest revision per item (names, not user ids). */
+  heads: { key: string; kind: SyncKind; itemId: ID; name: string; revision: number; sync: number; by: string; at: string; deleted?: boolean; hash?: string;
+    /** D98: a script's recording time (BR-SYNC-18: the newest script wins). */
+    recordedAt?: string }[];
+  /** Cloud result ids of this project. */
+  resultIds: ID[];
+  /** D99: the result decisions on each cloud result that has any (BR-SYNC-19 keys), by result id. */
+  decisions?: Record<ID, string[]>;
 }
 
 // ---------- ids and constants ----------
@@ -76,7 +104,8 @@ const PROJECT_CREATED = '2026-09-01T09:00:00.000Z';
 const IMPORTED_AT = '2026-09-01T10:00:00.000Z';
 const DEFAULT_MODEL = 'gpt-4.1';
 /** Prototype: the person using QAI (who overrides, marks known issues, dismisses visual flags). */
-export const CURRENT_USER = 'Jia Yin';
+/** D91: the default demo user ("you"); the api uses the current user from the store instead. */
+export const CURRENT_USER = 'Sam Tan';
 const SCRIPT_REPLAY_COST = 0.02;
 const DEFAULT_VIEWPORT = { width: 1920, height: 1080 }; // D27: every run, until users can choose
 const VP = `${DEFAULT_VIEWPORT.width}x${DEFAULT_VIEWPORT.height}`;
@@ -498,7 +527,7 @@ const CONFIRMATION_PROOF = `data:image/svg+xml;utf8,${encodeURIComponent(
     '<rect x="76" y="104" width="520" height="64" rx="10" fill="#ffffff" stroke="#e5e7eb"/>' +
     '<text x="92" y="130" font-family="Arial" font-size="14" fill="#1f2937">Confirmed: the phone number on Contact Us should open</text>' +
     '<text x="92" y="152" font-family="Arial" font-size="14" fill="#1f2937">WhatsApp (wa.link) on this release. Not a bug.</text>' +
-    '<circle cx="48" cy="216" r="18" fill="#bbf7d0"/><text x="76" y="212" font-family="Arial" font-size="14" font-weight="700" fill="#1f2937">Jia Yin</text>' +
+    '<circle cx="48" cy="216" r="18" fill="#bbf7d0"/><text x="76" y="212" font-family="Arial" font-size="14" font-weight="700" fill="#1f2937">Sam Tan</text>' +
     '<rect x="76" y="224" width="300" height="40" rx="10" fill="#ffffff" stroke="#e5e7eb"/><text x="92" y="249" font-family="Arial" font-size="14" fill="#1f2937">Thanks, overriding CNT-04 to Passed.</text>' +
     '</svg>',
 )}`;

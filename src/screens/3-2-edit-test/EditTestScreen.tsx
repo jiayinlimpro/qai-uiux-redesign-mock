@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { plural } from '@/lib/format';
 import { browserLabels } from '@/lib/labels';
 import { EditorTestList } from './EditorTestList';
+import { runName } from '@/lib/syncRules';
 
 interface Data {
   suites: Suite[];
@@ -231,7 +232,7 @@ function EditorForm({ test, data, onSuiteCreated }: { test?: TestCase; data: Dat
               <>
                 Opened from{' '}
                 <Link to={to.run(project.id, fromRun.run.id, fromRun.result.id)} className="text-accent underline underline-offset-2">
-                  Run #{fromRun.run.number} result
+                  {runName(fromRun.run)} result
                 </Link>{' '}
                 ·{' '}
               </>

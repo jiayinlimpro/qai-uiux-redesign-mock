@@ -9,14 +9,16 @@ Kept for later, after the core is stable. Do not add UI for these unless marked 
 | Contextual AI entry points | "Explore this suite", "Plan tests from this document", "Draft steps with AI", side panel assistant, Ctrl+K |
 | First-run review mode | Dedicated review beyond the Worth-a-look filter |
 | More filters | Suite, source, overridden, known issue, browser; multi-select |
-| Overview metrics | Pass-rate trend per run, coverage per suite, slowest tests. (The latest-status pass-rate donut and status-by-suite bars are built, D77.) |
+| Overview metrics | On the desktop Overview: pass-rate trend per run, coverage per suite, slowest tests. (The latest-status pass-rate donut and status-by-suite bars are built, D77. A weekly pass-rate trend is built in QAI Cloud's Dashboard, D93.) |
+| More on the QAI Cloud Dashboard | A cross-project dashboard (built in D93, removed in D94), AI cost and AI vs script share, export / PDF, scheduled email summaries, custom widgets, a period filter. Not planned: per-person statistics or rankings (BR-DASH-09) |
 | Pin a reference (visual) | Optional signed-off screenshot set as a third comparison (display-only card exists) |
 | "Run on one browser only" per test | For data-creating tests (multi-browser side effects). Covered by Browser preference: a test that allows one browser replays only there (D53) |
 | Release tags / run names | Free-text run note, later release comparison |
 | ClickUp integration | Ticket creation; export results for execution tasks (today: Copy bug report only) |
 | Scheduling / CI triggers | Runs are manual |
 | Mobile web / native app targets | Keep "target" (browser + viewport) generic in the model |
-| Credential security hardening | Encryption, masking policy (on hold) |
-| Collaboration / shared workspace | Handover via export/import only |
+| Credential security hardening | Encryption, masking policy (on hold). D97: product owner treats passwords as ordinary project data with the same access as everything else; no separate credential roles, local-only values or secret vault |
+| Finer access control | Per-environment Editor / Viewer, groups or teams, custom permission sets, public projects, expiring guest access, a Member vs Contributor split (D97 compared Power BI, Cypress Cloud, Postman, TestRail, Allure TestOps and chose two simple levels) |
+| Collaboration beyond project sync | One Sync per project for suites, Not in a suite, environments, knowledge, scripts and runs with full results, QAI Cloud and members are built (D91, D95, D98, `16-cloud.md`). Still parked: real-time co-editing, locking, comments, per-test or per-module sync, local-only environments (e.g. someone's own localhost), Discard my changes, downloading knowledge files from QAI Cloud, syncing AI explore chats, Ready for Suites, badges or project settings (product owner: not synced) (result decisions sync since D99, BR-SYNC-19) |
 | Second-person approval of overrides | Someone else confirms an override before it applies (D99 considered it; product owner: not now) |
 | Test data file upload fields | |

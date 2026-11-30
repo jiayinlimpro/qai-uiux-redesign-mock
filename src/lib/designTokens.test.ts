@@ -36,6 +36,7 @@ const pairs: [string, string, number][] = [
   ['accent', 'accent-soft', TEXT], // a link on a selected row
   ['inverse-text', 'inverse', TEXT], // toasts, tooltips
   ['inverse-accent', 'inverse', TEXT], // Undo in a toast
+  ['cloud-bar-text', 'cloud-bar', TEXT], // QAI Cloud top bar (D92)
   ['passed-text', 'passed-fill', TEXT],
   ['failed-text', 'failed-fill', TEXT],
   ['cc-text', 'cc-fill', TEXT],

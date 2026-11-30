@@ -51,6 +51,9 @@ COLLAPSED
 Replaces the whole window: header `≡ · ← Back to project · AI explore · <project name>`, the same static masthead as the project shell (D74), in the chat list's colour: "≡", **Back to project** and the title never move; only the line under it follows the chat list's edge. Left = chat list of this project and, under the chat history, always visible, **Ready for Suites (n)** (opens 3.5, a large centre modal); right = chat. No project sidebar. "≡" (and Ctrl+B / ⌘B) collapses the chat list to a 64 px icon rail (New chat, Ready for Suites with its count; tooltips), remembered separately (D71, D74). Rows keep the 40 px height and icon column of the project sidebar.
 **Back to project** returns to the project screen AI explore was opened from (still true after switching chats); if AI explore was opened directly (no previous screen), it goes to the project's Overview.
 
+### D. QAI Cloud (D91, 16-cloud.md)
+A website in the real product; here routes under `/cloud` in the same app, reached from the Prototype menu. It deliberately looks like a website, not like the desktop app (D92): a full-width **deep violet top bar** (brand as an app tile + "QAI Cloud", top tabs **Projects · Users** (Users for Workspace admins), Prototype menu, the signed-in person as an avatar with name), **no left sidebar**, centred pages. QAI Cloud opens on **Projects** (D94). Inside a project: a project header (`Projects › <project>`, name, your role, member avatars, **Open in QAI Desktop** / Get it in QAI Desktop) with tabs **Dashboard · Suites · Runs · Environments · Knowledge · History · Members** (D93, D95, D98); a project opens on its Dashboard. The Projects tab stays current inside a project. The browser tab reads "QAI Cloud". Served outside the first-launch gate (QAI Cloud never needs a desktop AI provider).
+
 ### Not found and error screens
 - **Project not found** (deleted project, out-of-date link): message + **All projects**.
 - **Something inside a project not found** (e.g. a deleted test or run), or an unknown address / crashed screen while the project still exists: message + link to **that project's Overview**. If the project no longer exists: **All projects**.
@@ -82,6 +85,17 @@ Replaces the whole window: header `≡ · ← Back to project · AI explore · <
 | 6.2 | Visual compare (overlay) | modal | screens/07-results.md |
 | 6.3 | Override (dialog) | modal | screens/07-results.md |
 | 6.4 | Bug report (dialog) | modal | screens/07-results.md |
+| 1.5 | Sync review (D95; from Projects › Sync) | `/projects/:projectId/sync` | 16-cloud.md § Sync review |
+| 1.6 | Sync history, desktop (D95; Projects › ⋯) | `/projects/:projectId/history?sync=` | 16-cloud.md § Sync history |
+| C.1 | QAI Cloud › Projects (D91; QAI Cloud's landing page) | `/cloud` | 16-cloud.md |
+| C.5 | QAI Cloud › project › Dashboard (D93; a project's landing page) | `/cloud/p/:cloudProjectId?env=` | 16-cloud.md § Dashboard |
+| C.2 | QAI Cloud › Suites, read-only (+ test detail) | `/cloud/p/:cloudProjectId/suites`, `…/tests/:testId?tab=` | 16-cloud.md |
+| C.6 | QAI Cloud › Environments, read-only (D95) | `/cloud/p/:cloudProjectId/environments` | 16-cloud.md |
+| C.7 | QAI Cloud › Knowledge, read-only (D95) | `/cloud/p/:cloudProjectId/knowledge` | 16-cloud.md |
+| C.8 | QAI Cloud › Sync history, read-only (D95) | `/cloud/p/:cloudProjectId/history?sync=` | 16-cloud.md |
+| C.9 | QAI Cloud › Runs and a run's results, read-only (D98) | `/cloud/p/:cloudProjectId/runs`, `/cloud/p/:cloudProjectId/runs/:runId?result=&browser=` | 16-cloud.md |
+| C.3 | QAI Cloud › Members | `/cloud/p/:cloudProjectId/members` | 16-cloud.md |
+| C.4 | QAI Cloud › Users (Workspace admins) | `/cloud/users` | 16-cloud.md |
 
 **First launch**: if no AI provider is configured → `/welcome`, then `/projects`.
 **Startup with an interrupted run**: Overview shows the resume banner (no forced dialog).

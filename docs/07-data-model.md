@@ -42,7 +42,8 @@ interface TestCase { id: ID; projectId: ID; suiteId: ID | null;                 
   aiValidationStatus?: 'not_checked'|'checked'|'needs_fixing';   // AI cases only (BR-EXPLORE-03); 'needs_fixing' → badge in Suites until the first run (BR-EXPLORE-05)
   aiOrigin?: { chatId: ID; messageIndex: number };                // AI cases: the chat and its cases card (Open in chat / View in AI explore)
   duplicateOf?: ID; duplicateChoice?: 'keep_both'|'replace'|'discard';   // tray: possible duplicate of a library test; must be chosen before moving (BR-EXPLORE-04)
-  script: { state: 'none'|'recorded'|'reset'|'failed_ai'; fromRunId?: ID };
+  script: { state: 'none'|'recorded'|'reset'|'failed_ai'; fromRunId?: ID;
+    version?: number; at?: string; by?: string };   // D98: written when recorded (test version, when, who); absent on older scripts
   visual: { excluded: boolean; ignoreAreas: { id: ID; stepIndex: number; label: string;
     rect?: { x: number; y: number; width: number; height: number } }[] };   // rect: share of the screenshot (0–1); absent = "Not drawn yet" (D45)
   knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // by: who marked it (CLAUDE.md rule 10)
@@ -87,13 +88,13 @@ interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mod
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62)
+  overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62); a result decision (BR-SYNC-19, D99)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
   usage?: { inputTokens: number; outputTokens: number };
   knowledgeUsed?: ID[];                 // knowledge items the run gave the AI for this test
   logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[] }
-// BR-ACTION-01 (D99): proof is a file, a link, or both. proofFile is written when saved; absent on older overrides → "Not stored".
+// BR-ACTION-01 (D99): proof is a file, a link, or both. proofFile is written when saved; absent on older overrides → "File not stored".
 // proofFile.data: the file as a data URL (an image scaled down); absent when too large for the prototype (the real product stores every file).
 interface ResultOverride { status: 'passed'|'failed'; reason: string;
   proofName?: string; proofFile?: { type: string; size: number; data?: string }; proofLink?: string; by: string; at: string }
@@ -105,7 +106,8 @@ interface ResultStep { index: number; text: string; status: Status; durationMs: 
   visual?: { previousScreenshotId?: ID; changedAreas: number;
     changedRegions?: { x: number; y: number; w: number; h: number }[];   // where they changed (share of the screenshot, 0–1); absent → placeholder outlines (D64, open question 23)
     ignoredAreas?: number;              // drawn ignore areas on this step left out of this comparison, written when compared (D89)
-    dismissed?: { by: string; at: string } };   // "Looks fine" in Visual compare: kept, not counted as a flag (D59)
+    dismissed?: { by: string; at: string };     // "Looks fine" in Visual compare: kept, not counted as a flag (D59)
+    reopened?: { by: string; at: string } };    // its Undo, with who and when (D99); the newer of the two applies when copies merge (BR-SYNC-19)
   notCompared?: NotComparedReason }     // a step with a screenshot and no `visual`: why it was not compared, written when the result
                                         // is created (D88); absent on older results → "reason not recorded"
 
@@ -116,6 +118,36 @@ type ChatMessage =
   | { kind: 'plan'; suites: number; scenarios: number; pagesExplored: number; usedKnowledge: ID[] }
   | { kind: 'cases'; testIds: ID[] };   // the AI cases this turn wrote (TestCase ids); each shows its status and location (D65; replaces tests_ready + Proposal)
 ```
+
+### QAI Cloud and project sync (D91, D95, `16-cloud.md`)
+Additions to the entities above (all optional, so older data stays valid):
+- `Project.cloud?: { cloudProjectId; name; connectedAt }`: connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
+- `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
+```ts
+type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
+interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole }
+type ProjectRole = 'admin'|'qa'|'viewer';
+interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
+type SyncedTest = /* TestCase's synced fields, linkedKnowledge by id */;   // never script (its own item, D98), badges, location
+interface SuiteContent { name: string; idPrefix: string; tests: SyncedTest[] }               // tests sorted by internal id
+// D95: what a sync carries, item by item
+type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'script';   // D98: + script; Not in a suite = suite item 'not-in-a-suite'
+type SyncModule = 'suites'|'environments'|'knowledge'|'scripts';
+interface EnvironmentContent { name; order }
+interface PlatformContent { name; urls: Record<environmentId, string | null>; order }
+interface AccountContent { role; platformId; environmentId; username; password }          // password travels in the prototype (D95)
+type KnowledgeContent = Omit<KnowledgeItem, 'id'|'projectId'>;
+interface ScriptContent { testId; version?; basis /* fingerprint of the BR-SCRIPT-02 fields */; at; by?; fromRunId? }   // D98, BR-SYNC-18
+interface ItemRevision { id; cloudProjectId; kind: SyncKind; itemId; number; sync: number; by: ID; at; deleted?: boolean; content? }
+interface SyncChange { kind; itemId; name; change: 'added'|'changed'|'removed'; revision }
+interface SyncRecord { id; cloudProjectId; number; by: ID; at; note?; changes: SyncChange[]; results: number; decisions?: number }   // "Sync #n"; decisions: result decisions sent (D99)
+interface SyncItem { key /* "<kind>:<itemId>" */; kind; module; itemId; name; direction: 'send'|'get'|'conflict';
+  change; cloudChange?; cloud?: { by; at; sync } }
+interface ProjectSyncStatus { projectId; cloudProjectId; cloudProjectName; offline; lastCheckedAt?; lastSyncedAt?; canSync;
+  items: SyncItem[]; resultsToSend: number; resultsToGet: number;
+  decisionsToSend: number; decisionsToGet: number }   // D99: result decisions on results both sides have (BR-SYNC-19)
+```
+Sent results carry what the Suites tabs show (no logs, actions, AI thoughts, token usage) with their run's summary (BR-SYNC-09).
 
 ## Data layer (`src/data/api.ts`) — the only functions screens use
 ```
@@ -156,7 +188,7 @@ overrideResult(resultId, { status, reason, proofName?, proofFile?, proofLink? })
 markKnownIssue(testIds, { note?, ticketRef? }) → TestCase[]          // stores by + markedAt; no new version (BR-ACTION-02)
 buildBugReport(resultId, { visualStepIndex? }) → BugReport           // { title, environment, steps[], expected, actual, screenshot?, earlierScreenshots[] } (D90),
                                                                      // editable; formatBugReport (lib) makes the Copy text (BR-ACTION-03, D60)
-dismissVisualFlag(resultId, stepIndex, dismissed) → Result           // 6.2 Looks fine / Undo, stores by + at (D59); shape to confirm
+dismissVisualFlag(resultId, stepIndex, dismissed) → Result           // 6.2 Looks fine / Undo, each stores by + at (D59, D99); shape to confirm
 listChats(projectId) (newest first) / getChat
 createChat(projectId, firstMessage) → Chat                           // New chat: the first Send creates it; shape to confirm
 sendChatMessage(chatId, text) → Chat                                 // one AI turn at a time (AiTurnRunningError, BR-EXPLORE-02); mock: simulated turn,
@@ -169,11 +201,32 @@ listDiscardedCases(projectId) → TestCase[]                           // tray �
 restoreToTray(testIds) → TestCase[]                                  // Restore to tray, and Undo of Discard or Move to Suites (replaced tests get their previous version back)
 moveToSuites(testIds) → { moved: TestCase[]; replaced: TestCase[]; blocked: { testId, reason }[] }   // BR-EXPLORE-05; shape to confirm
 subscribeRun(runId, cb)   // live progress + narration events (mock: timer-driven)
+listRuns(projectId, { includeTeammates? })                           // this machine's runs; includeTeammates adds teammates' runs (Runs, Run results, Suites; BR-SYNC-11, D98)
+listCloudRuns(cloudProjectId) → { run, counts }[] · getCloudRun(cloudProjectId, runId) → { run, results, tests, suites, knowledge, runs }   // D98: QAI Cloud › Runs, read-only
+listSyncStatuses({ refresh? }) → ProjectSyncStatus[]                 // D95: every connected project (Projects); refresh checks the cloud (not offline)
+getSyncStatus(projectId, { refresh? }) → ProjectSyncStatus | null    // BR-SYNC-02/03; null = not connected
+getSyncReview(projectId) → { status, items: SyncReviewItem[], token } // BR-SYNC-06: every item to send / get / in conflict, with its comparison (ItemDiff)
+syncProject(projectId, { resolutions?, note?, token? }) → SyncOutcome  // { sent, got, resultsSent, resultsGot, decisionsSent, decisionsGot, sync? } (D99); BR-SYNC-04/05: one Sync; every conflict needs a resolution; a stale token → SyncChangedError; OfflineError offline
+getSyncHistory(cloudProjectId) → SyncHistoryEntry[] · getSyncChange(cloudProjectId, syncNumber, key) → ItemDiff · bringBackVersion(projectId, syncNumber, key)   // BR-SYNC-16
+getCurrentUser() → User                                              // who is using this machine
+listCloudProjects() · getCloudProjectView(cloudProjectId) · getCloudTestHistory(cloudProjectId, testId)   // QAI Cloud, read-only
+getCloudEnvironments(cloudProjectId) · getCloudKnowledge(cloudProjectId)      // D95: QAI Cloud, read-only; passwords never returned
+getProjectDashboard(cloudProjectId, { environment? }) → ProjectDashboard     // D93, BR-DASH: rows per test, tiles, trend, status by suite, stale, activity
+findLocalProject(cloudProjectId) → { projectId, name } | null                 // D92: Open in QAI Desktop
+listWorkspaceUsers · addWorkspaceUser · removeWorkspaceUser · setWorkspaceRole(userId, role)               // Workspace admins (BR-SYNC-15/16, D97)
+createCloudProject · addProjectMember · setProjectMemberRole · removeProjectMember                         // project Admin or Workspace admin
+listConnectableCloudProjects · connectProjectToCloud(projectId, cloudProjectId) · getProjectFromCloud(cloudProjectId) · disconnectProject(projectId)   // BR-SYNC-17
+// Prototype only (go with the mock): getPrototypeState · switchUser(userId) · setOffline(on) · applyDemoScenario(n)
 ```
+`data/cloud.ts` holds the cloud functions and is re-exported by `api.ts`; screens still import only `data/api`. The mock keeps a
+**world** (`mock/world.ts`): one desktop per demo user plus the cloud; `getDb()` is the current user's desktop (D91).
 Dev helpers in the mock store: `setMockLatency(min, max)` and `setMockFailure(on)` (every call fails like a lost connection) let checks show each screen's loading and error states; they last for the browser tab (session storage), so app-start states can be checked after a reload. Mock-only store fields (not domain types): `accountPasswords`, `replacedTests` (a library test before an AI case replaced it, for Undo, D65), `simulatedTurns` (chat → when the simulated reply is due, so a turn keeps going after a reload, D66). Mock implementation: in-memory store seeded from fixtures; persist to localStorage; simulate latency (200–500 ms) and a live run via timers (`src/data/mock/runEngine.ts`: one tick per 500 ms, AI steps take 3 ticks, replay steps 1; a run that was running keeps going after a reload). Results carry mock technical evidence (`src/data/mock/evidence.ts`: plain-language actions with raw action + locator, page URL per step, the AI's full thought on AI steps, tokens from the cost, knowledge in scope, a short log; D58). Simulated outcome: a test whose previous result was Failed or Couldn't complete repeats it; a never-run Likely bug test fails as a product bug; everything else passes. Cost: AI run $0.05–$0.24, each replay $0.02.
 
 ## Sample data (one consistent world)
 Fake data, not a source of truth: it may change, as long as it stays consistent with the business rules (D24).
+The facts below are Sam's desktop as seeded. In the app's default world (D91, D93; `16-cloud.md` § Prototype controls) Sam has
+also pulled Ali's four qcfixer.com runs from the last three weeks, so some latest statuses and histories include Ali's results
+(e.g. CNT-04's history adds two of Ali's runs). The seed itself (`createSeed`, checked by `seed.test.ts`) is unchanged.
 Implemented in `src/data/mock/seed.ts` as a **timeline** (import → runs #1–#14 and test edits in date order), so script state, run mode, versions and visual history follow BR-RUN-02, BR-SCRIPT-01/02, BR-VERSION-01 and BR-VISUAL-02 automatically. `seed.test.ts` checks the facts below and the rules.
 
 Seed from `fixtures/qcfixer-tests-seed.csv` (83 tests in 12 categories → 12 suites; `category` → suite name; `task_id` prefix → suite idPrefix). CSV tasks are single paragraphs, so each imported test has one step; results show AI-derived intent steps (screens/07-results.md).

@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D90 and D99–D100 (`12-decision-log.md`; D91–D98 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
+Decisions D24–D100 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 
@@ -64,7 +64,15 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D88 | Changed | One screenshot viewer: a step's screenshot opens side-by-side compare when compared, else the screenshot full width with why not (`ResultStep.notCompared`, recorded with the result); visual mark moves from the step row to the screenshot's top-right corner; Suites Compare opens the same viewer | BR-VISUAL-02 · 6.1, 6.2 · 3.1 Visual check · 07 · 08 |
 | D89 | Changed | Suites › Visual check: Step · Result · Screenshot (thumbnail + corner mark opens the one viewer; replaces Compare / Open result); result text says more ("No change · 3 areas ignored", recorded with the comparison); heading names and links both runs | 3.1 Visual check · 07 |
 | D90 | Changed | Bug report: one screenshot, the failing step's (else the last before it), earlier steps behind "Earlier steps (n)"; Save screenshots removed; each screenshot has a ⋯ menu with Copy image and Save image | BR-ACTION-03 · 6.4 |
-| D99 | Changed | Override proof is a file, a link, or both, and the file is kept; image proof opens next to what the AI saw; Overridden chip; newer result noted | 05 BR-ACTION-01 · 02 · 07 · 09 · 14 · screens 07 |
+| D91 | Added | QAI Cloud and suite sync: suites (with History's results) pushed and pulled manually as revisions; sync states; conflict review (Keep mine / Take cloud); awareness flags and Discard my changes; revision history and Pull this version; QAI Cloud read-only (Projects, Suites, Members, Users); Connect / Get project / Disconnect; teammates' runs named, not linked; latest result by run start time; Prototype menu with demo users and 13 scenarios | 16 · BR-SYNC · BR-STATUS-01 · 03 (3.6, 3.7, C.1–C.4) · 09 · 1.2 · 2.2 · 3.1 · 07 · 08 |
+| D92 | Changed | QAI Cloud looks like a website: violet top bar with top tabs and an avatar, no sidebar, project cards, project header with tabs and Open in QAI Desktop | 16 · 03 (D. QAI Cloud) · 08 · C.1–C.3 |
+| D93 | Added | QAI Cloud project dashboard: freshness, environment filter, tiles, weekly trend, status by suite, Needs attention, stale, activity; relative-dated team history | 16 § Dashboard · 05 BR-DASH · 03 (C.5) · 02 · 07 · 08 · 09 |
+| D94 | Removed | Cross-project dashboard (QAI Cloud opens on Projects; the project dashboard stays, now C.5) | 16 § Dashboard · 03 · 05 · 02 |
+| D95 | Changed | One Sync per project on Projects for suites, environments (with passwords) and knowledge, item by item, always reviewed first; Sync #n and Sync history with Bring this version back; QAI Cloud Environments, Knowledge and History tabs; per-suite sync UI, awareness and revisions removed | 16 · 05 BR-SYNC · 02 · 03 (1.5, 1.6, C.6–C.8) · 07 · 08 · 09 · screens 01, 02, 04 |
+| D96 | Changed | QAI Cloud project cards: pass rate and status bar, size, role, member avatars, last sync; full-width grid | 16 (C.1) · 08 |
+| D97 | Added | Workspace roles (Workspace admin, Workspace viewer, Member) beside project roles; Workspace viewer sees every project read-only; credentials follow project access; Users › Workspace role; scenario 11 | 16 (Roles, C.4) · 05 BR-SYNC-15 · 02 · 07 · 09 |
+| D98 | Changed | Runs with full results, scripts (BR-SYNC-18, never a conflict) and Not in a suite sync; teammates' runs in Runs and openable (no Override); QAI Cloud › Runs (C.9) | 16 · 05 BR-SYNC-01/09/11/18 · 02 · 03 (C.9) · 07 · 08 · 09 · screens 04, 06, 07 |
+| D99 | Changed | Override proof is a file, a link, or both, and the file is kept; image proof opens next to what the AI saw; Overridden chip, override card (Decision next to AI verdict), muted "AI verdict" failure card; result decisions (override, Looks fine, Undo) sync and never conflict (BR-SYNC-19); teammates' results can be overridden; a newer result is noted, not used to drop the override | 05 BR-ACTION-01, BR-STATUS-05, BR-VISUAL-03, BR-SYNC-01/11/19 · 02 · 07 · 09 · 16 · screens 07 |
 | D100 | Changed | One override card format for every case: header, AI verdict line, reason, one proof row shape; evidence card always titled AI verdict, muted without recommendation once overridden; multi-browser note names the person | 05 BR-ACTION-01, BR-STATUS-05 · screens 07 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows

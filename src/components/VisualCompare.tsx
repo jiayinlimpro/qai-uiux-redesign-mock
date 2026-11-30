@@ -13,6 +13,7 @@ import { useAsync } from '@/app/hooks/useAsync';
 import { browserLabels } from '@/lib/labels';
 import { formatDate, plural } from '@/lib/format';
 import { allBrowserSteps, browserEvidence, clampRect, notComparedText, rectFromCorners, type Rect } from '@/lib/resultRules';
+import { runName } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
 
 const DEFAULT_RECT: Rect = { x: 0.35, y: 0.35, width: 0.3, height: 0.2 };
@@ -40,6 +41,8 @@ export function VisualCompare({
   onClose,
   onResultChange,
   onTestChange,
+  readOnly = false,
+  history,
 }: {
   result: Result;
   /** Whose screenshots (D86); default: the lead browser. */
@@ -53,6 +56,10 @@ export function VisualCompare({
   onClose: () => void;
   onResultChange?: (r: Result) => void;
   onTestChange?: (t: TestCase) => void;
+  /** QAI Cloud (D91): view only, no Mark as bug, Ignore an area, Looks fine or Undo. */
+  readOnly?: boolean;
+  /** The test's results and their runs, when the caller has them (QAI Cloud); else loaded from this machine. */
+  history?: { results: Result[]; runs: Run[] };
 }) {
   const stepsOf = (r: Result) => browserEvidence(r, chosen).steps ?? r.steps;
   const ran = stepsOf(result).filter((s) => s.screenshotId);
@@ -66,9 +73,10 @@ export function VisualCompare({
 
   // Which run the previous screenshot came from (Previous run · Run #9).
   const previous = useAsync(async () => {
-    const [history, runs] = await Promise.all([getTestHistory(result.testId), listRuns(run.projectId)]);
+    // BR-SYNC-11: teammates' runs too, so a comparison with one of their replays names it.
+    const [results, runs] = history ? [history.results, history.runs] : await Promise.all([getTestHistory(result.testId), listRuns(run.projectId, { includeTeammates: true })]);
     return (screenshotId: ID | undefined) => {
-      const r = screenshotId ? history.find((h) => allBrowserSteps(h).some((s) => s.screenshotId === screenshotId)) : undefined;
+      const r = screenshotId ? results.find((h) => allBrowserSteps(h).some((s) => s.screenshotId === screenshotId)) : undefined;
       return r ? runs.find((x) => x.id === r.runId) : undefined;
     };
   }, [result.testId, run.projectId]);
@@ -148,7 +156,7 @@ export function VisualCompare({
       <Dialog title={`Step ${index} of ${current.steps.length} · ${step.text}`} size="lg" onClose={onClose}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-label font-normal text-text-muted">
-            {displayId} · Run #{run.number} · {browser} {run.viewport.width}×{run.viewport.height}
+            {displayId} · {runName(run)} · {browser} {run.viewport.width}×{run.viewport.height}
           </p>
           <div className="flex gap-2">
             <Button size="sm" icon={ChevronLeft} disabled={pos <= 0 || !!drawing} onClick={() => setIndex(ran[pos - 1]!.index)}>
@@ -177,9 +185,11 @@ export function VisualCompare({
               <Chip tone="passed">
                 Looks fine · {v.dismissed.by} · {formatDate(v.dismissed.at)}
               </Chip>
-              <Button size="sm" variant="ghost" onClick={() => void setLooksFine(false)}>
-                Undo<span className="sr-only"> looks fine</span>
-              </Button>
+              {!readOnly && (
+                <Button size="sm" variant="ghost" onClick={() => void setLooksFine(false)}>
+                  Undo<span className="sr-only"> looks fine</span>
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -187,15 +197,15 @@ export function VisualCompare({
         <div className={cn('mt-3 grid gap-4', compared && 'md:grid-cols-2')}>
           {compared && (
             <figure>
-              <figcaption className="mb-1 text-label">Previous run{prevRun ? ` · Run #${prevRun.number}` : ''}</figcaption>
-              <ScreenshotPlaceholder caption={`Screenshot · Run #${prevRun?.number ?? ''} · step ${index}`} />
+              <figcaption className="mb-1 text-label">Previous run{prevRun ? ` · ${runName(prevRun)}` : ''}</figcaption>
+              <ScreenshotPlaceholder caption={`Screenshot · ${prevRun ? runName(prevRun) : 'previous run'} · step ${index}`} />
             </figure>
           )}
           <figure>
-            <figcaption className="mb-1 text-label">This run · Run #{run.number}</figcaption>
+            <figcaption className="mb-1 text-label">This run · {runName(run)}</figcaption>
             <div ref={surface} onPointerDown={onPointerDown} className={drawing ? 'relative cursor-crosshair touch-none select-none' : 'relative'}>
               <ScreenshotPlaceholder
-                caption={v && v.changedAreas > 0 ? `Screenshot with ${plural(v.changedAreas, 'changed area')} outlined` : `Screenshot · Run #${run.number} · step ${index}${!compared && step.url ? ` · ${step.url}` : ''}`}
+                caption={v && v.changedAreas > 0 ? `Screenshot with ${plural(v.changedAreas, 'changed area')} outlined` : `Screenshot · ${runName(run)} · step ${index}${!compared && step.url ? ` · ${step.url}` : ''}`}
               >
                 {v && !v.dismissed && changedOutlines(v).map((r, i) => <AreaOutline key={i} rect={r} label={`Change ${i + 1}`} tone="changed" />)}
                 {ignored.map((a) => (
@@ -237,7 +247,7 @@ export function VisualCompare({
           <p className="text-label font-normal text-text-muted">
             {compared ? 'A visual change is a flag, never a failure. Ignored areas are not compared.' : 'Ignored areas are left out of later comparisons.'}
           </p>
-          {!drawing && (
+          {!drawing && !readOnly && (
             <div className="flex flex-wrap gap-2">
               {compared && (
                 <Button icon={Bug} onClick={() => setBugReport(true)}>

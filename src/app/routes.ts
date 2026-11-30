@@ -24,6 +24,20 @@ export const paths = {
   exploreChat: '/p/:projectId/explore/:chatId', // 3.4 (?message=)
   runs: '/p/:projectId/runs', // 5.4
   run: '/p/:projectId/runs/:runId', // 5.2 / 5.3 / 6.1 by run state (?result=)
+  syncReview: '/projects/:projectId/sync', // 1.5 Sync review (D95): opened from Projects
+  syncHistory: '/projects/:projectId/history', // 1.6 Sync history (D95; ?sync=)
+  // QAI Cloud (D91, 16-cloud.md): a website in the real product; here routes in the same app.
+  cloud: '/cloud', // C.1 Cloud projects
+  cloudUsers: '/cloud/users', // C.4 Users (Workspace admins)
+  cloudProject: '/cloud/p/:cloudProjectId', // C.5 Project dashboard (D93): a project's landing page
+  cloudSuites: '/cloud/p/:cloudProjectId/suites', // C.2 Suites, read-only
+  cloudTest: '/cloud/p/:cloudProjectId/tests/:testId', // C.2 with a test selected (?tab=)
+  cloudRuns: '/cloud/p/:cloudProjectId/runs', // C.9 Runs, read-only (D98)
+  cloudRun: '/cloud/p/:cloudProjectId/runs/:runId', // C.9 a run's results, read-only (D98; ?result=, ?browser=)
+  cloudEnvironments: '/cloud/p/:cloudProjectId/environments', // C.6 Environments, read-only (D95)
+  cloudKnowledge: '/cloud/p/:cloudProjectId/knowledge', // C.7 Knowledge, read-only (D95)
+  cloudHistory: '/cloud/p/:cloudProjectId/history', // C.8 Sync history, read-only (D95; ?sync=)
+  cloudMembers: '/cloud/p/:cloudProjectId/members', // C.3 Members
 } as const;
 
 /** Test detail tabs (screens/04-suites.md): Definition · Test data · Visual check · History. */
@@ -58,4 +72,18 @@ export const to = {
   runs: (projectId: ID) => `${p(projectId)}/runs`,
   /** `browser`: open a multi-browser result with that browser's evidence selected (D86). */
   run: (projectId: ID, runId: ID, resultId?: ID, browser?: Browser) => `${p(projectId)}/runs/${seg(runId)}${query({ result: resultId, browser })}`,
+  syncReview: (projectId: ID) => `/projects/${seg(projectId)}/sync`,
+  syncHistory: (projectId: ID, sync?: number) => `/projects/${seg(projectId)}/history${query({ sync })}`,
+  cloud: () => paths.cloud,
+  cloudUsers: () => paths.cloudUsers,
+  /** `environment`: open the project's Dashboard on one environment (BR-DASH-03). */
+  cloudProject: (cloudProjectId: ID, environment?: string) => `/cloud/p/${seg(cloudProjectId)}${query({ env: environment })}`,
+  cloudSuites: (cloudProjectId: ID) => `/cloud/p/${seg(cloudProjectId)}/suites`,
+  cloudTest: (cloudProjectId: ID, testId: ID, tab?: TestTab) => `/cloud/p/${seg(cloudProjectId)}/tests/${seg(testId)}${query({ tab })}`,
+  cloudRuns: (cloudProjectId: ID) => `/cloud/p/${seg(cloudProjectId)}/runs`,
+  cloudRun: (cloudProjectId: ID, runId: ID, resultId?: ID, browser?: Browser) => `/cloud/p/${seg(cloudProjectId)}/runs/${seg(runId)}${query({ result: resultId, browser })}`,
+  cloudEnvironments: (cloudProjectId: ID) => `/cloud/p/${seg(cloudProjectId)}/environments`,
+  cloudKnowledge: (cloudProjectId: ID) => `/cloud/p/${seg(cloudProjectId)}/knowledge`,
+  cloudHistory: (cloudProjectId: ID, sync?: number) => `/cloud/p/${seg(cloudProjectId)}/history${query({ sync })}`,
+  cloudMembers: (cloudProjectId: ID) => `/cloud/p/${seg(cloudProjectId)}/members`,
 };

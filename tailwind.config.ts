@@ -45,6 +45,7 @@ export default {
         chart: { passed: 'var(--chart-passed)', failed: 'var(--chart-failed)', cc: 'var(--chart-cc)' },
         inverse: { DEFAULT: 'var(--inverse)', text: 'var(--inverse-text)', accent: 'var(--inverse-accent)', hover: 'var(--inverse-hover)' },
         backdrop: 'var(--backdrop)',
+        cloud: { bar: 'var(--cloud-bar)', 'bar-text': 'var(--cloud-bar-text)', 'bar-hover': 'var(--cloud-bar-hover)' },
       },
       backgroundImage: {
         'select-chevron': 'var(--select-chevron)',

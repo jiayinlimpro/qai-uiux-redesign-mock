@@ -29,6 +29,7 @@ const MODES: (Mode | 'all')[] = ['all', 'ai', 'script', 'data_rows'];
  * grouped by status, a count per reason, accent when set, disabled for Passed / Not run) · Mode segmented control ·
  * Worth a look toggle [PROPOSAL] · Clear filters; "Select all shown (n)"; floating bulk bar only when ≥1 selected (BR-LIST-04);
  * flat two-line rows sorted per BR-LIST-03, with a quick Re-run on hover or focus (D79).
+ * Without `actions` (QAI Cloud, D98) the list is read-only: no selection, bulk bar or Re-run.
  */
 export function ResultsList({
   rows,
@@ -51,7 +52,7 @@ export function ResultsList({
   selectedKey: string | null;
   rowLink: (key: string) => string;
   models: string[];
-  actions: BulkActions;
+  actions?: BulkActions;
 }) {
   const groups = reasonGroups(filters.status);
   const counts = reasonCounts(rows, filters);
@@ -127,22 +128,26 @@ export function ResultsList({
         </div>
       </div>
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-label font-normal text-text-muted">
-        <label className="inline-flex cursor-pointer items-center gap-2.5">
-          <input
-            ref={selectAll}
-            type="checkbox"
-            className="h-4 w-4 cursor-pointer accent-accent"
-            checked={allShown}
-            disabled={shown.length === 0}
-            onChange={() => {
-              const next = new Set(selection);
-              for (const r of shown) if (allShown) next.delete(r.key);
-              else next.add(r.key);
-              setSelection(next);
-            }}
-          />
-          Select all shown ({shown.length})
-        </label>
+        {!actions ? (
+          <span>{shown.length} shown</span>
+        ) : (
+          <label className="inline-flex cursor-pointer items-center gap-2.5">
+            <input
+              ref={selectAll}
+              type="checkbox"
+              className="h-4 w-4 cursor-pointer accent-accent"
+              checked={allShown}
+              disabled={shown.length === 0}
+              onChange={() => {
+                const next = new Set(selection);
+                for (const r of shown) if (allShown) next.delete(r.key);
+                else next.add(r.key);
+                setSelection(next);
+              }}
+            />
+            Select all shown ({shown.length})
+          </label>
+        )}
         <span>Most severe first</span>
       </div>
 
@@ -161,17 +166,17 @@ export function ResultsList({
                 key={r.key}
                 row={r}
                 checked={selection.has(r.key)}
-                onToggle={() => toggle(r.key)}
+                onToggle={actions ? () => toggle(r.key) : undefined}
                 selected={r.key === selectedKey}
                 href={rowLink(r.key)}
-                onRerun={r.deleted ? undefined : () => actions.rerun([r])}
+                onRerun={r.deleted || !actions ? undefined : () => actions.rerun([r])}
               />
             ))}
           </ul>
         )}
       </div>
 
-      {selectedRows.length > 0 && (
+      {actions && selectedRows.length > 0 && (
         <BulkBar label="Selected results" count={selectedRows.length} onClear={() => setSelection(new Set())}>
           <Button size="sm" variant="inverse" icon={RotateCcw} onClick={() => actions.rerun(selectedRows)}>
             Re-run
@@ -202,11 +207,11 @@ function ReasonOption({ reason, count }: { reason: Reason; count: number }) {
   );
 }
 
-function ResultRowItem({ row, checked, onToggle, selected, href, onRerun }: { row: ResultRow; checked: boolean; onToggle: () => void; selected: boolean; href: string; onRerun?: () => void }) {
+function ResultRowItem({ row, checked, onToggle, selected, href, onRerun }: { row: ResultRow; checked: boolean; onToggle?: () => void; selected: boolean; href: string; onRerun?: () => void }) {
   const marks = row.result ? browserMarks(row.result.perBrowser) : [];
   return (
     <li className={cn('group flex items-start gap-2.5 border-b border-border px-4 py-2.5 text-dense', selected ? 'bg-accent-soft' : 'hover:bg-hover')} data-row-key={row.key}>
-      <input type="checkbox" className="mt-px h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={checked} onChange={onToggle} aria-label={`Select ${row.displayId}`} />
+      {onToggle && <input type="checkbox" className="mt-px h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={checked} onChange={onToggle} aria-label={`Select ${row.displayId}`} />}
       <StatusIcon status={row.status} className="mt-px" />
       <Link to={href} aria-current={selected ? 'true' : undefined} className="min-w-0 flex-1 rounded-control focus-visible:outline-offset-2">
         <span className="flex items-center gap-2">

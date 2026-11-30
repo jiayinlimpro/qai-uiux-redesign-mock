@@ -9,6 +9,7 @@ import { RunResultsScreen } from '@/screens/6-1-run-results/RunResultsScreen';
 import { useAsync } from './hooks/useAsync';
 import { useItemCrumb, useProject } from './projectContext';
 import { OverviewLink } from './WayBackLink';
+import { runName } from '@/lib/syncRules';
 
 export interface LiveState {
   narration: Narration | null;
@@ -38,7 +39,7 @@ export function RunRoute() {
   }, [runId]);
 
   const run = live ?? (loaded.status === 'ready' ? loaded.data : null);
-  useItemCrumb(run ? `Run #${run.number}` : undefined);
+  useItemCrumb(run ? runName(run) : undefined); // BR-SYNC-11: a teammate's run is named by when and who
 
   if (!run && loaded.status === 'loading') return <LoadingState label="Loading run…" />;
   if (!run && loaded.status === 'error') {

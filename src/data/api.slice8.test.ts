@@ -97,7 +97,7 @@ describe('Ready for Suites (BR-EXPLORE-04/05/08/09)', () => {
     expect((await api.listTrayCases(P)).map((t) => t.id)).toEqual(['t-ai-c1-1', 't-ai-c1-2', 't-ai-c1-5']);
     const discarded = await api.listDiscardedCases(P);
     expect(discarded.map((t) => t.id)).toEqual(['t-ai-c1-3', 't-ai-c1-4']);
-    expect(discarded[0]!.locationChange).toMatchObject({ by: 'Jia Yin' }); // record kept with who and when
+    expect(discarded[0]!.locationChange).toMatchObject({ by: 'Sam Tan' }); // record kept with who and when
     await api.restoreToTray(['t-ai-c1-4']);
     const restored = (await api.listTrayCases(P)).find((t) => t.id === 't-ai-c1-4')!;
     expect(restored.aiValidationStatus).toBe('needs_fixing'); // keeps its validation status
@@ -110,7 +110,7 @@ describe('Ready for Suites (BR-EXPLORE-04/05/08/09)', () => {
       ['Contact form blocks empty submission', 'T-03', null, true, 'suites'],
       ['Contact form accepts a valid enquiry', 'T-04', null, true, 'suites'],
     ]);
-    expect(r.moved[0]!.locationChange?.by).toBe('Jia Yin');
+    expect(r.moved[0]!.locationChange?.by).toBe('Sam Tan');
     expect(r.blocked).toEqual([{ testId: 't-ai-c1-5', title: 'Opening hours are shown', reasons: ['Missing: steps'] }]);
     expect(await api.listLibraryTests(P)).toHaveLength(87);
     expect((await api.listTrayCases(P)).map((t) => t.id)).toEqual(['t-ai-c1-3', 't-ai-c1-4', 't-ai-c1-5']);
