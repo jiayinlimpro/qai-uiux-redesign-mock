@@ -109,14 +109,15 @@ sync. Desktop only: **Bring this version back** (confirmation) makes the item as
 computer; the next Sync sends it (a suite's tests that differ from the cloud get the next version, BR-SYNC-08).
 
 ### Test detail
-- **Teammates' runs** (D98) are named "26 Nov 2026, 14:32 · Ali Rahman" and open in Run results like this machine's runs
-  ("Run #12"). History links the person's name to the run; the Latest result card and Visual check link too.
+- **Run names** (D105): in a connected project every run is named with its person's run code, "Run ST-12" (Sam Tan's 12th
+  run), the same on every computer and in QAI Cloud. Teammates' runs open in Run results like this machine's runs. History,
+  the Latest result card and Visual check link to them.
 
 ### Runs and scripts (D98)
 - **Runs list** (5.4): everyone's runs, with a **Ran by** column (You / the person) and a Ran by filter (shown when a
-  teammate's run is there: Everyone · You · each person, with counts). A teammate's run has no number ("–", run numbers
-  are per computer). Subtitle adds "Teammates' runs arrive when you sync." on a connected project.
-- **Run results** of a teammate's run: title "26 Nov 2026, 14:32 · Ali Rahman · 29 tests", a "Ran by Ali Rahman · synced"
+  teammate's run is there: Everyone · You · each person, with counts). The Run column shows "ST-12" / "AR-3" (D105).
+  Subtitle adds "Teammates' runs arrive when you sync." on a connected project.
+- **Run results** of a teammate's run: title "Run AR-3 · 29 tests", a "Ran by Ali Rahman · synced"
   fact; every action works (BR-SYNC-11). D99: Override and Looks fine too; they reach the team with the next sync.
 
 ### Result decisions (D99, BR-SYNC-19)

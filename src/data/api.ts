@@ -25,7 +25,7 @@ import type {
   TestCase,
   TestData,
 } from './types';
-import { currentUserName, delay, getDb, mutate, replaceDb } from './mock/store';
+import { currentUserName, currentUserRunCode, delay, getDb, mutate, replaceDb } from './mock/store';
 import { createSeed, type MockDb } from './mock/seed';
 import { copyName, isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
 import { canRemoveProvider, projectsToSwitch } from '@/lib/providers';
@@ -41,7 +41,7 @@ export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
-import { latestResultsByStart } from '@/lib/syncRules';
+import { latestResultsByStart, runName } from '@/lib/syncRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
 export type { BugReport };
 export * from './cloud';
@@ -1026,6 +1026,7 @@ export async function startRun(options: RunOptions): Promise<Run> {
       durationMs: 0,
       cost: 0,
       ranBy: currentUserName(),
+      ...(project.cloud ? { runCode: currentUserRunCode() } : {}), // D105: "Run ST-12" in a connected project
     };
     db.runs.push(r);
     return r;
@@ -1160,7 +1161,7 @@ export async function buildBugReport(resultId: ID, opts: { visualStepIndex?: num
       run,
       ...(opts.browser ? { browser: opts.browser } : {}),
       ...(opts.visualStepIndex !== undefined
-        ? { visualStep: { index: opts.visualStepIndex, ...(previous ? { previousRunNumber: db.runs.find((x) => x.id === previous.runId)?.number } : {}) } }
+        ? { visualStep: { index: opts.visualStepIndex, ...(previous ? { previousRunName: (() => { const pr = db.runs.find((x) => x.id === previous.runId); return pr ? runName(pr) : undefined; })() } : {}) } }
         : {}),
     });
   });

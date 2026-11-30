@@ -13,6 +13,7 @@ import { useAsync } from '@/app/hooks/useAsync';
 import { useProject } from '@/app/projectContext';
 import type { LiveState } from '@/app/RunRoute';
 import { browserLabels, modeLabels, statusLabels } from '@/lib/labels';
+import { runName } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
 import { RunProgress } from './RunProgress';
 
@@ -52,7 +53,7 @@ export function LiveRunScreen({ run, live }: { run: Run; live: LiveState }) {
 
   async function stop() {
     const ok = await confirm({
-      title: `Stop Run #${run.number}?`,
+      title: `Stop ${runName(run)}?`,
       danger: true,
       confirmLabel: 'Stop run',
       body: <p>The tests not run yet show as Not run. A stopped run can’t be resumed; you can re-run the remaining tests from the results.</p>,

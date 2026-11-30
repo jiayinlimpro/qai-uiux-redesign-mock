@@ -8,7 +8,7 @@ import { useAsync } from '@/app/hooks/useAsync';
 import { useProject } from '@/app/projectContext';
 import { to } from '@/app/routes';
 import { formatClock, formatDate } from '@/lib/format';
-import { isPulledRun } from '@/lib/syncRules';
+import { isPulledRun, runShortName } from '@/lib/syncRules';
 import { browserShortLabels, modeLabels } from '@/lib/labels';
 import { useSuites } from '../suitesContext';
 
@@ -51,7 +51,7 @@ export function HistoryTab({ test }: { test: TestCase }) {
                     </Link>
                   ) : run ? (
                     <Link to={to.run(project.id, run.id, r.id)} className="text-accent underline underline-offset-2">
-                      #{run.number}
+                      {runShortName(run)}
                     </Link>
                   ) : (
                     '—'

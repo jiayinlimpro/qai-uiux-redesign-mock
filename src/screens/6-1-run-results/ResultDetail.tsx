@@ -10,7 +10,7 @@ import { to } from '@/app/routes';
 import { formatDate } from '@/lib/format';
 import { canOverride, failureHeadline, hasBugReport, latestOverride, versionLine, type ResultRow } from '@/lib/resultRules';
 import { Menu } from '@/components/ui/menu';
-import { runName, teamRunName } from '@/lib/syncRules';
+import { runName } from '@/lib/syncRules';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
 import { TechnicalTab } from './TechnicalTab';
@@ -75,7 +75,7 @@ export function ResultDetail({
   // D79: Copy bug report sits in the failure card, next to the recommendation; the header keeps it only without a card.
   const all = Boolean(readOnly);
   // BR-SYNC-11: a teammate's run (or any run in QAI Cloud) is named by when and who, not by a number from another computer.
-  const runLabel = all ? teamRunName(run) : runName(run);
+  const runLabel = runName(run);
   const bugReport = !all && Boolean(r && hasBugReport(r));
   const testLink = testHref ?? ((id: string, tab?: 'history') => to.suiteTest(projectId, id, tab));
   const failureCard = Boolean(r && r.failure && failureHeadline(r));
@@ -209,7 +209,7 @@ export function ResultDetail({
                 onCopyBugReport={bugReport ? onCopyBugReport : undefined}
               />
             ) : (
-              <TechnicalTab result={r} run={run} test={test} knowledge={knowledge} runs={runs} {...(all ? { nameRun: teamRunName } : {})} />
+              <TechnicalTab result={r} run={run} test={test} knowledge={knowledge} runs={runs}  />
             )}
           </TabPanel>
         </div>

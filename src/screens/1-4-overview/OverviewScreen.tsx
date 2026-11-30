@@ -17,6 +17,7 @@ import { useAsync } from '@/app/hooks/useAsync';
 import { useProject } from '@/app/projectContext';
 import { to } from '@/app/routes';
 import { formatCost, formatStarted, plural } from '@/lib/format';
+import { runName, runShortName } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
 import { scopeWithCount } from '@/lib/runPlan';
 import { lastCompletedRun, needsAttention, notInASuiteCount, pauseReasonText, recentRuns, resumeBannerText, runToResume, suiteRows, totalCounts } from '@/lib/overviewRules';
@@ -90,9 +91,9 @@ export function OverviewScreen() {
   const attention = last ? needsAttention(last, lastResults) : null;
   const rows = suiteRows(suites, tests, latest, runs);
 
-  async function stop(runId: ID, number: number) {
+  async function stop(runId: ID, name: string) {
     const ok = await confirm({
-      title: `Stop Run #${number}?`,
+      title: `Stop ${name}?`,
       danger: true,
       confirmLabel: 'Stop run',
       body: <p>The tests not run yet show as Not run. A stopped run can’t be resumed; you can re-run the remaining tests from the results.</p>,
@@ -149,7 +150,7 @@ export function OverviewScreen() {
             {resume.pauseReason && <p className="text-cc-text">{pauseReasonText[resume.pauseReason]}</p>}
           </div>
           <div className="flex gap-2">
-            <Button icon={CircleStop} onClick={() => void stop(resume.id, resume.number)}>
+            <Button icon={CircleStop} onClick={() => void stop(resume.id, runName(resume))}>
               Stop run<span className="sr-only"> #{resume.number}</span>
             </Button>
             <Link to={to.run(project.id, resume.id)} className={buttonClasses({ variant: 'primary' })}>
@@ -174,7 +175,7 @@ export function OverviewScreen() {
             </Link>
           </Card>
         )}
-        <Card icon={History} label="Last completed run" title={last ? `Run #${last.number} · ${formatStarted(last.startedAt)}` : 'No completed run yet'}>
+        <Card icon={History} label="Last completed run" title={last ? `${runName(last)} · ${formatStarted(last.startedAt)}` : 'No completed run yet'}>
           {last && attention && (
             <>
               {last.stoppedAt && <p className="text-text-muted">Stopped at {`${last.stoppedAt.done}/${last.stoppedAt.total}`}</p>}
@@ -242,7 +243,7 @@ export function OverviewScreen() {
                 <Td className="whitespace-nowrap">
                   <StatusCountsCompact counts={r.counts} />
                 </Td>
-                <Td className="whitespace-nowrap text-text-muted">{r.lastRun ? `Run #${r.lastRun.number} · ${formatStarted(r.lastRun.startedAt)}` : 'Never run'}</Td>
+                <Td className="whitespace-nowrap text-text-muted">{r.lastRun ? `${runName(r.lastRun)} · ${formatStarted(r.lastRun.startedAt)}` : 'Never run'}</Td>
                 <Td className="text-right">
                   <Button size="xs" icon={Play} disabled={r.testIds.length === 0} onClick={() => setRunning(r.testIds)}>
                     Run<span className="sr-only"> {r.name}</span>
@@ -282,7 +283,7 @@ export function OverviewScreen() {
                 <Tr key={run.id}>
                   <Td>
                     <Link to={to.run(project.id, run.id)} className="font-semibold tabular-nums text-accent hover:underline">
-                      #{run.number}
+                      {runShortName(run)}
                     </Link>
                   </Td>
                   <Td>{scopeWithCount(run.scopeLabel, run.progress.total)}</Td>

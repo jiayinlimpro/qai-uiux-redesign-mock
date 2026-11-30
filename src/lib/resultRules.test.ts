@@ -374,7 +374,7 @@ describe('bug report (BR-ACTION-03)', () => {
   });
   it('a visual change report (6.2 Mark as bug)', () => {
     const res = result({ status: 'passed', failure: undefined, steps: [step(1, 'passed', { screenshotId: 's1' }), step(2, 'passed', { screenshotId: 's2', visual: { previousScreenshotId: 'p', changedAreas: 3 } })] });
-    const r = buildBugReportFor({ result: res, test: { testId: 'NAV-01', title: 'Homepage loads' }, run, visualStep: { index: 2, previousRunNumber: 9 } });
+    const r = buildBugReportFor({ result: res, test: { testId: 'NAV-01', title: 'Homepage loads' }, run, visualStep: { index: 2, previousRunName: 'Run #9' } });
     expect(r.expected).toBe('The page looks as it did in Run #9.');
     expect(r.actual).toBe('3 areas changed at step 2 (Step 2 text).');
     expect(r.screenshot).toEqual({ stepIndex: 2, screenshotId: 's2', atProblemStep: true });

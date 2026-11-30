@@ -369,9 +369,31 @@ export const isPulledRun = (run: Pick<Run, 'pulledAt'>) => Boolean(run.pulledAt)
 /** BR-SYNC-11: a run named by when and who: "26 Nov 2026, 14:32 · Ali Rahman" (run numbers are per computer). */
 export const teamRunName = (run: Pick<Run, 'startedAt' | 'ranBy'>): string => `${formatDate(run.startedAt)}, ${formatClock(run.startedAt)} · ${run.ranBy ?? 'a teammate'}`;
 
-/** BR-SYNC-11: "Run #12" for this machine's runs; "26 Nov 2026, 14:32 · Ali Rahman" for a teammate's. */
-export function runName(run: Pick<Run, 'number' | 'startedAt' | 'ranBy' | 'pulledAt'>): string {
+type NamedRun = Pick<Run, 'number' | 'startedAt' | 'ranBy' | 'pulledAt' | 'runCode'>;
+
+/**
+ * BR-SYNC-11 (D105): a run's name. In a connected project every run carries its person's run code, so one run has one
+ * name on every computer and in QAI Cloud: "Run ST-12". A project that is not connected: "Run #12". A teammate's run
+ * without a code (synced before D105): "26 Nov 2026, 14:32 · Ali Rahman".
+ */
+export function runName(run: NamedRun): string {
+  if (run.runCode) return `Run ${run.runCode}-${run.number}`;
   return isPulledRun(run) ? teamRunName(run) : `Run #${run.number}`;
+}
+
+/** D105: the short form for tables and links: "ST-12", "#12" (a teammate's run without a code: its full name). */
+export function runShortName(run: NamedRun): string {
+  if (run.runCode) return `${run.runCode}-${run.number}`;
+  return isPulledRun(run) ? teamRunName(run) : `#${run.number}`;
+}
+
+/** D105: a unique run code for a new person: their initials ("Sam Tan" → "ST"), then ST2, ST3… when taken. */
+export function runCodeFor(name: string, taken: string[]): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const base = ((words[0]?.[0] ?? 'X') + (words.length > 1 ? words[words.length - 1]![0]! : (words[0]?.[1] ?? 'X'))).toUpperCase();
+  const used = new Set(taken.map((c) => c.toUpperCase()));
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 }
 
 /** BR-SYNC-11 (D98): who ran a run, as the Runs list shows it: "You" for this machine's runs, else the person. */

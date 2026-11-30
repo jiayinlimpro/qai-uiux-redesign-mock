@@ -8,6 +8,7 @@ import { errorText } from '@/components/StatusLine';
 import { useConfirm } from '@/components/useConfirm';
 import { useAsync } from '@/app/hooks/useAsync';
 import { scopeWithCount } from '@/lib/runPlan';
+import { runName } from '@/lib/syncRules';
 import { RunProgress } from '../5-2-live-run/RunProgress';
 
 /** Banner text per reason (screens/06-runs.md 5.3). Proposed variants are [DEV-CONFIRM] (BR-RUN-11). */
@@ -65,7 +66,7 @@ export function PausedRunScreen({ run }: { run: Run }) {
             disabled={busy}
             onClick={async () => {
               const ok = await confirm({
-                title: `Stop Run #${run.number}?`,
+                title: `Stop ${runName(run)}?`,
                 danger: true,
                 confirmLabel: 'Stop run',
                 body: <p>The tests not run yet show as Not run. A stopped run can’t be resumed; you can re-run the remaining tests from the results.</p>,

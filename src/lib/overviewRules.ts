@@ -5,6 +5,7 @@
 import type { ID, Result, Run, Status, Suite, TestCase } from '@/data/types';
 import { countByStatus, countRunStatuses, passRate, type StatusCounts } from './status';
 import { NOT_IN_A_SUITE } from './resultRules';
+import { runName } from './syncRules';
 
 /** BR-RUN-10: the run the banner offers to resume: the newest Interrupted or Paused run (a stopped run cannot resume, D55). */
 export function runToResume(runs: Run[]): Run | undefined {
@@ -12,9 +13,9 @@ export function runToResume(runs: Run[]): Run | undefined {
 }
 
 /** Banner text: "Run #13 was interrupted at test 34 of 83 · All tests · UAT" (or "is paused at …"). */
-export function resumeBannerText(run: Pick<Run, 'number' | 'state' | 'progress' | 'scopeLabel' | 'environment'>): string {
+export function resumeBannerText(run: Pick<Run, 'number' | 'state' | 'progress' | 'scopeLabel' | 'environment' | 'startedAt' | 'runCode'>): string {
   const verb = run.state === 'paused' ? 'is paused' : 'was interrupted';
-  return `Run #${run.number} ${verb} at test ${run.progress.done} of ${run.progress.total} · ${run.scopeLabel} · ${run.environment.name}`;
+  return `${runName(run)} ${verb} at test ${run.progress.done} of ${run.progress.total} · ${run.scopeLabel} · ${run.environment.name}`;
 }
 
 export const pauseReasonText: Record<NonNullable<Run['pauseReason']>, string> = {

@@ -75,6 +75,8 @@ export interface Run { id: ID; projectId: ID; number: number; environmentId: ID;
   stoppedAt?: { done: number; total: number; at: string };   // Stop: state Completed, shown "Stopped at done/total"; cannot resume (D55)
   startedAt: string; finishedAt?: string; durationMs?: number; cost: number;   // durationMs: active time (pauses excluded)
   ranBy?: string;                       // D91: who ran it (written when the run starts; absent on older runs = this machine)
+  runCode?: string;                     // D105: the run code of who ran it, in a connected project ("Run ST-12"); written when the run
+                                        // starts, or when its project connects; absent = not connected ("Run #12")
   pulledAt?: string }                   // D91, D98: a teammate's run that came with a sync (when it arrived); read-only here (BR-SYNC-11)
 export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mode;
   testSnapshot: { testId: string; title: string };   // display ID + title when it ran; shown if the test is deleted (D46)
@@ -128,7 +130,8 @@ export type ChatMessage =
 // ---------- QAI Cloud and project sync (D91, D95, docs/16-cloud.md) ----------
 /** A person in the workspace (BR-SYNC-15, D97): Workspace admins manage users and create cloud projects; Workspace viewers see every project read-only; Members see the projects they are in. */
 export type WorkspaceRole = 'admin'|'viewer'|'member';
-export interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole }
+export interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole;
+  runCode: string }   // D105: the prefix of this person's run names in connected projects ("ST" → "Run ST-12"); unique in the workspace
 export type ProjectRole = 'admin'|'qa'|'viewer';
 export interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
 /** A test as it travels: synced fields only (BR-SYNC-01). Linked knowledge by id: knowledge syncs too (D95). */

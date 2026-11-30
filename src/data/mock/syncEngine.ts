@@ -53,7 +53,7 @@ import {
 } from '@/lib/syncRules';
 import { uniqueProjectName, isProjectNameTaken } from '@/lib/projectRules';
 import type { CloudCheck, LocalSync, MockDb } from './seed';
-import { userName, type MockWorld } from './world';
+import { userName, userRunCode, type MockWorld } from './world';
 
 export class OfflineError extends Error {
   constructor() {
@@ -712,6 +712,8 @@ export function connectProject(w: MockWorld, userId: ID, projectId: ID, cloudPro
   if (cloudProjectHasContent(w, cloudProjectId)) throw new CloudProjectNotEmptyError();
   if (db.projects.some((p) => p.cloud?.cloudProjectId === cloudProjectId)) throw new Error('Another project on this computer is already connected to it.');
   project.cloud = { cloudProjectId, name: cp.name, connectedAt: now };
+  // D105: this computer's runs of the project take the person's run code ("Run #12" → "Run ST-12").
+  for (const r of db.runs) if (r.projectId === projectId && !r.pulledAt && !r.runCode) r.runCode = userRunCode(w, userId);
   db.sync ??= {};
   db.sync[projectId] = { items: {}, pushedResultIds: [] };
   return syncProject(w, userId, projectId, { note: 'First sync' }, now);

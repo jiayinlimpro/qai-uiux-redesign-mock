@@ -17,7 +17,7 @@ import { to } from '@/app/routes';
 import { formatCost, formatDuration, formatStarted } from '@/lib/format';
 import { scopeWithCount } from '@/lib/runPlan';
 import { countRunStatuses } from '@/lib/status';
-import { isPulledRun, ranByLabel, ranByOptions, runName } from '@/lib/syncRules';
+import { isPulledRun, ranByLabel, ranByOptions, runName, runShortName } from '@/lib/syncRules';
 
 
 /**
@@ -138,14 +138,14 @@ export function RunsScreen() {
                 return (
                   <Tr key={run.id}>
                     <Td>
-                      {isPulledRun(run) ? (
-                        <span className="text-text-muted" title="A teammate's run: run numbers are per computer">
+                      {isPulledRun(run) && !run.runCode ? (
+                        <span className="text-text-muted" title="A teammate's run synced before run codes">
                           <span aria-hidden="true">–</span>
                           <span className="sr-only">No number (a teammate's run)</span>
                         </span>
                       ) : (
                         <Link to={to.run(project.id, run.id)} className="font-semibold tabular-nums text-accent hover:underline">
-                          #{run.number}
+                          {runShortName(run)}
                         </Link>
                       )}
                     </Td>
@@ -165,7 +165,7 @@ export function RunsScreen() {
                       {run.state === 'running' ? (
                         <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
                           <Eye aria-hidden="true" />
-                          Watch<span className="sr-only"> run #{run.number}</span>
+                          Watch<span className="sr-only"> {runName(run)}</span>
                         </Link>
                       ) : run.state === 'paused' || run.state === 'interrupted' ? (
                         <Button
@@ -180,7 +180,7 @@ export function RunsScreen() {
                             }
                           }}
                         >
-                          Resume<span className="sr-only"> run #{run.number}</span>
+                          Resume<span className="sr-only"> {runName(run)}</span>
                         </Button>
                       ) : (
                         <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>

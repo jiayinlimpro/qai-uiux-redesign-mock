@@ -32,12 +32,14 @@ export const OMAR = 'u-omar';
 
 /** Demo users (16-cloud.md § Prototype controls). Sam is "you" by default. */
 export const DEMO_USERS: User[] = [
-  { id: SAM, name: 'Sam Tan', email: 'sam.tan@example.com', workspaceRole: 'member' },
-  { id: ALI, name: 'Ali Rahman', email: 'ali.rahman@example.com', workspaceRole: 'member' },
-  { id: NADIA, name: 'Nadia Lee', email: 'nadia.lee@example.com', workspaceRole: 'admin' },
-  { id: MEI, name: 'Mei Wong', email: 'mei.wong@example.com', workspaceRole: 'member' },
+  { id: SAM, name: 'Sam Tan', email: 'sam.tan@example.com', workspaceRole: 'member', runCode: 'ST' },
+  { id: ALI, name: 'Ali Rahman', email: 'ali.rahman@example.com', workspaceRole: 'member', runCode: 'AR' },
+  { id: NADIA, name: 'Nadia Lee', email: 'nadia.lee@example.com', workspaceRole: 'admin', runCode: 'NL' },
+  { id: MEI, name: 'Mei Wong', email: 'mei.wong@example.com', workspaceRole: 'member', runCode: 'MW' },
   // D97: a manager who oversees every project read-only, without being added to each one.
-  { id: OMAR, name: 'Omar Hassan', email: 'omar.hassan@example.com', workspaceRole: 'viewer' },
+  { id: OMAR, name: 'Omar Hassan', email: 'omar.hassan@example.com', workspaceRole: 'viewer', runCode: 'OH' },
 ];
 
 export const userName = (w: Pick<MockWorld, 'cloud'>, userId: ID): string => w.cloud.users.find((u) => u.id === userId)?.name ?? 'Someone';
+/** D105: a person's run code ("ST"). */
+export const userRunCode = (w: Pick<MockWorld, 'cloud'>, userId: ID): string => w.cloud.users.find((u) => u.id === userId)?.runCode ?? 'XX';

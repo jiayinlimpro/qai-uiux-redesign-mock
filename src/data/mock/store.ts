@@ -7,7 +7,7 @@
  */
 import { SEED_VERSION, type MockDb } from './seed';
 import { createWorld } from './cloudSeed';
-import { userName, type CloudDb, type MockWorld } from './world';
+import { userName, userRunCode, type CloudDb, type MockWorld } from './world';
 
 export type { MockWorld };
 
@@ -74,6 +74,12 @@ export function getCloud(): CloudDb {
 export function currentUserName(): string {
   const w = getWorld();
   return userName(w, w.currentUserId);
+}
+
+/** D105: the run code of the person using this machine ("ST"). */
+export function currentUserRunCode(): string {
+  const w = getWorld();
+  return userRunCode(w, w.currentUserId);
 }
 
 /** Apply a change to this machine and persist it. */

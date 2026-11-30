@@ -224,7 +224,7 @@ export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest 
           <p className="text-label font-normal text-text-muted">Optional: keep a signed-off look (e.g. after a release) to also compare against.</p>
         </div>
         <Button size="sm" disabled>
-          Pin{comparison && !isPulledRun(comparison.run) ? ` Run #${comparison.run.number}` : ''}
+          Pin{comparison && !isPulledRun(comparison.run) ? ` ${runName(comparison.run)}` : ''}
         </Button>
       </section>
 

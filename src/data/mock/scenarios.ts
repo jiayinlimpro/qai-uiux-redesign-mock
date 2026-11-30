@@ -7,7 +7,7 @@ import { snapshotEnvironment } from '@/lib/runRules';
 import type { MockDb } from './seed';
 import { QC, createWorld } from './cloudSeed';
 import { checkCloud, connectProject, desktopOf, syncProject } from './syncEngine';
-import { ALI, MEI, NADIA, OMAR, SAM, userName, type MockWorld } from './world';
+import { ALI, MEI, NADIA, OMAR, SAM, userName, userRunCode, type MockWorld } from './world';
 import { aliPushesNewFailure } from './dashboardSeed';
 import { changeEffect } from '@/lib/suiteRules';
 import { scopeLabel } from '@/lib/runPlan';
@@ -167,6 +167,7 @@ function addRun(w: MockWorld, userId: ID, id: ID, tests: { test: TestCase; statu
     durationMs: new Date(finishedAt).getTime() - new Date(startedAt).getTime(),
     cost: 0.07 * tests.length,
     ranBy: userName(w, userId),
+    runCode: userRunCode(w, userId),
   };
   db.runs.push(run);
   for (const { test, status } of tests) {

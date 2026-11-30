@@ -122,10 +122,10 @@ type ChatMessage =
 ### QAI Cloud and project sync (D91, D95, `16-cloud.md`)
 Additions to the entities above (all optional, so older data stays valid):
 - `Project.cloud?: { cloudProjectId; name; connectedAt }`: connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
-- `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
+- `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
 ```ts
 type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
-interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole }
+interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole; runCode: string }   // runCode: "ST" → "Run ST-12" (D105)
 type ProjectRole = 'admin'|'qa'|'viewer';
 interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
 type SyncedTest = /* TestCase's synced fields, linkedKnowledge by id */;   // never script (its own item, D98), badges, location

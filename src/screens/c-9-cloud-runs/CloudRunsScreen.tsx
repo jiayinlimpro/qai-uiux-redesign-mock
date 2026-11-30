@@ -21,7 +21,7 @@ import { browserLabels } from '@/lib/labels';
 import { browserEvidence, buildResultRows, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState } from '@/lib/resultRules';
 import { scopeWithCount } from '@/lib/runPlan';
 import { countByStatus } from '@/lib/status';
-import { teamRunName } from '@/lib/syncRules';
+import { runName } from '@/lib/syncRules';
 import { useCloudProject } from '../c-2-cloud-suites/cloudContext';
 
 const RAW_ACTIONS_KEY = 'qai.results.showRawActions';
@@ -108,7 +108,7 @@ export function CloudRunsScreen() {
                       <Td className="whitespace-nowrap text-right tabular-nums">{formatCost(run.cost)}</Td>
                       <Td className="text-right">
                         <Link to={to.cloudRun(view.project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
-                          Open<span className="sr-only"> {teamRunName(run)}</span>
+                          Open<span className="sr-only"> {runName(run)}</span>
                           <ArrowRight aria-hidden="true" />
                         </Link>
                       </Td>
@@ -181,12 +181,12 @@ export function CloudRunScreen() {
             Runs
           </Link>
           <ChevronRight aria-hidden="true" className="size-3.5" />
-          <span aria-current="page">{teamRunName(run)}</span>
+          <span aria-current="page">{runName(run)}</span>
         </nav>
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-h2">
-              {teamRunName(run)} · {plural(rows.length, 'test')}
+              {runName(run)} · {plural(rows.length, 'test')}
             </h2>
             <Chip>Read-only</Chip>
           </div>

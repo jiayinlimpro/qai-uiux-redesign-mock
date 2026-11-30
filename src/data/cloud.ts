@@ -52,7 +52,7 @@ import {
 import { emptyDesktop } from './mock/cloudSeed';
 import { userName, type MockWorld } from './mock/world';
 import { accessLabel, canManageMembers, canSeeProject, managesWorkspace, projectRoleLabels, seesEveryProject } from '@/lib/accessRules';
-import { NO_SUITE_ID, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, type DiffField, type NameContext } from '@/lib/syncRules';
+import { NO_SUITE_ID, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, runCodeFor, type DiffField, type NameContext } from '@/lib/syncRules';
 import {
   activityFeed,
   environmentOptions,
@@ -629,7 +629,7 @@ export async function addWorkspaceUser(input: { name: string; email: string }): 
       const email = input.email.trim().toLowerCase();
       if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a name and a valid email address.');
       if (w.cloud.users.some((u) => u.email.toLowerCase() === email)) throw new Error('Someone with this email is already in the workspace.');
-      const user: User = { id: `u-${crypto.randomUUID().slice(0, 8)}`, name, email, workspaceRole: 'member' };
+      const user: User = { id: `u-${crypto.randomUUID().slice(0, 8)}`, name, email, workspaceRole: 'member', runCode: runCodeFor(name, w.cloud.users.map((u) => u.runCode)) };
       w.cloud.users.push(user);
       return user;
     }),

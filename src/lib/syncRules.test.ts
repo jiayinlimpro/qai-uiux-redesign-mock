@@ -16,6 +16,8 @@ import {
   resultForCloud,
   reviewToken,
   runName,
+  runCodeFor,
+  runShortName,
   scriptBasis,
   scriptDirection,
   sameContent,
@@ -183,6 +185,17 @@ describe('results and runs (BR-SYNC-08…11)', () => {
   it("this machine's runs keep their number; a teammate's is named by date, time and person", () => {
     expect(runName({ number: 12, startedAt: '2026-11-03T08:30:00.000Z' })).toBe('Run #12');
     expect(runName({ number: 1, startedAt: new Date(2026, 10, 26, 14, 32).toISOString(), ranBy: 'Ali Rahman', pulledAt: 'x' })).toBe('26 Nov 2026, 14:32 · Ali Rahman');
+    // D105: a run code gives one name on every computer.
+    expect(runName({ number: 12, startedAt: 'x', runCode: 'ST' })).toBe('Run ST-12');
+    expect(runName({ number: 3, startedAt: 'x', runCode: 'AR', ranBy: 'Ali Rahman', pulledAt: 'x' })).toBe('Run AR-3');
+    expect(runShortName({ number: 3, startedAt: 'x', runCode: 'AR', pulledAt: 'x' })).toBe('AR-3');
+    expect(runShortName({ number: 12, startedAt: 'x' })).toBe('#12');
+  });
+  it('a new person gets their initials as run code, numbered when taken (D105)', () => {
+    expect(runCodeFor('Sam Tan', [])).toBe('ST');
+    expect(runCodeFor('Siti Tahir', ['ST'])).toBe('ST2');
+    expect(runCodeFor('Siti Tahir', ['ST', 'st2'])).toBe('ST3');
+    expect(runCodeFor('Madonna', [])).toBe('MA');
   });
   it('latest result = newest run start, whatever the run numbers say (BR-SYNC-10)', () => {
     const r = (id: string, runId: string) => ({ id, runId, testId: 't' });

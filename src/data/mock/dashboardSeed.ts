@@ -9,7 +9,7 @@ import type { CcReason, FailReason, ID, Project, Result, Run, Status, TestCase }
 import { snapshotEnvironment } from '@/lib/runRules';
 import type { MockDb } from './seed';
 import { connectProject, desktopOf, syncProject } from './syncEngine';
-import { ALI, MEI, NADIA, SAM, userName, type MockWorld } from './world';
+import { ALI, MEI, NADIA, SAM, userName, userRunCode, type MockWorld } from './world';
 import { scopeLabel } from '@/lib/runPlan';
 
 const DAY = 86_400_000;
@@ -59,6 +59,7 @@ function teamRun(w: MockWorld, userId: ID, projectId: ID, id: ID, envName: strin
     durationMs: total,
     cost: Math.round(tests.length * 6) / 100,
     ranBy: userName(w, userId),
+    runCode: userRunCode(w, userId),
   };
   db.runs.push(run);
   for (const t of tests) {

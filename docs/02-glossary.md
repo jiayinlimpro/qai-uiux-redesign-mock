@@ -19,7 +19,8 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **AI run** | A test execution performed by the AI agent (always in Chrome). Records a script if it passes. | Mode label: "AI". |
 | **Script replay** | A test execution that replays the recorded script, no AI. Any selected browser. | Mode label: "Script". |
 | **Data rows** | Execution of a test once per test-data row (row 1 by AI if no script, others replayed). | Mode label: "Data rows". |
-| **Run** | One execution of a selection of test cases, in one environment, with chosen browsers and model. Numbered (#12). | States: Running, Paused, Interrupted, Completed. |
+| **Run** | One execution of a selection of test cases, in one environment, with chosen browsers and model. Numbered (#12); in a connected project named with the person's **run code** ("Run ST-12", D105). | States: Running, Paused, Interrupted, Completed. |
+| **Run code** | A person's short prefix for run names in connected projects (their initials: ST, AR; ST2 when taken). Shown in QAI Cloud › Users (D105). | |
 | **Result** | The outcome of one test case in one run. Has a status, optional failure reason, evidence, cost. | Multi-browser and data rows roll up into one result. |
 | **Status** | Passed · Failed · Couldn't complete · Not run. | See BR-STATUS. |
 | **Failure reason** | Why a result failed or couldn't complete. Set by the system. | See BR-REASON. Users cannot edit it. |

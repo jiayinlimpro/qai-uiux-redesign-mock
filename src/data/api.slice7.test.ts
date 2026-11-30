@@ -65,14 +65,14 @@ describe('buildBugReport (BR-ACTION-03)', () => {
       expected: 'tel: link',
       actual: 'https://wa.link/mgz96d',
     });
-    expect(r.environment).toMatch(/^UAT · Customer website · Chrome 1920×1080 · Run #12, 3 Nov 2026$/);
+    expect(r.environment).toMatch(/^UAT · Customer website · Chrome 1920×1080 · Run ST-12, 3 Nov 2026$/); // D105: a connected project
     expect(r.steps).toHaveLength(2);
     expect(r.screenshot).toMatchObject({ stepIndex: 2, atProblemStep: true });
     expect(r.earlierScreenshots.map((s) => s.stepIndex)).toEqual([1]);
   });
   it('a visual change report names the previous run', async () => {
     const r = await api.buildBugReport('res-12-nav-01', { visualStepIndex: 2 });
-    expect(r.expected).toBe('The page looks as it did in Run #9.');
+    expect(r.expected).toBe('The page looks as it did in Run ST-9.');
     expect(r.actual).toMatch(/^3 areas changed at step 2/);
   });
 });

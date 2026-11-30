@@ -6,6 +6,7 @@ import type { Platform, Browser, CcReason, FailReason, ID, Mode, NotComparedReas
 import { browserLabels, browserShortLabels, modeLabels, reasonLabels } from './labels';
 import { compareTestIds } from './suiteRules';
 import { formatDate, plural } from './format';
+import { runName } from './syncRules';
 
 export type Reason = FailReason | CcReason;
 
@@ -611,7 +612,7 @@ export function buildBugReportFor(opts: {
   test: { testId: string; title: string; expectedResult?: string } ;
   platformName?: string;
   run: Pick<Run, 'number' | 'environment' | 'viewport' | 'startedAt'>;
-  visualStep?: { index: number; previousRunNumber?: number };
+  visualStep?: { index: number; previousRunName?: string };
   /** D86: whose evidence the report describes (default: the lead browser, the one the status comes from). */
   browser?: Browser;
 }): BugReport {
@@ -622,7 +623,7 @@ export function buildBugReportFor(opts: {
   const upTo = result.steps.filter((s) => s.index <= failing);
   const step = result.steps.find((s) => s.index === failing);
   const browser = ev.browser;
-  const environment = [run.environment.name, opts.platformName, `${browserLabels[browser]} ${run.viewport.width}×${run.viewport.height}`, `Run #${run.number}, ${formatDate(run.startedAt)}`]
+  const environment = [run.environment.name, opts.platformName, `${browserLabels[browser]} ${run.viewport.width}×${run.viewport.height}`, `${runName(run)}, ${formatDate(run.startedAt)}`]
     .filter(Boolean)
     .join(' · ');
   if (opts.visualStep) {
@@ -632,7 +633,7 @@ export function buildBugReportFor(opts: {
       title: `${test.title}: the page looks different at step ${failing}`,
       environment,
       steps: upTo.map((s) => s.text),
-      expected: `The page looks as it did in ${opts.visualStep.previousRunNumber ? `Run #${opts.visualStep.previousRunNumber}` : 'the previous run'}.`,
+      expected: `The page looks as it did in ${opts.visualStep.previousRunName ?? 'the previous run'}.`,
       actual: `${areas} ${areas === 1 ? 'area' : 'areas'} changed at step ${failing}${step ? ` (${step.text.replace(/\.$/, '')})` : ''}.`,
       ...(step?.screenshotId ? { screenshot: { stepIndex: failing, screenshotId: step.screenshotId, atProblemStep: true } } : {}),
       earlierScreenshots: [],

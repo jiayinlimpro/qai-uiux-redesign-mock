@@ -81,7 +81,7 @@ export function UsersScreen() {
         <table className="w-full text-left">
           <thead>
             <tr className="border-b border-border text-label text-text-muted">
-              {['Name', 'Email', 'Workspace role', 'Projects', ''].map((h, i) => (
+              {['Name', 'Email', 'Run code', 'Workspace role', 'Projects', ''].map((h, i) => (
                 <th key={i} scope="col" className="px-4 py-2.5">
                   {h || <span className="sr-only">Actions</span>}
                 </th>
@@ -96,6 +96,7 @@ export function UsersScreen() {
                   {u.id === me.id && <span className="font-normal text-text-muted"> (you)</span>}
                 </td>
                 <td className="px-4 py-3 text-text-muted">{u.email}</td>
+                <td className="px-4 py-3 font-mono text-dense">{u.runCode}</td>
                 <td className="px-4 py-3">{u.workspaceRole === 'member' ? <span className="text-text-muted">{workspaceRoleLabels.member}</span> : <Chip>{workspaceRoleLabels[u.workspaceRole]}</Chip>}</td>
                 <td className="px-4 py-3 tabular-nums">{u.projects}</td>
                 <td className="px-4 py-3 text-right">
@@ -128,6 +129,9 @@ export function UsersScreen() {
           </li>
         ))}
         <li>What someone can do inside a project (Admin, QA, Viewer) is set in that project's Members.</li>
+        <li>
+          <span className="font-medium text-text">Run code</span>: names this person's runs in connected projects (Run ST-12), so a run has one name on every computer.
+        </li>
       </ul>
       <StatusLine status={status} />
       {adding && <AddUserDialog onClose={() => setAdding(false)} onAdded={(name) => { setAdding(false); setStatus({ tone: 'ok', text: `${name} added. Add them to a project in its Members.` }); data.retry(); }} />}

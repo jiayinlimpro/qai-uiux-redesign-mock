@@ -40,6 +40,7 @@ describe('default world (scenario 1, D91, D95)', () => {
     const teammates = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt);
     expect(teammates.length).toBeGreaterThan(0);
     expect(teammates.every((r) => r.ranBy === 'Sam Tan')).toBe(true);
+    expect(teammates.every((r) => r.runCode === 'ST')).toBe(true); // D105: "Run ST-12" on every computer
     const run = await api.getRun(teammates[0]!.id);
     const results = await api.listResults(run.id);
     expect(results.length).toBeGreaterThan(0);

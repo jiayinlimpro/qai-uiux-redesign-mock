@@ -19,7 +19,7 @@ import { OverviewLink } from '@/app/WayBackLink';
 import { to, type TestTab } from '@/app/routes';
 import { NEEDS_FIXING_TIP, showsNeedsFixingBadge } from '@/lib/exploreRules';
 import { formatClock, formatDate, plural } from '@/lib/format';
-import { isPulledRun, runName } from '@/lib/syncRules';
+import { isPulledRun, runName, runShortName } from '@/lib/syncRules';
 import { latestByBrowser } from '@/lib/resultRules';
 import { deleteImpact } from '@/lib/suiteRules';
 import { browserLabels, browserShortLabels, scriptLabels, sourceLabels, statusLabels } from '@/lib/labels';
@@ -236,7 +236,7 @@ export function TestDetail() {
         details={
           latest && latestRun ? (
             <>
-              {isPulledRun(latestRun) ? `Ran by ${latestRun.ranBy ?? 'a teammate'}` : `Run #${latestRun.number}`} · {latestRun.environment.name} ·{' '}
+              {runName(latestRun)}{isPulledRun(latestRun) ? ` · ${latestRun.ranBy ?? 'a teammate'}` : ''} · {latestRun.environment.name} ·{' '}
               {latest.perBrowser.length > 1 ? (
                 <BrowserMarks className="text-text" marks={latest.perBrowser.map((b) => ({ key: b.browser, status: b.status, label: browserShortLabels[b.browser] }))} />
               ) : (
@@ -260,7 +260,7 @@ export function TestDetail() {
                   <>
                     <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', className)} />
                     <span className="sr-only">{statusLabels[b.status]}: </span>
-                    {browserLabels[b.browser]} · {isPulledRun(run) ? runName(run) : `#${run.number}`} {run.environment.name}
+                    {browserLabels[b.browser]} · {runShortName(run)} {run.environment.name}
                   </>
                 );
                 return (
