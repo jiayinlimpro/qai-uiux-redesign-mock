@@ -108,7 +108,7 @@ return value were decided by the prototype and need the backend's agreement.
 | `getResult(id)` | `Result` | Stable | |
 | `setRunSpeedForTests(ms)` | | Test only | |
 | **Results actions** | | | |
-| `overrideResult(resultId, input)` | `Result` | Stable | Appends to `overrides[]`; newest applies (D62). |
+| `overrideResult(resultId, input)` | `Result` | Stable | Appends to `overrides[]`; newest applies (D62). D99: proof is `proofName` + `proofFile` (type, size, data URL) and/or `proofLink`. **Mock:** the file lives in browser storage (images scaled, other files ≤ 300 KB); the real product uploads it to file storage and keeps a reference. |
 | `markKnownIssue(testIds, input)` | `TestCase[]` | Stable | Stores who and when. |
 | `buildBugReport(resultId, { visualStepIndex? })` | `BugReport` | **Shape to confirm** | Editable fields; `formatBugReport` in `lib/resultRules.ts` makes the text (D60). |
 | `dismissVisualFlag(resultId, stepIndex, dismissed)` | `Result` | **Shape to confirm** | Looks fine / Undo (D59). |

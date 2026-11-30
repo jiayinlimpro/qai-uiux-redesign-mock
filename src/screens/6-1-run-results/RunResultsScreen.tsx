@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, CircleStop, Coins, Globe, Layers, Server, type LucideIcon } from 'lucide-react';
-import { listKnowledge, listResults, listRuns, listSuites, listLibraryTests } from '@/data/api';
+import { listKnowledge, listLatestResults, listResults, listRuns, listSuites, listLibraryTests } from '@/data/api';
 import type { Browser, ID, Run } from '@/data/types';
 import { SplitPane } from '@/components/ui/split-pane';
 import { Toast, type ToastMessage } from '@/components/ui/toast';
@@ -17,7 +17,7 @@ import { useGlobalSettings } from '@/app/settings';
 import { to } from '@/app/routes';
 import { formatCost, formatStarted, plural } from '@/lib/format';
 import { browserLabels, statusLabels } from '@/lib/labels';
-import { browserEvidence, buildResultRows, hasBugReport, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState, type ResultRow } from '@/lib/resultRules';
+import { browserEvidence, buildResultRows, hasBugReport, newerResultThan, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState, type ResultRow } from '@/lib/resultRules';
 import { countByStatus } from '@/lib/status';
 import { ResultsList } from './ResultsList';
 import { ResultDetail } from './ResultDetail';
@@ -50,15 +50,16 @@ export function RunResultsScreen({ run }: { run: Run }) {
   const [params, setParams] = useSearchParams();
   const data = useAsync(
     async () => {
-      const [results, tests, suites, knowledge, runs, models] = await Promise.all([
+      const [results, tests, suites, knowledge, runs, models, latest] = await Promise.all([
         listResults(run.id),
         listLibraryTests(project.id),
         listSuites(project.id),
         listKnowledge(project.id),
         listRuns(project.id),
         modelOptions(settings.providers),
+        listLatestResults(project.id),
       ]);
-      return { results, tests, suites, knowledge, runs, models: [...new Set(models.flatMap((g) => g.models))] };
+      return { results, tests, suites, knowledge, runs, latest, models: [...new Set(models.flatMap((g) => g.models))] };
     },
     [run.id, project.id, settings.providers],
     { keepPrevious: true },
@@ -107,6 +108,13 @@ export function RunResultsScreen({ run }: { run: Run }) {
   // Copy bug report from the detail describes the selected browser when it did not pass, else the lead browser.
   const reportBrowser = selected?.result && browser && browserEvidence(selected.result, browser).status !== 'passed' ? browser : undefined;
   const testOf = (row: ResultRow) => d.tests.find((t) => t.id === row.testId) ?? null;
+  // D99: the test's newer result (BR-STATUS-01), when this one is not the latest: an override changes only this run.
+  const newerOf = (row: ResultRow) => {
+    const newer = row.result ? newerResultThan(row.result, d.latest) : undefined;
+    const newerRun = newer && d.runs.find((x) => x.id === newer.runId);
+    return newer && newerRun ? { result: newer, run: newerRun } : undefined;
+  };
+  const selectedNewer = selected ? newerOf(selected) : undefined;
 
   const rerun = (picked: ResultRow[], model?: string) => {
     const ids = picked.filter((r) => !r.deleted).map((r) => r.testId);
@@ -194,6 +202,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
                   onOverride={() => setDialog({ kind: 'override', row: selected })}
                   onKnownIssue={() => setDialog({ kind: 'knownIssue', rows: [selected] })}
                   onOpenVisual={(stepIndex) => setDialog({ kind: 'visual', row: selected, stepIndex, ...(browser ? { browser } : {}) })}
+                  {...(selectedNewer ? { newer: selectedNewer } : {})}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center p-8 text-text-muted">
@@ -223,6 +232,10 @@ export function RunResultsScreen({ run }: { run: Run }) {
         <OverrideDialog
           result={dialog.row.result}
           label={dialog.row.displayId}
+          {...(() => {
+            const n = newerOf(dialog.row);
+            return n ? { newer: { label: `Run #${n.run.number}`, status: n.result.status } } : {};
+          })()}
           onClose={() => setDialog(null)}
           onSaved={(r) => {
             setDialog(null);

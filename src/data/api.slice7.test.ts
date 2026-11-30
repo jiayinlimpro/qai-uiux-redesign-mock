@@ -30,7 +30,8 @@ describe('listResults filters (BR-LIST-03)', () => {
 describe('overrideResult (BR-ACTION-01, BR-STATUS-05)', () => {
   it('needs reason + proof; replaces the status; keeps the AI verdict; stores who and when', async () => {
     await expect(api.overrideResult('res-12-cnt-04', { status: 'passed', reason: '', proofName: 'p.png' })).rejects.toThrow('Enter the reason.');
-    await expect(api.overrideResult('res-12-cnt-04', { status: 'passed', reason: 'ok', proofName: '' })).rejects.toThrow('Add a proof file.');
+    await expect(api.overrideResult('res-12-cnt-04', { status: 'passed', reason: 'ok', proofName: '' })).rejects.toThrow('Add a proof file or a link.');
+    await expect(api.overrideResult('res-12-cnt-04', { status: 'passed', reason: 'ok', proofLink: 'not a link' })).rejects.toThrow('Enter a full link, starting with https://');
     const r = await api.overrideResult('res-12-cnt-04', { status: 'passed', reason: 'PM confirmed', proofName: 'p.png' });
     expect(r.status).toBe('passed');
     expect(r.reason).toBeUndefined();

@@ -11,6 +11,13 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** File size: "820 B", "240 KB", "2.1 MB" (D99 proof files). */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** Run duration: "45s", "2m 54s", "1h 05m". */
 export function formatDuration(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1000));

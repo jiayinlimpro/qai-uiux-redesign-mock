@@ -1,32 +1,67 @@
 import { useState } from 'react';
-import { ShieldCheck, Tag } from 'lucide-react';
+import { FileText, Info, ShieldCheck, Tag, X } from 'lucide-react';
 import { markKnownIssue, overrideResult } from '@/data/api';
-import type { ID, Result, TestCase } from '@/data/types';
+import type { ID, Result, ResultOverride, TestCase } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, RadioGroup, Textarea } from '@/components/ui/field';
 import { ReasonChip, StatusChip } from '@/components/StatusViews';
 import { errorText } from '@/components/StatusLine';
-import { plural } from '@/lib/format';
+import { formatFileSize, plural } from '@/lib/format';
+import { statusLabels } from '@/lib/labels';
 import { validateOverride } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
+import { readProofFile } from './proofFile';
 
-/** 6.3 Override (dialog, 720 px), BR-ACTION-01: single result; reason and proof required; the AI verdict is kept for audit. */
-export function OverrideDialog({ result, label, onClose, onSaved }: { result: Result; label: string; onClose: () => void; onSaved: (r: Result) => void }) {
+type ProofFile = { name: string; file: NonNullable<ResultOverride['proofFile']> };
+
+/**
+ * 6.3 Override (dialog, 720 px), BR-ACTION-01: single result; a reason, and proof: a file, a link, or both (D99). The AI
+ * verdict is kept for audit. `newer`: the test has a newer result, so this override changes only this run (BR-STATUS-01).
+ */
+export function OverrideDialog({
+  result,
+  label,
+  newer,
+  onClose,
+  onSaved,
+}: {
+  result: Result;
+  label: string;
+  newer?: { label: string; status: Result['status'] };
+  onClose: () => void;
+  onSaved: (r: Result) => void;
+}) {
   const [status, setStatus] = useState<'passed' | 'failed'>(result.aiVerdict.status === 'passed' ? 'failed' : 'passed');
   const [reason, setReason] = useState('');
-  const [proofName, setProofName] = useState('');
+  const [proof, setProof] = useState<ProofFile | null>(null);
+  const [reading, setReading] = useState(false);
+  const [link, setLink] = useState('');
+  const [linkTouched, setLinkTouched] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const errors = validateOverride({ reason, proofName });
-  const ready = !errors.reason && !errors.proof;
+  const errors = validateOverride({ reason, proofName: proof?.name ?? '', proofLink: link });
+  const ready = !errors.reason && !errors.proof && !errors.link && !reading;
+
+  async function attach(f: File | undefined) {
+    if (!f) return;
+    setReading(true);
+    setError(null);
+    try {
+      setProof({ name: f.name, file: await readProofFile(f) });
+    } catch (e) {
+      setError(`Couldn't read the file: ${errorText(e)}`);
+    } finally {
+      setReading(false);
+    }
+  }
 
   async function save() {
     if (!ready) return;
     setSaving(true);
     try {
-      onSaved(await overrideResult(result.id, { status, reason, proofName }));
+      onSaved(await overrideResult(result.id, { status, reason, ...(proof ? { proofName: proof.name, proofFile: proof.file } : {}), ...(link.trim() ? { proofLink: link } : {}) }));
     } catch (e) {
       setError(errorText(e));
       setSaving(false);
@@ -68,8 +103,29 @@ export function OverrideDialog({ result, label, onClose, onSaved }: { result: Re
         <Field label="Reason" required>
           {(p) => <Textarea {...p} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. PM confirmed the WhatsApp link is intended." />}
         </Field>
-        <Field label="Proof" required hint={proofName ? `Attached: ${proofName}` : 'A screenshot, video or file that shows why.'}>
-          {(p) => (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="text-label text-text-muted">
+            Proof<span aria-hidden="true"> *</span> <span className="font-normal">(a file, a link, or both)</span>
+          </legend>
+          {proof ? (
+            <div className="flex items-center gap-3 rounded-control border border-border bg-surface-muted p-2.5">
+              {proof.file.data && proof.file.type.startsWith('image/') ? (
+                <img src={proof.file.data} alt="" className="h-12 w-20 shrink-0 rounded-control border border-border bg-bg object-cover" />
+              ) : (
+                <FileText aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block break-all font-medium">{proof.name}</span>
+                <span className="block text-label font-normal text-text-muted">
+                  {formatFileSize(proof.file.size)}
+                  {proof.file.data ? '' : ' · Too large to keep in the prototype: only its name and size are saved'}
+                </span>
+              </span>
+              <Button size="sm" variant="ghost" iconOnly aria-label={`Remove ${proof.name}`} onClick={() => setProof(null)}>
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+          ) : (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -79,28 +135,38 @@ export function OverrideDialog({ result, label, onClose, onSaved }: { result: Re
               onDrop={(e) => {
                 e.preventDefault();
                 setDragging(false);
-                const f = e.dataTransfer.files[0];
-                if (f) setProofName(f.name);
+                void attach(e.dataTransfer.files[0]);
               }}
               className={cn('flex flex-wrap items-center justify-center gap-2 rounded-control border border-dashed p-4 text-text-muted', dragging ? 'border-accent bg-accent-soft' : 'border-border')}
             >
-              Drop a screenshot, video or file here, or
-              <label className="cursor-pointer rounded-control border border-border bg-surface px-3 py-1 font-semibold text-text hover:bg-hover">
-                Choose file
-                <input
-                  {...p}
-                  type="file"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setProofName(f.name);
-                  }}
-                />
-              </label>
+              {reading ? (
+                'Reading the file…'
+              ) : (
+                <>
+                  Drop a screenshot, video or file here, or
+                  <label className="cursor-pointer rounded-control border border-border bg-surface px-3 py-1 font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent hover:bg-hover">
+                    Choose file
+                    <input type="file" aria-label="Choose a proof file" className="sr-only" onChange={(e) => void attach(e.target.files?.[0])} />
+                  </label>
+                </>
+              )}
             </div>
           )}
-        </Field>
-        <p className="text-label font-normal text-text-muted">The result shows who overrode it, with your reason and proof. The pass rate uses the new status.</p>
+          <Field label="Link" hint="e.g. a ClickUp comment, an email or a chat message." {...(linkTouched && errors.link ? { error: errors.link } : {})}>
+            {(p) => <Input {...p} type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} onBlur={() => setLinkTouched(true)} placeholder="https://" />}
+          </Field>
+        </fieldset>
+        {newer && (
+          <p className="flex items-start gap-2 rounded-control border border-border bg-surface-muted px-3 py-2 text-dense">
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-text-muted" />
+            <span>
+              A newer result exists ({newer.label}, {statusLabels[newer.status]}). This override changes only this run, not the test’s status.
+            </span>
+          </p>
+        )}
+        <p className="text-label font-normal text-text-muted">
+          The result shows who overrode it, with your reason and proof. The pass rate uses the new status.
+        </p>
         {error && (
           <p role="alert" className="text-failed-text">
             {error}

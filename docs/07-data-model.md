@@ -87,12 +87,16 @@ interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mod
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  overrides?: { status: 'passed'|'failed'; reason: string; proofName: string; by: string; at: string }[];   // history, oldest first; the newest applies (D62)
+  overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
   usage?: { inputTokens: number; outputTokens: number };
   knowledgeUsed?: ID[];                 // knowledge items the run gave the AI for this test
   logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[] }
+// BR-ACTION-01 (D99): proof is a file, a link, or both. proofFile is written when saved; absent on older overrides → "Not stored".
+// proofFile.data: the file as a data URL (an image scaled down); absent when too large for the prototype (the real product stores every file).
+interface ResultOverride { status: 'passed'|'failed'; reason: string;
+  proofName?: string; proofFile?: { type: string; size: number; data?: string }; proofLink?: string; by: string; at: string }
 interface ResultStep { index: number; text: string; status: Status; durationMs: number; screenshotId?: ID;
   actions: { text: string; raw: string; locator?: string }[]; check?: { expected: string; found: string; ok: boolean };
   aiReasoning?: string;                 // one line, always shown
@@ -147,7 +151,8 @@ startRun({ projectId, testIds, environmentId, browsers, model, forceAi, advanced
 pauseRun / resumeRun / stopRun(runId) → Run · skipTest(runId, testId) → Run   // BR-RUN-10/14/15
 listRuns / getRun / listResults(runId, filters?) / getResult     // filters: status, reason, mode, search, worthALook (BR-LIST-03);
                                                                      // tests of the run without a result are Not run (the screen adds them, D55)
-overrideResult(resultId, { status, reason, proofName }) → Result    // adds to Result.overrides with by + at; the newest applies; AI verdict kept (BR-ACTION-01, BR-STATUS-05, D62)
+overrideResult(resultId, { status, reason, proofName?, proofFile?, proofLink? }) → Result   // proof: a file, a link, or both (D99); adds to Result.overrides
+                                                                     // with by + at; the newest applies; AI verdict kept (BR-ACTION-01, BR-STATUS-05, D62)
 markKnownIssue(testIds, { note?, ticketRef? }) → TestCase[]          // stores by + markedAt; no new version (BR-ACTION-02)
 buildBugReport(resultId, { visualStepIndex? }) → BugReport           // { title, environment, steps[], expected, actual, screenshot?, earlierScreenshots[] } (D90),
                                                                      // editable; formatBugReport (lib) makes the Copy text (BR-ACTION-03, D60)

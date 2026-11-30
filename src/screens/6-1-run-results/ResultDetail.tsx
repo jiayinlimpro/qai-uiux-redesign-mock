@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bug, Code, Ellipsis, Folder, ListChecks, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
-import type { Browser, KnowledgeItem, Run, TestCase } from '@/data/types';
+import type { Browser, KnowledgeItem, Result, ResultOverride, Run, TestCase } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { BrowserChip, ModeChip, ReasonChip, StatusChip } from '@/components/StatusViews';
 import { to } from '@/app/routes';
 import { formatDate } from '@/lib/format';
-import { reasonLabels, statusLabels } from '@/lib/labels';
-import { canOverride, failureHeadline, hasBugReport, latestOverride, versionLine, type ResultOverride, type ResultRow } from '@/lib/resultRules';
+import { canOverride, failureHeadline, hasBugReport, latestOverride, versionLine, type ResultRow } from '@/lib/resultRules';
 import { Menu } from '@/components/ui/menu';
+import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
 import { TechnicalTab } from './TechnicalTab';
 
@@ -18,7 +18,7 @@ type DetailTab = 'steps' | 'technical';
 
 /**
  * 6.1 right: result detail (screens/07-results.md). Suite · "<ID> · <title>" · chips · version line with Open test /
- * View test history · Re-run (primary) · Copy bug report · Edit test · Override · banners · tabs.
+ * View test history · Re-run (primary) · Copy bug report · Edit test · Override · override card (D99, D100) · tabs.
  */
 export function ResultDetail({
   row,
@@ -36,6 +36,7 @@ export function ResultDetail({
   onOverride,
   onKnownIssue,
   onOpenVisual,
+  newer,
 }: {
   row: ResultRow;
   run: Run;
@@ -53,14 +54,16 @@ export function ResultDetail({
   onOverride: () => void;
   onKnownIssue: () => void;
   onOpenVisual: (stepIndex: number) => void;
+  /** D99: the test's newer result (BR-STATUS-01), when this one is not the latest. */
+  newer?: { result: Result; run: Run };
 }) {
   const [tab, setTab] = useState<DetailTab>('steps');
+  const [proof, setProof] = useState<ResultOverride | null>(null);
   const r = row.result;
   const multi = (r?.perBrowser.length ?? 0) > 1;
   const idPrefix = `result-${row.key}`;
-  // D62: every override is kept; the newest applies, earlier ones are listed under History (newest first).
+  // D62: every override is kept; the newest applies (D99, D100: shown in the override card).
   const latest = r ? latestOverride(r) : undefined;
-  const earlier: ResultOverride[] = r?.overrides ? r.overrides.slice(0, -1).reverse() : [];
   // D79: Copy bug report sits in the failure card, next to the recommendation; the header keeps it only without a card.
   const bugReport = Boolean(r && hasBugReport(r));
   const failureCard = Boolean(r && r.failure && failureHeadline(r));
@@ -113,6 +116,11 @@ export function ResultDetail({
         </h2>
         <p className="flex flex-wrap items-center gap-1.5">
           <StatusChip status={row.status} />
+          {latest && (
+            <Chip tone="info" icon={ShieldCheck}>
+              Overridden
+            </Chip>
+          )}
           {r?.reason && <ReasonChip reason={r.reason} />}
           {r && <ModeChip mode={r.mode} />}
           {r && r.perBrowser.map((b) => <BrowserChip key={b.browser} browser={b.browser} status={multi ? b.status : undefined} />)}
@@ -144,32 +152,12 @@ export function ResultDetail({
         </div>
       )}
       {r && latest && (
-        <div role="note" className="rounded-card border border-border bg-surface-muted px-4 py-2">
-          <span className="font-semibold">
-            Overridden to {statusLabels[latest.status]} by {latest.by} · {formatDate(latest.at)}
-          </span>
-          <span className="text-text-muted">
-            {' '}
-            · AI verdict: {statusLabels[r.aiVerdict.status]}
-            {r.aiVerdict.reason ? ` · ${reasonLabels[r.aiVerdict.reason]}` : ''}
-          </span>
-          <p>Reason: {latest.reason}</p>
-          <p className="text-text-muted">Proof: {latest.proofName}</p>
-          {earlier.length > 0 && (
-            <section aria-labelledby={`${idPrefix}-override-history`} className="mt-2 border-t border-border pt-2">
-              <h3 id={`${idPrefix}-override-history`} className="text-label text-text-muted">
-                History · earlier overrides
-              </h3>
-              <ol className="mt-1 flex flex-col gap-1">
-                {earlier.map((o, i) => (
-                  <li key={i} className="text-text-muted">
-                    {statusLabels[o.status]} by {o.by} · {formatDate(o.at)} · Reason: {o.reason} · Proof: {o.proofName}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-        </div>
+        <OverrideCard
+          result={r}
+          idPrefix={idPrefix}
+          {...(newer ? { newer: { label: `Run #${newer.run.number}`, status: newer.result.status, href: to.run(projectId, newer.run.id, newer.result.id) } } : {})}
+          onOpenProof={setProof}
+        />
       )}
       {test?.knownIssue && (test.knownIssue.note || test.knownIssue.by) && (
         <p className="text-text-muted">
@@ -212,6 +200,7 @@ export function ResultDetail({
           </TabPanel>
         </div>
       )}
+      {r && proof && <ProofViewer result={r} run={run} runLabel={`Run #${run.number}`} displayId={row.displayId} override={proof} onClose={() => setProof(null)} />}
     </div>
   );
 }

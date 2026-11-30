@@ -32,7 +32,7 @@ import { sumCost } from '@/lib/status';
 import { leadBrowser, notComparedReason } from '@/lib/resultRules';
 import { actionsFor, aiThoughtFor, deriveSteps, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 
-export const SEED_VERSION = 18; // 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89)
+export const SEED_VERSION = 19; // 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: override proof image and link (D99)
 
 /**
  * Mock engine pace for seeded demo runs: timer ticks per work tick (normal runs: 1). Run #14 has 14 work ticks left
@@ -489,6 +489,20 @@ simulateRun({
   },
 });
 
+/** D99: the proof image of the CNT-04 override, a drawn stand-in for a chat screenshot (the prototype has no real screenshots). */
+const CONFIRMATION_PROOF = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f4f5f7"/>' +
+    '<rect x="0" y="0" width="640" height="48" fill="#ffffff"/><text x="24" y="30" font-family="Arial" font-size="16" font-weight="700" fill="#1f2937">#qcfixer-release</text>' +
+    '<circle cx="48" cy="96" r="18" fill="#c7d2fe"/><text x="76" y="92" font-family="Arial" font-size="14" font-weight="700" fill="#1f2937">Product owner</text>' +
+    '<text x="190" y="92" font-family="Arial" font-size="12" fill="#6b7280">14 Oct 2026, 10:52</text>' +
+    '<rect x="76" y="104" width="520" height="64" rx="10" fill="#ffffff" stroke="#e5e7eb"/>' +
+    '<text x="92" y="130" font-family="Arial" font-size="14" fill="#1f2937">Confirmed: the phone number on Contact Us should open</text>' +
+    '<text x="92" y="152" font-family="Arial" font-size="14" fill="#1f2937">WhatsApp (wa.link) on this release. Not a bug.</text>' +
+    '<circle cx="48" cy="216" r="18" fill="#bbf7d0"/><text x="76" y="212" font-family="Arial" font-size="14" font-weight="700" fill="#1f2937">Jia Yin</text>' +
+    '<rect x="76" y="224" width="300" height="40" rx="10" fill="#ffffff" stroke="#e5e7eb"/><text x="92" y="249" font-family="Arial" font-size="14" fill="#1f2937">Thanks, overriding CNT-04 to Passed.</text>' +
+    '</svg>',
+)}`;
+
 // #8: CNT-04 re-run. AI said Needs confirmation; the tester overrode it to Passed. No script (AI verdict not passed).
 simulateRun({
   number: 8, startedAt: '2026-10-14T09:00:00.000Z', environmentId: ENV.uat, scopeLabel: 'CNT-04 only', testIds: ['CNT-04'],
@@ -499,7 +513,15 @@ simulateRun({
       expected: 'tel: link',
       found: 'https://wa.link/mgz96d',
       aiVerdict: { status: 'failed', reason: 'needs_confirmation', confidence: 'medium' },
-      override: { status: 'passed', reason: 'Business confirmed the phone number should open WhatsApp on this release.', proofName: 'cnt-04-confirmation.png', by: CURRENT_USER, at: '2026-10-14T11:00:00.000Z' },
+      override: {
+        status: 'passed',
+        reason: 'Business confirmed the phone number should open WhatsApp on this release.',
+        proofName: 'cnt-04-confirmation.png',
+        proofFile: { type: 'image/svg+xml', size: CONFIRMATION_PROOF.length, data: CONFIRMATION_PROOF },
+        proofLink: 'https://app.clickup.com/t/86ex7cnt04',
+        by: CURRENT_USER,
+        at: '2026-10-14T11:00:00.000Z',
+      },
     },
   },
 });

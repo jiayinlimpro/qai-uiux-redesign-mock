@@ -87,12 +87,20 @@ export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mo
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  overrides?: { status: 'passed'|'failed'; reason: string; proofName: string; by: string; at: string }[];   // history, oldest first; the newest applies (D62)
+  overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
   usage?: { inputTokens: number; outputTokens: number };
   knowledgeUsed?: ID[];                 // knowledge items the run gave the AI for this test
   logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[] }
+/**
+ * BR-ACTION-01 (D62, D99): one override of a result, with its proof: a file, a link, or both (at least one).
+ * `proofName`: the file's name. `proofFile`: written when saved (D99); absent on older overrides → "Not stored".
+ * `proofFile.data`: the file as a data URL (an image is scaled down first); absent when it was too large for the prototype.
+ */
+export interface ResultOverride { status: 'passed'|'failed'; reason: string;
+  proofName?: string; proofFile?: { type: string; size: number; data?: string }; proofLink?: string;
+  by: string; at: string }
 export interface ResultStep { index: number; text: string; status: Status; durationMs: number; screenshotId?: ID;
   actions: { text: string; raw: string; locator?: string }[]; check?: { expected: string; found: string; ok: boolean };
   aiReasoning?: string;                 // one line, always shown

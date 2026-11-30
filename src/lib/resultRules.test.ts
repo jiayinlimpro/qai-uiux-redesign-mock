@@ -3,6 +3,8 @@ import type { Result, ResultStep } from '@/data/types';
 import {
   allBrowserSteps,
   applyOverride,
+  isOverruled,
+  newerResultThan,
   browserEvidence,
   browserNotRunNote,
   latestByBrowser,
@@ -180,8 +182,31 @@ describe('result detail', () => {
 
 describe('override (BR-ACTION-01 / BR-STATUS-05)', () => {
   it('needs a reason and a proof file', () => {
-    expect(validateOverride({ reason: ' ', proofName: '' })).toEqual({ reason: 'Enter the reason.', proof: 'Add a proof file.' });
+    expect(validateOverride({ reason: ' ', proofName: '' })).toEqual({ reason: 'Enter the reason.', proof: 'Add a proof file or a link.' });
     expect(validateOverride({ reason: 'PM confirmed', proofName: 'x.png' })).toEqual({});
+    expect(validateOverride({ reason: 'PM confirmed', proofLink: 'https://app.clickup.com/t/86ex1' })).toEqual({});
+    expect(validateOverride({ reason: 'PM confirmed', proofLink: 'clickup task 12' })).toEqual({ link: 'Enter a full link, starting with https://' });
+    expect(validateOverride({ reason: 'PM confirmed', proofName: 'x.png', proofLink: 'ftp://x' })).toEqual({ link: 'Enter a full link, starting with https://' });
+  });
+  it('stores the proof file and link with the override; a link alone is enough (D99)', () => {
+    const file = { type: 'image/jpeg', size: 1200, data: 'data:image/jpeg;base64,AAA' };
+    const r = applyOverride(result(), { status: 'passed', reason: 'ok', proofName: ' shot.png ', proofFile: file, proofLink: ' https://x.test/1 ' }, 'Jia Yin', 't');
+    expect(r.overrides![0]).toEqual({ status: 'passed', reason: 'ok', proofName: 'shot.png', proofFile: file, proofLink: 'https://x.test/1', by: 'Jia Yin', at: 't' });
+    const linkOnly = applyOverride(result(), { status: 'passed', reason: 'ok', proofLink: 'https://x.test/1' }, 'Jia Yin', 't');
+    expect(linkOnly.overrides![0]).toEqual({ status: 'passed', reason: 'ok', proofLink: 'https://x.test/1', by: 'Jia Yin', at: 't' });
+  });
+  it('the AI verdict reads as history only when the newest override disagrees with it (D99, D100)', () => {
+    expect(isOverruled(result())).toBe(false);
+    expect(isOverruled(applyOverride(result(), { status: 'passed', reason: 'a', proofName: 'x' }, 'u', 't1'))).toBe(true);
+    const back = applyOverride(applyOverride(result(), { status: 'passed', reason: 'a', proofName: 'x' }, 'u', 't1'), { status: 'failed', reason: 'b', proofName: 'y' }, 'u', 't2');
+    expect(isOverruled(back)).toBe(false);
+  });
+  it('a newer result of the same test means the override changes only this run (D99)', () => {
+    const old = result({ id: 'r-old' });
+    const latest = { [old.testId]: result({ id: 'r-new' }) };
+    expect(newerResultThan(old, latest)?.id).toBe('r-new');
+    expect(newerResultThan(latest[old.testId]!, latest)).toBeUndefined();
+    expect(newerResultThan(old, {})).toBeUndefined();
   });
   it('replaces the status, keeps the AI verdict, stores who and when', () => {
     const r = applyOverride(result(), { status: 'passed', reason: ' PM confirmed ', proofName: 'x.png' }, 'Jia Yin', '2026-11-10T10:00:00Z');

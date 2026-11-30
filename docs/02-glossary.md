@@ -23,7 +23,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **Result** | The outcome of one test case in one run. Has a status, optional failure reason, evidence, cost. | Multi-browser and data rows roll up into one result. |
 | **Status** | Passed · Failed · Couldn't complete · Not run. | See BR-STATUS. |
 | **Failure reason** | Why a result failed or couldn't complete. Set by the system. | See BR-REASON. Users cannot edit it. |
-| **Override** | A user's manual change of a result's status, with mandatory reason and proof. The AI verdict is kept. | |
+| **Override** | A user's manual change of a result's status, with a mandatory reason and proof (a file, a link, or both, D99). The AI verdict is kept. | Shown as "Overridden" with an override card. |
 | **Known issue** | A user mark on a test/result: failing for a known, reported reason. | Still runs and is recorded. |
 | **Visual comparison** | Project-level option: script replays compare screenshots at the end of each step with the **previous run** of the same test. Differences are **flagged, never failed**. | Per-test exclusion; ignore areas. |
 | **Ignore area** | A region of a step's screenshot excluded from visual comparison (rotating banners, counters). | Per test. |

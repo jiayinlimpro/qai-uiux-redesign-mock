@@ -10,7 +10,7 @@ import { StatusChip } from '@/components/StatusViews';
 import { StatusIcon, statusIcons } from '@/components/StatusIcon';
 import { formatDuration, plural } from '@/lib/format';
 import { browserLabels, reasonLabels, statusLabels } from '@/lib/labels';
-import { browserEvidence, browserNotRunNote, dataRowsBreakdown, defaultExpandedStep, failureHeadline, leadBrowser, reasonGuidance, visualMark } from '@/lib/resultRules';
+import { browserEvidence, browserNotRunNote, dataRowsBreakdown, defaultExpandedStep, failureHeadline, isOverruled, latestOverride, leadBrowser, reasonGuidance, visualMark } from '@/lib/resultRules';
 import { rowsPassed } from '@/lib/suiteRules';
 import { cn } from '@/lib/utils';
 
@@ -54,6 +54,12 @@ export function StepsEvidence({
   const failed = evStatus === 'failed';
   const reason = ev.lead ? result.aiVerdict.reason : ev.reason;
   const lead = leadBrowser(result.perBrowser);
+  // D100: the failure card is always "AI verdict". It keeps its colour and recommendation only while it explains the
+  // status shown; once a person's override changed the status it is muted and the recommendation (already acted on) goes.
+  const overruled = isOverruled(result);
+  const override = latestOverride(result);
+  const guidance = reason && !overruled;
+  const tone = overruled ? 'muted' : failed ? 'failed' : 'cc';
   const rows = result.dataRows ? dataRowsBreakdown(result.dataRows, test?.testData) : null;
   const rollup = rowsPassed(result);
 
@@ -85,7 +91,9 @@ export function StepsEvidence({
               {statusLabels[ev.status]} in {browserLabels[ev.browser]}.
             </span>{' '}
             <span className="text-text-muted">
-              The result is {statusLabels[result.status]} because {browserLabels[lead]} {result.status === 'failed' ? 'failed' : result.status === 'couldnt_complete' ? "couldn't complete" : statusLabels[result.status].toLowerCase()}.
+              {override
+                ? `The result is ${statusLabels[result.status]} because ${override.by} overrode it.`
+                : `The result is ${statusLabels[result.status]} because ${browserLabels[lead]} ${result.status === 'failed' ? 'failed' : result.status === 'couldnt_complete' ? "couldn't complete" : statusLabels[result.status].toLowerCase()}.`}
             </span>
           </span>
         </p>
@@ -99,9 +107,18 @@ export function StepsEvidence({
       )}
 
       {headline && failure && (
-        <section aria-label="Failure summary" className={cn('flex flex-col gap-3 rounded-card border bg-surface p-4', failed ? 'border-failed-border' : 'border-cc-border')}>
-          <h3 className="flex items-center gap-2.5 font-semibold">
-            <span className={cn('inline-flex size-7 shrink-0 items-center justify-center rounded-control', failed ? 'bg-failed-fill text-failed-dot' : 'bg-cc-fill text-cc-dot')}>
+        <section
+          aria-label={overruled ? 'AI verdict, overridden' : 'AI verdict'}
+          className={cn('flex flex-col gap-3 rounded-card border bg-surface p-4', tone === 'muted' ? 'border-border' : tone === 'failed' ? 'border-failed-border' : 'border-cc-border')}
+        >
+          <p className="-mb-1 text-label uppercase tracking-wide text-text-muted">{overruled ? 'AI verdict · overridden' : 'AI verdict'}</p>
+          <h3 className={cn('flex items-center gap-2.5 font-semibold', overruled && 'text-text-muted')}>
+            <span
+              className={cn(
+                'inline-flex size-7 shrink-0 items-center justify-center rounded-control',
+                tone === 'muted' ? 'bg-hover text-text-muted' : tone === 'failed' ? 'bg-failed-fill text-failed-dot' : 'bg-cc-fill text-cc-dot',
+              )}
+            >
               {failed ? <CircleX aria-hidden="true" className="size-4" /> : <TriangleAlert aria-hidden="true" className="size-4" />}
             </span>
             {headline}
@@ -112,14 +129,14 @@ export function StepsEvidence({
               <p className="text-label uppercase tracking-wide text-text-muted">Expected</p>
               <p className="mt-1 break-words font-mono text-label font-normal leading-[18px]">{failure.expected}</p>
             </div>
-            <div className={cn('min-w-0 rounded-control px-3 py-2.5', failed ? 'bg-failed-fill text-failed-text' : 'bg-cc-fill text-cc-text')}>
-              <p className="text-label uppercase tracking-wide">Found</p>
+            <div className={cn('min-w-0 rounded-control px-3 py-2.5', tone === 'muted' ? 'border border-border bg-surface-muted' : tone === 'failed' ? 'bg-failed-fill text-failed-text' : 'bg-cc-fill text-cc-text')}>
+              <p className={cn('text-label uppercase tracking-wide', tone === 'muted' && 'text-text-muted')}>Found</p>
               <p className="mt-1 break-words font-mono text-label font-normal leading-[18px]">{failure.found}</p>
             </div>
           </div>
-          {(reason || onCopyBugReport) && (
+          {(guidance || onCopyBugReport) && (
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-              {reason && (
+              {guidance && (
                 <>
                   <Lightbulb aria-hidden="true" className="size-[18px] shrink-0 text-accent" />
                   <p className="min-w-0 flex-[1_1_16rem] text-dense text-text-muted">
@@ -129,7 +146,7 @@ export function StepsEvidence({
                 </>
               )}
               {onCopyBugReport && (
-                <Button size="sm" icon={Bug} onClick={onCopyBugReport} className={cn(!reason && 'ml-auto')}>
+                <Button size="sm" icon={Bug} onClick={onCopyBugReport} className={cn(!guidance && 'ml-auto')}>
                   Copy bug report
                 </Button>
               )}

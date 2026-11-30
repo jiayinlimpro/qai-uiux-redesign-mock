@@ -2,7 +2,7 @@
  * Run results rules (screens/07-results.md, 6.1–6.4): rows, sorting, filters, reason guidance, version line,
  * override, visual flags, bug report. Pure functions; the rule ID is in each comment.
  */
-import type { Platform, Browser, CcReason, FailReason, ID, Mode, NotComparedReason, Result, ResultStep, Run, Status, Suite, TestCase, TestData } from '@/data/types';
+import type { Platform, Browser, CcReason, FailReason, ID, Mode, NotComparedReason, Result, ResultOverride, ResultStep, Run, Status, Suite, TestCase, TestData } from '@/data/types';
 import { browserLabels, browserShortLabels, modeLabels, reasonLabels } from './labels';
 import { compareTestIds } from './suiteRules';
 import { formatDate, plural } from './format';
@@ -217,32 +217,81 @@ export function dataRowsBreakdown(
 /** Single result only; a Not run result has no verdict to override. */
 export const canOverride = (r: Pick<Result, 'aiVerdict'>) => r.aiVerdict.status !== 'not_run';
 
-export function validateOverride(input: { reason: string; proofName: string }): { reason?: string; proof?: string } {
-  return {
-    ...(input.reason.trim() ? {} : { reason: 'Enter the reason.' }),
-    ...(input.proofName.trim() ? {} : { proof: 'Add a proof file.' }),
-  };
+export type { ResultOverride };
+
+/** What the Override dialog sends (BR-ACTION-01, D99): proof is a file, a link, or both. */
+export interface OverrideInput {
+  status: 'passed' | 'failed';
+  reason: string;
+  proofName?: string;
+  proofFile?: ResultOverride['proofFile'];
+  proofLink?: string;
 }
 
-export type ResultOverride = NonNullable<Result['overrides']>[number];
+/** D99: a proof link is a full web address (http or https). */
+export function isWebLink(text: string): boolean {
+  try {
+    const u = new URL(text.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/** BR-ACTION-01 (D99): a reason, and proof: a file, a link, or both. A link must be a full web address. */
+export function validateOverride(input: Pick<OverrideInput, 'reason' | 'proofName' | 'proofLink'>): { reason?: string; proof?: string; link?: string } {
+  const name = input.proofName?.trim() ?? '';
+  const link = input.proofLink?.trim() ?? '';
+  return {
+    ...(input.reason.trim() ? {} : { reason: 'Enter the reason.' }),
+    ...(name || link ? {} : { proof: 'Add a proof file or a link.' }),
+    ...(link && !isWebLink(link) ? { link: 'Enter a full link, starting with https://' } : {}),
+  };
+}
 
 /** The override that applies: the newest one (D62). */
 export const latestOverride = (r: Pick<Result, 'overrides'>): ResultOverride | undefined => r.overrides?.[r.overrides.length - 1];
 
+/** D99: the newest override says something other than the AI, so the AI's evidence reads as history ("AI verdict"). */
+export function isOverruled(r: Pick<Result, 'overrides' | 'aiVerdict'>): boolean {
+  const latest = latestOverride(r);
+  return Boolean(latest && latest.status !== r.aiVerdict.status);
+}
+
+/**
+ * BR-STATUS-05: the status comes from the newest override; the AI verdict is kept. A failed override keeps the AI's
+ * failure reason when the AI also said Failed (BR-REASON-03: reasons are set by the system, never typed).
+ */
+function withOverrides(result: Result, overrides: ResultOverride[]): Result {
+  const latest = overrides[overrides.length - 1];
+  if (!latest) return result;
+  const { reason: _r, ...rest } = result;
+  const keepReason = latest.status === 'failed' && result.aiVerdict.status === 'failed' ? result.aiVerdict.reason : undefined;
+  return { ...rest, status: latest.status, ...(keepReason ? { reason: keepReason } : {}), overrides };
+}
+
 /**
  * BR-STATUS-05: the override replaces the status used in all counts; the AI verdict is kept. Every override is kept as
- * history (oldest first) and the newest applies (D62, CLAUDE.md rule 10). A failed override keeps the AI's failure reason
- * when the AI also said Failed (BR-REASON-03: reasons are set by the system, never typed).
+ * history (oldest first) and the newest applies (D62, CLAUDE.md rule 10). D99: the proof is a file, a link, or both.
  */
-export function applyOverride(result: Result, input: { status: 'passed' | 'failed'; reason: string; proofName: string }, by: string, at: string): Result {
-  const { reason: _r, ...rest } = result;
-  const keepReason = input.status === 'failed' && result.aiVerdict.status === 'failed' ? result.aiVerdict.reason : undefined;
-  return {
-    ...rest,
+export function applyOverride(result: Result, input: OverrideInput, by: string, at: string): Result {
+  const name = input.proofName?.trim();
+  const link = input.proofLink?.trim();
+  const entry: ResultOverride = {
     status: input.status,
-    ...(keepReason ? { reason: keepReason } : {}),
-    overrides: [...(result.overrides ?? []), { status: input.status, reason: input.reason.trim(), proofName: input.proofName.trim(), by, at }],
+    reason: input.reason.trim(),
+    ...(name ? { proofName: name, ...(input.proofFile ? { proofFile: input.proofFile } : {}) } : {}),
+    ...(link ? { proofLink: link } : {}),
+    by,
+    at,
   };
+  return withOverrides(result, [...(result.overrides ?? []), entry]);
+}
+
+/** D99: the test's latest result (BR-STATUS-01) when it is not this one: an override of an older result changes only its run. */
+export function newerResultThan<R extends Pick<Result, 'id' | 'testId'>>(result: Pick<Result, 'id' | 'testId'>, latestByTest: Record<ID, R>): R | undefined {
+  const latest = latestByTest[result.testId];
+  return latest && latest.id !== result.id ? latest : undefined;
 }
 
 // ---------- evidence per browser (D86, BR-STATUS-03, BR-RUN-03) ----------

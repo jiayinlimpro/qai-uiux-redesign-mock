@@ -40,7 +40,7 @@ import { snapshotEnvironment } from '@/lib/runRules';
 export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
-import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type ResultFilterState } from '@/lib/resultRules';
+import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
 import { CURRENT_USER } from './mock/seed';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
 export type { BugReport };
@@ -130,7 +130,7 @@ export interface ResultFilters {
   search?: string;
   worthALook?: boolean;
 }
-export interface OverrideInput { status: 'passed' | 'failed'; reason: string; proofName: string }
+export type { OverrideInput } from '@/lib/resultRules';
 export interface KnownIssueInput { note?: string; ticketRef?: string }
 /** Live run events: progress (the run), narration (what the AI is doing now, 5.2), result (a test finished). */
 export type RunEvent = EngineEvent;
@@ -1098,11 +1098,12 @@ export async function getResult(resultId: ID): Promise<Result> {
 }
 
 // ---------- result actions ----------
-/** BR-ACTION-01 / BR-STATUS-05: new status with reason + proof; the AI verdict is kept; who and when are stored. */
+/** BR-ACTION-01 / BR-STATUS-05: new status with reason + proof (a file, a link, or both, D99); the AI verdict is kept; who and when are stored. */
 export async function overrideResult(resultId: ID, input: OverrideInput): Promise<Result> {
   await delay();
   const errors = validateOverride(input);
-  if (errors.reason || errors.proof) throw new Error(errors.reason ?? errors.proof);
+  const error = errors.reason ?? errors.proof ?? errors.link;
+  if (error) throw new Error(error);
   return structuredClone(
     mutate((db) => {
       const r = find(db.results, resultId, 'Result');

@@ -18,4 +18,5 @@ Kept for later, after the core is stable. Do not add UI for these unless marked 
 | Mobile web / native app targets | Keep "target" (browser + viewport) generic in the model |
 | Credential security hardening | Encryption, masking policy (on hold) |
 | Collaboration / shared workspace | Handover via export/import only |
+| Second-person approval of overrides | Someone else confirms an override before it applies (D99 considered it; product owner: not now) |
 | Test data file upload fields | |
