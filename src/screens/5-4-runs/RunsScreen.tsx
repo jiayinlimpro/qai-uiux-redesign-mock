@@ -140,7 +140,7 @@ export function RunsScreen() {
                 const c = countRunStatuses(run.testIds, [...base, ...(liveResults.get(run.id) ?? []).filter((r) => !seen.has(r.id))]);
                 return (
                   <Tr key={run.id}>
-                    <Td>
+                    <Td className="whitespace-nowrap">
                       {isPulledRun(run) && !run.runCode ? (
                         <span className="text-text-muted" title="A teammate's run synced before run codes">
                           <span aria-hidden="true">–</span>
