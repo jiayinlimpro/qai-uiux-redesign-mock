@@ -171,6 +171,8 @@ vs Axure Cloud, GitHub Desktop vs github.com). What they share, and QAI Cloud fo
 - **Browse first**: content as cards (workspaces, projects, reports) rather than dense work tables.
 - **An item page with its own header and tabs** (repository, workspace, report).
 - **Viewing and sharing on the web, authoring on the desktop**: an "Open in Desktop" hand-off.
+- D107: QAI Cloud stays **read-only**: no Override, Looks fine, Known issue or edits in the browser (compared with the tech lead
+  draft's "read-mostly" web build of the desktop screens).
 QAI Cloud: deep violet top bar (`--cloud-bar`), "QAI Cloud" app tile, Projects · Users tabs, avatar; project
 cards; project header with Dashboard · Suites · Runs · Environments · Knowledge · History · Members tabs (D93, D95, D98) and **Open in QAI Desktop** (opens the connected local project's Suites; "Get it in QAI Desktop" when it
 is not on this computer; not shown to Viewers); browser tab "QAI Cloud". QAI Desktop is unchanged.
