@@ -1,5 +1,5 @@
 import * as api from './api';
-import { getDb, resetMockDb, setMockLatency } from './mock/store';
+import { getDb, getWorld, resetMockDb, setMockLatency } from './mock/store';
 
 const advanced = { headless: false, parallel: false, workers: 2, maxAiSteps: 40, maxActionsPerStep: 10 };
 const waitFor = async (cond: () => boolean, ms = 4000) => {
@@ -63,6 +63,20 @@ describe('a simulated run (BR-RUN-01/03/05, BR-SCRIPT-01)', () => {
     const done = await api.getRun(run.id);
     expect(done.cost).toBeCloseTo(results.reduce((n, r) => n + r.cost, 0), 5);
     expect(done.progress.done).toBe(3);
+  });
+  it('in a connected project each result uploads as it finishes, with the run (D101)', async () => {
+    await api.stopRun('run-14');
+    const run = await api.startRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-01', 't-cnt-02'], environmentId: 'env-uat', browsers: ['chrome'], model: 'gpt-4.1', forceAi: false, advanced });
+    expect(run.runCode).toBe('ST'); // D105
+    expect(await waitFor(() => getWorld().cloud.results.some((r) => r.runId === run.id))).toBe(true); // the first result is up before the run ends
+    expect(await waitFor(() => runState(run.id) === 'completed')).toBe(true);
+    const cloudRun = getWorld().cloud.runs.find((r) => r.id === run.id)!;
+    expect(cloudRun).toMatchObject({ state: 'completed', runCode: 'ST', ranBy: 'Sam Tan' });
+    expect(cloudRun.lastSeenAt).toBeDefined();
+    expect(getWorld().cloud.results.filter((r) => r.runId === run.id)).toHaveLength(2);
+    const uploads = await api.listRunUploads('p-qcfixer');
+    expect(['uploaded', 'uploading']).toContain(uploads[run.id]);
+    expect(getWorld().cloud.syncs.some((x) => x.results > 0 && x.at > run.startedAt)).toBe(false); // never a numbered Sync
   });
   it('a passing AI run records a script (BR-SCRIPT-01); data rows are rolled up', async () => {
     await api.stopRun('run-14'); // the seed's running run would otherwise run CNT-03 first

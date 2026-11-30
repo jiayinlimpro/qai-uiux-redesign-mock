@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, History, ListChecks, Play, UserRound } from 'lucide-react';
-import { listResults, listRuns, listLibraryTests, resumeRun, subscribeRun } from '@/data/api';
+import { listResults, listRunUploads, listRuns, listLibraryTests, resumeRun, subscribeRun } from '@/data/api';
+import { RunUploadState } from '@/components/RunUploadState';
 import type { ID, Result, Run } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { FilterSelect } from '@/components/ui/field';
@@ -31,7 +32,8 @@ export function RunsScreen() {
     async () => {
       const runs = await listRuns(project.id, { includeTeammates: true }); // D98: everyone's runs (BR-SYNC-11)
       const results = await Promise.all(runs.map(async (r) => [r.id, await listResults(r.id)] as const));
-      return { runs, results: new Map(results) };
+      const uploads = await listRunUploads(project.id); // D101: upload state of this computer's runs (connected project)
+      return { runs, results: new Map(results), uploads };
     },
     [project.id],
   );
@@ -122,6 +124,7 @@ export function RunsScreen() {
                 <Th>Environment</Th>
                 <Th>Duration</Th>
                 <Th>State</Th>
+                {project.cloud && <Th>QAI Cloud</Th>}
                 <Th>Results</Th>
                 <Th className="text-right">Cost</Th>
                 <Th>
@@ -157,6 +160,18 @@ export function RunsScreen() {
                     <Td>{run.environment.name}</Td>
                     <Td className="whitespace-nowrap tabular-nums">{formatDuration(run.durationMs ?? 0)}</Td>
                     <Td className="whitespace-nowrap"><RunStateChip run={run} /></Td>
+                    {project.cloud && (
+                      <Td className="whitespace-nowrap">
+                        {data.data.uploads[run.id] ? (
+                          <RunUploadState state={data.data.uploads[run.id]!} />
+                        ) : (
+                          <span className="text-text-muted">
+                            <span aria-hidden="true">–</span>
+                            <span className="sr-only">A teammate's run</span>
+                          </span>
+                        )}
+                      </Td>
+                    )}
                     <Td className="whitespace-nowrap">
                       <StatusCountsCompact counts={{ ...c, not_run: 0 }} />
                     </Td>

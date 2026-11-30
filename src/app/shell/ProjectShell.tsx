@@ -15,6 +15,7 @@ import { to } from '@/app/routes';
 import { BrandLink, GlobalSettingsLink, Masthead, NavItem, SidebarFrame, SidebarToggle, useSidebarShortcut } from './SidebarParts';
 import { ProjectLoadError } from './ProjectLoadError';
 import { PrototypeMenu } from './PrototypeMenu';
+import { ToSendChip } from './ToSendChip';
 import { SkipLink } from './SkipLink';
 
 const sectionNav: { section: ProjectSection; icon: LucideIcon; to: (projectId: string) => string }[] = [
@@ -68,6 +69,7 @@ export function ProjectShell() {
       <Masthead collapsed={collapsed} menu={<SidebarToggle collapsed={collapsed} onToggle={toggleCollapsed} />} lead={<BrandLink />}>
         <Breadcrumb items={crumbs} />
         <PrototypeMenu className="ml-auto" />
+        <ToSendChip projectId={projectId} connected={Boolean(loaded?.cloud)} />
         <Link to={to.explore(projectId)} state={{ from: pathname }} className={buttonClasses({ variant: 'primary', className: 'shrink-0' })}>
           <AiExploreIcon aria-hidden="true" className="h-4 w-4" />
           AI explore

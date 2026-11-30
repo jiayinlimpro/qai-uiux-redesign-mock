@@ -164,7 +164,7 @@ describe('project settings: shared or this computer only (D104)', () => {
   });
 });
 
-describe('result decisions follow their result (BR-SYNC-19, D99)', () => {
+describe('result decisions follow their result (BR-SYNC-19, D99, D101)', () => {
   const failedTeammateResult = async () => {
     const runs = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt && r.state === 'completed');
     for (const run of runs) {
@@ -174,47 +174,53 @@ describe('result decisions follow their result (BR-SYNC-19, D99)', () => {
     throw new Error('No failed teammate result in the seed');
   };
 
-  it("Ali overrides Sam's synced result; the override goes up as a sync and Sam gets it", async () => {
+  it("Ali overrides Sam's synced result; it reaches the cloud at once (D101) and Sam gets it with his Sync", async () => {
     await api.switchUser('u-ali');
     const target = await failedTeammateResult();
+    const syncsBefore = getWorld().cloud.syncs.length;
     await api.overrideResult(target.id, { status: 'passed', reason: 'Client approved the new wording', proofLink: 'https://app.clickup.com/t/86ex1' });
-    expect(await status()).toMatchObject({ decisionsToSend: 1, decisionsToGet: 0, resultsToSend: 0 });
-    const out = await api.syncProject(QC);
-    expect(out).toMatchObject({ decisionsSent: 1, decisionsGot: 0 });
-    expect(out.sync).toBeDefined();
     expect(getWorld().cloud.results.find((r) => r.id === target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Ali Rahman' }] });
-    expect((await api.getSyncHistory('cp-qcfixer'))[0]).toMatchObject({ number: out.sync, results: 0, decisions: 1 });
-    expect((await status()).decisionsToSend).toBe(0);
+    expect(getWorld().cloud.syncs.length).toBe(syncsBefore); // never a numbered Sync
+    expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 0 });
 
     await api.switchUser('u-sam');
     expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 1 });
     const got = await api.syncProject(QC);
     expect(got).toMatchObject({ decisionsSent: 0, decisionsGot: 1 });
-    expect(got.sync).toBeUndefined(); // nothing sent: no new entry in Sync history
+    expect(got.sync).toBeUndefined();
     expect(await api.getResult(target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Ali Rahman', proofLink: 'https://app.clickup.com/t/86ex1' }] });
     expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 0 });
   });
 
-  it('two people override the same result before syncing: both are kept, the newest applies, never a conflict', async () => {
+  it('offline, a decision waits and goes up when back online', async () => {
+    await api.switchUser('u-ali');
+    const target = await failedTeammateResult();
+    await api.setOffline(true);
+    await api.overrideResult(target.id, { status: 'passed', reason: 'Offline decision', proofName: 'a.png' });
+    expect(getWorld().cloud.results.find((r) => r.id === target.id)!.overrides).toBeUndefined();
+    await api.setOffline(false);
+    expect(getWorld().cloud.results.find((r) => r.id === target.id)!.overrides).toHaveLength(1);
+  });
+
+  it('two people override the same result: both are kept in the cloud, the newest applies, never a conflict', async () => {
     await api.switchUser('u-ali');
     const target = await failedTeammateResult();
     await api.switchUser('u-sam');
     await api.overrideResult(target.id, { status: 'passed', reason: 'Sam: expected', proofName: 'sam.png' });
-    await api.syncProject(QC);
     await api.switchUser('u-ali');
     await new Promise((r) => setTimeout(r, 5));
     await api.overrideResult(target.id, { status: 'failed', reason: 'Ali: still wrong on UAT', proofName: 'ali.png' });
+    const cloud = getWorld().cloud.results.find((r) => r.id === target.id)!;
+    expect(cloud.overrides!.map((o) => o.by)).toEqual(['Sam Tan', 'Ali Rahman']);
+    expect(cloud.status).toBe('failed');
     const s = await status();
     expect(s.items.filter((i) => i.direction === 'conflict')).toEqual([]);
-    expect(s).toMatchObject({ decisionsToSend: 1, decisionsToGet: 1 });
+    expect(s).toMatchObject({ decisionsToSend: 0, decisionsToGet: 1 });
     await api.syncProject(QC);
-    const mine = await api.getResult(target.id);
-    expect(mine.overrides!.map((o) => o.by)).toEqual(['Sam Tan', 'Ali Rahman']);
-    expect(mine.status).toBe('failed');
-    expect(getWorld().cloud.results.find((r) => r.id === target.id)).toEqual(mine);
+    expect(await api.getResult(target.id)).toEqual(getWorld().cloud.results.find((r) => r.id === target.id));
   });
 
-  it('Looks fine and its Undo sync too; the newer one applies', async () => {
+  it('Looks fine and its Undo go up at once too; teammates get them with Sync', async () => {
     await api.switchUser('u-ali');
     const runs = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt);
     let target: { id: string; step: number } | undefined;
@@ -225,8 +231,7 @@ describe('result decisions follow their result (BR-SYNC-19, D99)', () => {
     }
     if (!target) return; // the seed has no visual change on a teammate's run
     await api.dismissVisualFlag(target.id, target.step, true);
-    expect((await status()).decisionsToSend).toBe(1);
-    await api.syncProject(QC);
+    expect(getWorld().cloud.results.find((r) => r.id === target!.id)!.steps.find((s) => s.index === target!.step)!.visual!.dismissed).toMatchObject({ by: 'Ali Rahman' });
     await api.switchUser('u-sam');
     await api.syncProject(QC);
     expect((await api.getResult(target.id)).steps.find((s) => s.index === target!.step)!.visual!.dismissed).toMatchObject({ by: 'Ali Rahman' });
@@ -369,7 +374,7 @@ describe('QAI Cloud views (read-only)', () => {
     expect(JSON.stringify(env)).not.toContain('Uat-Admin-2026!');
     const knowledge = await api.getCloudKnowledge('cp-qcfixer');
     expect(knowledge.find((k) => k.name === 'Contact form FRS.pdf')!.fields.find((f) => f.label === 'Applies to')!.value).toBe('Suite: 09 Contact Us');
-    expect((await api.getSyncHistory('cp-qcfixer'))[0]!.number).toBeGreaterThan(1);
+    expect((await api.getSyncHistory('cp-qcfixer'))[0]!.number).toBeGreaterThanOrEqual(1);
   });
 });
 

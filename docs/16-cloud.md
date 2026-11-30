@@ -82,9 +82,20 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
 - **Review before every Sync** (BR-SYNC-06): the Sync button opens the sync review; nothing changes until the person confirms.
 - **No live status**: no per-suite sync states, no background refresh, no "teammate has unpushed changes" notes. The cloud is
   checked when Projects opens, on **Check again**, and when the sync review opens.
-- **Numbered syncs**: a sync that sends anything (changes or results) becomes **Sync #n** with who, when and an optional note;
-  each item it changed gets its next stored version. A sync that only gets changes leaves no entry.
-- **Results never conflict**: they are add-only records and go both ways in every Sync. They go up once their run has ended.
+- **Numbered syncs**: a sync that sends library changes (or result decisions that waited offline) becomes **Sync #n** with
+  who, when and an optional note; each item it changed gets its next stored version. Results never make a numbered Sync
+  (D101). A sync that only gets changes leaves no entry.
+- **Results and result decisions upload by themselves** (D101, BR-SYNC-20): the library stays manual and reviewed, but a run
+  uploads as it goes: each finished result goes up at once (the light part; screenshots follow in the background at low
+  priority so the tested site's pages load first), and the run's state, progress and "last seen" time stay up to date in
+  QAI Cloud. An override, Looks fine or its Undo goes up the moment it is made. Offline (or without a role that syncs) they
+  wait and go up when you're back online, when Projects checks the cloud, or with the next Sync. Teammates' results still
+  arrive with your Sync. They never conflict.
+- **Upload state, the only sync UI outside Projects** (D101): the Runs list has a **QAI Cloud** column for this computer's
+  runs in a connected project (Uploaded · Uploading screenshots · Waiting to upload), the run's header shows the same, and a
+  **"3 to send"** chip in the project's top bar counts library changes not synced yet (opens the Sync review). QAI Cloud ›
+  Runs shows a run in progress ("Running 34/83", "Paused at 34/83") and one whose computer stopped reporting for 2 minutes as
+  "Interrupted · last seen 10:42"; the dashboard counts the results that have arrived.
 - **Test versions travel with the suite**: getting a suite sets each test to the cloud's version number. Keep mine gives every
   test it changes the next number above both sides (BR-SYNC-08).
 - **After a sync the desktop matches the cloud**: teammates' results come down too, so History, the latest result, statuses and
@@ -101,7 +112,8 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
 - Row ⋯ menu: Export · **Sync history** · **Disconnect from cloud…** (connected) or **Connect to cloud…** (not connected) ·
   Rename · Delete. **Get project from cloud** stays a page action.
 - After a Sync the page says what happened: "qcfixer.com: Synced (Sync #7): sent 2 suites; got Environments."
-- Suites, test detail and every other screen have **no sync UI** (D95).
+- Suites, test detail and every other screen have **no sync UI** (D95), except the "3 to send" chip in the top bar and the
+  run upload state (D101).
 
 ### Sync review (1.5, BR-SYNC-06, BR-SYNC-13)
 `Projects › Sync qcfixer.com`, a full page:

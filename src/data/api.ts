@@ -26,7 +26,8 @@ import type {
   TestCase,
   TestData,
 } from './types';
-import { currentUserName, currentUserRunCode, delay, getDb, mutate, replaceDb } from './mock/store';
+import { currentUserName, currentUserRunCode, delay, getDb, mutate, mutateWorld, replaceDb } from './mock/store';
+import { pushDecisions } from './mock/syncEngine';
 import { createSeed, type MockDb } from './mock/seed';
 import { copyName, isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
 import { canRemoveProvider, projectsToSwitch } from '@/lib/providers';
@@ -1149,7 +1150,7 @@ export async function overrideResult(resultId: ID, input: OverrideInput): Promis
   const errors = validateOverride(input);
   const error = errors.reason ?? errors.proof ?? errors.link;
   if (error) throw new Error(error);
-  return structuredClone(
+  const saved = structuredClone(
     mutate((db) => {
       const r = find(db.results, resultId, 'Result');
       if (!canOverride(r)) throw new Error('A Not run result has no verdict to override.');
@@ -1158,6 +1159,15 @@ export async function overrideResult(resultId: ID, input: OverrideInput): Promis
       return next;
     }),
   );
+  shareDecision(resultId); // D101: a result already in the cloud gets the decision at once
+  return saved;
+}
+/** D101 (BR-SYNC-19): a decision on a result that is already in the cloud goes up at once (offline: with the next upload). */
+function shareDecision(resultId: ID): void {
+  const db = getDb();
+  const r = db.results.find((x) => x.id === resultId);
+  const run = r && db.runs.find((x) => x.id === r.runId);
+  if (run) mutateWorld((w) => pushDecisions(w, w.currentUserId, run.projectId));
 }
 /** BR-ACTION-02 / BR-STATUS-06: single or bulk; optional note and ticket reference; stored with who and when. Not a new version. */
 export async function markKnownIssue(testIds: ID[], input: KnownIssueInput): Promise<TestCase[]> {
@@ -1207,7 +1217,7 @@ export async function buildBugReport(resultId: ID, opts: { visualStepIndex?: num
  */
 export async function dismissVisualFlag(resultId: ID, stepIndex: number, dismissed: boolean, browser?: Browser): Promise<Result> {
   await delay();
-  return structuredClone(
+  const saved = structuredClone(
     mutate((db) => {
       const r = find(db.results, resultId, 'Result');
       const next = setVisualDismissed(r, stepIndex, dismissed, { by: currentUserName(), at: new Date().toISOString() }, browser);
@@ -1215,6 +1225,8 @@ export async function dismissVisualFlag(resultId: ID, stepIndex: number, dismiss
       return next;
     }),
   );
+  shareDecision(resultId); // D101
+  return saved;
 }
 
 // ---------- AI explore ----------

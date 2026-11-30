@@ -21,7 +21,7 @@ import { browserLabels } from '@/lib/labels';
 import { browserEvidence, buildResultRows, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState } from '@/lib/resultRules';
 import { scopeWithCount } from '@/lib/runPlan';
 import { countByStatus } from '@/lib/status';
-import { runName } from '@/lib/syncRules';
+import { cloudRunState, runName, runShortName } from '@/lib/syncRules';
 import { useCloudProject } from '../c-2-cloud-suites/cloudContext';
 
 const RAW_ACTIONS_KEY = 'qai.results.showRawActions';
@@ -74,7 +74,7 @@ export function CloudRunsScreen() {
             <Table dense>
               <thead>
                 <tr>
-                  <Th>Started</Th>
+                  <Th>Run</Th>
                   <Th>Ran by</Th>
                   <Th>Scope</Th>
                   <Th>Environment</Th>
@@ -94,8 +94,9 @@ export function CloudRunsScreen() {
                     <Tr key={run.id}>
                       <Td className="whitespace-nowrap">
                         <Link to={to.cloudRun(view.project.id, run.id)} className="font-semibold text-accent hover:underline">
-                          {formatStarted(run.startedAt)}
+                          {runShortName(run)}
                         </Link>
+                        <span className="block text-label font-normal text-text-muted">{formatStarted(run.startedAt)}</span>
                       </Td>
                       <Td className="whitespace-nowrap">{run.ranBy ?? 'Someone'}</Td>
                       <Td className="min-w-[11rem]">{scopeWithCount(run.scopeLabel, run.progress.total)}</Td>
@@ -104,6 +105,11 @@ export function CloudRunsScreen() {
                       <Td className="whitespace-nowrap tabular-nums">{formatDuration(run.durationMs ?? 0)}</Td>
                       <Td className="whitespace-nowrap">
                         <StatusCountsCompact counts={{ ...counts, not_run: 0 }} />
+                        {(() => {
+                          // D101: a run still going (or that stopped reporting) says so.
+                          const st = cloudRunState(run, Date.now());
+                          return st ? <span className={`block text-label font-normal ${st.tone === 'running' ? 'text-accent' : 'text-cc-text'}`}>{st.text}</span> : null;
+                        })()}
                       </Td>
                       <Td className="whitespace-nowrap text-right tabular-nums">{formatCost(run.cost)}</Td>
                       <Td className="text-right">
@@ -189,6 +195,10 @@ export function CloudRunScreen() {
               {runName(run)} · {plural(rows.length, 'test')}
             </h2>
             <Chip>Read-only</Chip>
+            {(() => {
+              const st = cloudRunState(run, Date.now());
+              return st ? <Chip tone={st.tone === 'running' ? 'info' : 'cc'}>{st.text}</Chip> : null;
+            })()}
           </div>
           <ul aria-label="Run details" className="flex flex-wrap gap-x-5 gap-y-1 text-text-muted">
             <Meta icon={UserRound}>Ran by {run.ranBy ?? 'someone'}</Meta>

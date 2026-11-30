@@ -16,6 +16,7 @@ import {
   resultForCloud,
   reviewToken,
   runName,
+  cloudRunState,
   runCodeFor,
   runShortName,
   scriptBasis,
@@ -188,6 +189,15 @@ describe('results and runs (BR-SYNC-08…11)', () => {
     expect(runName({ number: 3, startedAt: 'x', runCode: 'AR', ranBy: 'Ali Rahman', pulledAt: 'x' })).toBe('Run AR-3');
     expect(runShortName({ number: 3, startedAt: 'x', runCode: 'AR', pulledAt: 'x' })).toBe('AR-3');
     expect(runShortName({ number: 12, startedAt: 'x' })).toBe('#12');
+  });
+  it('QAI Cloud shows a run in progress, and one that stopped reporting as interrupted (D101)', () => {
+    const now = Date.parse('2026-11-30T10:00:00Z');
+    const p = { done: 34, total: 83 };
+    expect(cloudRunState({ state: 'completed', progress: p }, now)).toBeNull();
+    expect(cloudRunState({ state: 'running', progress: p, lastSeenAt: '2026-11-30T09:59:30Z' }, now)).toEqual({ text: 'Running 34/83', tone: 'running' });
+    expect(cloudRunState({ state: 'paused', progress: p, lastSeenAt: '2026-11-30T09:59:30Z' }, now)).toEqual({ text: 'Paused at 34/83', tone: 'paused' });
+    expect(cloudRunState({ state: 'running', progress: p, lastSeenAt: '2026-11-30T09:50:00Z' }, now)!.text).toMatch(/^Interrupted · last seen /);
+    expect(cloudRunState({ state: 'interrupted', progress: p }, now)).toEqual({ text: 'Interrupted at 34/83', tone: 'interrupted' });
   });
   it('a new person gets their initials as run code, numbered when taken (D105)', () => {
     expect(runCodeFor('Sam Tan', [])).toBe('ST');

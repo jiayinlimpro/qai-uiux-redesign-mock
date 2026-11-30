@@ -120,8 +120,8 @@ export function SyncReviewScreen() {
             description="Your changes on this computer. Compare the cloud now with how it will be after the sync."
             extra={
               [
-                status.resultsToSend && `${plural(status.resultsToSend, 'result')} from runs that ended on this computer.`,
-                status.decisionsToSend && `${decisionsText(status.decisionsToSend)} (overrides, Looks fine) made here on results the team already has.`,
+                status.resultsToSend && `${plural(status.resultsToSend, 'result')} waiting to upload (results upload by themselves when you're online).`,
+                status.decisionsToSend && `${decisionsText(status.decisionsToSend)} (overrides, Looks fine) waiting to upload.`,
               ]
                 .filter(Boolean)
                 .join(' ') || undefined

@@ -71,6 +71,8 @@ export interface LocalSync {
   items: Record<string, { basedOn: number; base: SyncContent }>;
   /** Results this machine has sent (BR-SYNC-09). */
   pushedResultIds: ID[];
+  /** D101: runs of this machine as they upload by themselves: state, when, and until when their screenshots are still going up. */
+  uploads?: Record<ID, { state: 'uploaded' | 'waiting'; at: string; screenshotsUntil?: string }>;
   /** The cloud as of the last check (BR-SYNC-03): shown offline as the last known state. */
   lastCheck?: CloudCheck;
   lastSyncedAt?: string;

@@ -215,8 +215,6 @@ function lastCloudName(w: MockWorld, cloudProjectId: ID, kind: SyncKind, itemId:
   return named?.content ? itemName(kind, named.content, ctx) : 'An item';
 }
 
-/** A run that ended on this computer (its results can be sent, BR-SYNC-09). */
-const endedHere = (run: Run | undefined) => Boolean(run && !run.pulledAt && run.state === 'completed');
 
 /** BR-SYNC-03: read the cloud's state for this project (refused offline). Nothing on this computer changes. */
 export function checkCloud(w: MockWorld, userId: ID, projectId: ID, now: string): CloudCheck {
@@ -256,11 +254,76 @@ export function checkCloud(w: MockWorld, userId: ID, projectId: ID, now: string)
   return check;
 }
 
-/** Results of runs that ended here, not sent yet, for this project's tests (BR-SYNC-09). */
+/** Results of this machine's runs not uploaded yet (D101: they upload as they finish; these wait for a connection). */
 function resultsToSend(db: MockDb, projectId: ID): Result[] {
   const sent = new Set(localSyncOf(db, projectId).pushedResultIds);
-  const runs = new Map(db.runs.filter((r) => r.projectId === projectId).map((r) => [r.id, r]));
-  return db.results.filter((r) => !sent.has(r.id) && endedHere(runs.get(r.runId)));
+  const runs = new Map(db.runs.filter((r) => r.projectId === projectId && !r.pulledAt).map((r) => [r.id, r]));
+  return db.results.filter((r) => !sent.has(r.id) && runs.has(r.runId));
+}
+
+/** D101: how long the prototype takes to upload one result's screenshots in the background (low priority). */
+export const SCREENSHOT_UPLOAD_MS = 1500;
+
+/**
+ * D101 (BR-SYNC-20): a run of this computer uploads as it goes. Each finished result goes up at once (the light part;
+ * screenshots follow in the background), and the run's state, progress and "last seen" time are kept up to date in the
+ * cloud. Offline, or without a role that syncs, it waits and goes up when possible. Never a numbered Sync.
+ */
+export function uploadRun(w: MockWorld, userId: ID, runId: ID, now: string): void {
+  const db = desktopOf(w, userId);
+  const run = db.runs.find((r) => r.id === runId);
+  if (!run || run.pulledAt) return;
+  const project = db.projects.find((p) => p.id === run.projectId);
+  if (!project?.cloud) return;
+  const sync = localSyncOf(db, project.id);
+  sync.uploads ??= {};
+  if (db.offline || !canSync(w, project.cloud.cloudProjectId, userId)) {
+    sync.uploads[runId] = { ...sync.uploads[runId], state: 'waiting', at: now };
+    return;
+  }
+  const cloudRun: Run = { ...runForCloud(run, userName(w, userId)), projectId: project.cloud.cloudProjectId, lastSeenAt: now };
+  const at = w.cloud.runs.findIndex((r) => r.id === runId);
+  if (at >= 0) w.cloud.runs[at] = cloudRun;
+  else w.cloud.runs.push(cloudRun);
+  const sent = new Set(sync.pushedResultIds);
+  const fresh = db.results.filter((r) => r.runId === runId && !sent.has(r.id));
+  for (const r of fresh) {
+    w.cloud.results.push(resultForCloud(r));
+    sync.pushedResultIds.push(r.id);
+  }
+  const prev = sync.uploads[runId]?.screenshotsUntil;
+  const start = Math.max(Date.parse(now), prev ? Date.parse(prev) : 0);
+  const screenshotsUntil = fresh.length ? new Date(start + fresh.length * SCREENSHOT_UPLOAD_MS).toISOString() : prev;
+  sync.uploads[runId] = { state: 'uploaded', at: now, ...(screenshotsUntil ? { screenshotsUntil } : {}) };
+}
+
+/** D101: everything of this computer still waiting to upload (runs, results, result decisions), for every connected project. */
+export function flushUploads(w: MockWorld, userId: ID, now: string): void {
+  const db = desktopOf(w, userId);
+  if (db.offline) return;
+  for (const project of db.projects.filter((p) => p.cloud)) {
+    const waiting = new Set(resultsToSend(db, project.id).map((r) => r.runId));
+    const uploads = localSyncOf(db, project.id).uploads ?? {};
+    for (const [runId, u] of Object.entries(uploads)) if (u.state === 'waiting') waiting.add(runId);
+    for (const runId of waiting) uploadRun(w, userId, runId, now);
+    pushDecisions(w, userId, project.id);
+  }
+}
+
+/** D101: result decisions made here on results already in the cloud go up at once (the cloud copy merges them, BR-SYNC-19). */
+export function pushDecisions(w: MockWorld, userId: ID, projectId: ID): void {
+  const db = desktopOf(w, userId);
+  const project = db.projects.find((p) => p.id === projectId);
+  if (!project?.cloud || db.offline || !canSync(w, project.cloud.cloudProjectId, userId)) return;
+  const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === project.cloud!.cloudProjectId).map((r) => r.id));
+  const index = new Map(w.cloud.results.map((r, i) => [r.id, i]));
+  for (const r of db.results) {
+    const i = index.get(r.id);
+    if (i === undefined || !cloudRuns.has(r.runId)) continue;
+    const c = w.cloud.results[i]!;
+    if (decisionDiff(decisionKeys(r), decisionKeys(c)).toSend === 0) continue;
+    w.cloud.results[i] = resultForCloud(mergeResultDecisions(c, r));
+  }
 }
 
 /** BR-SYNC-19 (D99): result decisions each way, for results both this computer and the cloud have (as of the last check). */
@@ -614,7 +677,8 @@ export function syncProject(
   // Send: one numbered sync with every item changed here.
   const local = localItems(db, projectId);
   const toSend = resultsToSend(db, projectId);
-  const number = outgoing.length || toSend.length || status.decisionsToSend ? w.cloud.syncs.filter((s) => s.cloudProjectId === cp.cloudProjectId).reduce((n, s) => Math.max(n, s.number), 0) + 1 : undefined;
+  // D101: results upload by themselves; only items and result decisions that waited make a numbered Sync.
+  const number = outgoing.length || status.decisionsToSend ? w.cloud.syncs.filter((s) => s.cloudProjectId === cp.cloudProjectId).reduce((n, s) => Math.max(n, s.number), 0) + 1 : undefined;
   const changes: SyncChange[] = [];
   for (const i of outgoing) {
     const here = local.get(i.key)?.content;
@@ -660,7 +724,7 @@ export function syncProject(
       at: now,
       ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
       changes,
-      results: toSend.length,
+      results: 0, // D101: results upload by themselves, never as part of a numbered Sync
       ...(decided.sent ? { decisions: decided.sent } : {}),
     });
   }

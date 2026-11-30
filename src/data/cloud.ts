@@ -34,6 +34,8 @@ import {
   bringBack,
   canSync,
   checkCloud,
+  flushUploads,
+  localSyncOf,
   cloudHeads,
   cloudNames,
   cloudProjectHasContent,
@@ -92,6 +94,7 @@ export async function listSyncStatuses(opts: { refresh?: boolean } = {}): Promis
   return structuredClone(
     mutateWorld((w) => {
       const db = desktopOf(w, w.currentUserId);
+      if (opts.refresh) flushUploads(w, w.currentUserId, now()); // D101
       return db.projects
         .filter((p) => p.cloud)
         .map((p) => {
@@ -109,7 +112,10 @@ export async function getSyncStatus(projectId: ID, opts: { refresh?: boolean } =
     mutateWorld((w) => {
       const db = desktopOf(w, w.currentUserId);
       const connected = Boolean(db.projects.find((p) => p.id === projectId)?.cloud);
-      if (opts.refresh && connected && !db.offline) checkCloud(w, w.currentUserId, projectId, now());
+      if (opts.refresh && connected && !db.offline) {
+        flushUploads(w, w.currentUserId, now()); // D101: anything that waited goes up first
+        checkCloud(w, w.currentUserId, projectId, now());
+      }
       return syncStatus(w, w.currentUserId, projectId);
     }),
   );
@@ -800,9 +806,31 @@ export async function switchUser(userId: ID): Promise<{ projectIds: ID[] }> {
 }
 
 /** Simulate this machine going offline (BR-SYNC-03): Sync waits until back online. */
+/** D101: how each of this computer's runs in a connected project is uploading (Runs list, run header). Teammates' runs are absent. */
+export type RunUpload = 'uploaded' | 'uploading' | 'waiting';
+export async function listRunUploads(projectId: ID): Promise<Record<ID, RunUpload>> {
+  await delay();
+  {
+    const w = getWorld();
+    const db = desktopOf(w, w.currentUserId);
+    if (!db.projects.find((p) => p.id === projectId)?.cloud) return {};
+    const sync = localSyncOf(db, projectId);
+    const sent = new Set(sync.pushedResultIds);
+    const t = Date.now();
+    const out: Record<ID, RunUpload> = {};
+    for (const run of db.runs.filter((r) => r.projectId === projectId && !r.pulledAt)) {
+      const u = sync.uploads?.[run.id];
+      const allSent = db.results.filter((r) => r.runId === run.id).every((r) => sent.has(r.id));
+      out[run.id] = u?.state === 'waiting' || !allSent ? 'waiting' : u?.screenshotsUntil && Date.parse(u.screenshotsUntil) > t ? 'uploading' : 'uploaded';
+    }
+    return out;
+  }
+}
+
 export async function setOffline(offline: boolean): Promise<void> {
   mutateWorld((w) => {
     desktopOf(w, w.currentUserId).offline = offline;
+    if (!offline) flushUploads(w, w.currentUserId, now()); // D101: back online, what waited goes up
   });
 }
 

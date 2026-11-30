@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, CircleStop, Coins, Globe, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
-import { listKnowledge, listLatestResults, listResults, listRuns, listSuites, listLibraryTests } from '@/data/api';
+import { listKnowledge, listLatestResults, listResults, listRunUploads, listRuns, listSuites, listLibraryTests } from '@/data/api';
+import { RunUploadState } from '@/components/RunUploadState';
 import type { Browser, ID, Run } from '@/data/types';
 import { SplitPane } from '@/components/ui/split-pane';
 import { Toast, type ToastMessage } from '@/components/ui/toast';
@@ -60,7 +61,8 @@ export function RunResultsScreen({ run }: { run: Run }) {
         modelOptions(settings.providers),
         listLatestResults(project.id),
       ]);
-      return { results, tests, suites, knowledge, runs, latest, models: [...new Set(models.flatMap((g) => g.models))] };
+      const uploads = await listRunUploads(project.id); // D101
+      return { results, tests, suites, knowledge, runs, latest, upload: uploads[run.id], models: [...new Set(models.flatMap((g) => g.models))] };
     },
     [run.id, project.id, settings.providers],
     { keepPrevious: true },
@@ -141,6 +143,11 @@ export function RunResultsScreen({ run }: { run: Run }) {
           </h1>
           <ul aria-label="Run details" className="flex flex-wrap gap-x-5 gap-y-1 text-text-muted">
             {teammate && <Meta icon={UserRound}>Ran by {run.ranBy ?? 'a teammate'} · synced</Meta>}
+            {d.upload && (
+              <li>
+                <RunUploadState state={d.upload} />
+              </li>
+            )}
             <Meta icon={Layers}>{run.scopeLabel}</Meta>
             <Meta icon={Server}>{run.environment.name}</Meta>
             {/* D85: the run's browsers; result rows mark browsers only where they disagree. */}

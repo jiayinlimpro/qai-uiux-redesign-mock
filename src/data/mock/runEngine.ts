@@ -12,7 +12,13 @@ import { SEED_RUN_PACE } from './seed';
 import { actionsFor, aiThoughtFor, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 import { knowledgeForRun } from '@/lib/runRules';
 import { knownIssueToRecord, notComparedReason } from '@/lib/resultRules';
-import { getDb, mutate } from './store';
+import { getDb, mutate, mutateWorld } from './store';
+import { uploadRun } from './syncEngine';
+
+/** D101: a run uploads as it goes (each result, state changes); a project that is not connected does nothing. */
+function upload(runId: ID): void {
+  mutateWorld((w) => uploadRun(w, w.currentUserId, runId, new Date().toISOString()));
+}
 
 export interface Narration {
   runId: ID;
@@ -174,6 +180,7 @@ function tickRun(runId: ID): void {
     }
     return structuredClone(r);
   });
+  if (fresh.state !== 'running') upload(runId);
   emit(runId, { kind: 'progress', run: fresh });
   const shown = mem.active[0];
   if (shown && fresh.state === 'running') emit(runId, { kind: 'narration', narration: narrate(fresh, shown) });
@@ -340,6 +347,7 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
     }
     return r;
   });
+  upload(runId); // D101: each finished result goes up at once
   emit(runId, { kind: 'result', result });
 }
 
@@ -358,6 +366,7 @@ export function pause(runId: ID): void {
     const r = db.runs.find((x) => x.id === runId);
     if (r && r.state === 'running') r.state = 'paused';
   });
+  upload(runId);
   emitProgress(runId);
 }
 
@@ -369,6 +378,7 @@ export function resume(runId: ID): void {
       delete r.pauseReason;
     }
   });
+  upload(runId);
   emitProgress(runId);
   ensureEngine();
 }
@@ -385,6 +395,7 @@ export function stop(runId: ID): void {
     delete r.progress.currentTestId;
     delete r.pauseReason;
   });
+  upload(runId);
   emitProgress(runId);
 }
 

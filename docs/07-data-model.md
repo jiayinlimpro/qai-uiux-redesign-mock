@@ -123,7 +123,7 @@ type ChatMessage =
 ### QAI Cloud and project sync (D91, D95, `16-cloud.md`)
 Additions to the entities above (all optional, so older data stays valid):
 - `Project.cloud?: { cloudProjectId; name; connectedAt }`: connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
-- `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
+- `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
 ```ts
 type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
 interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole; runCode: string }   // runCode: "ST" → "Run ST-12" (D105)
@@ -205,6 +205,7 @@ moveToSuites(testIds) → { moved: TestCase[]; replaced: TestCase[]; blocked: { 
 subscribeRun(runId, cb)   // live progress + narration events (mock: timer-driven)
 listRuns(projectId, { includeTeammates? })                           // this machine's runs; includeTeammates adds teammates' runs (Runs, Run results, Suites; BR-SYNC-11, D98)
 listCloudRuns(cloudProjectId) → { run, counts }[] · getCloudRun(cloudProjectId, runId) → { run, results, tests, suites, knowledge, runs }   // D98: QAI Cloud › Runs, read-only
+listRunUploads(projectId) → { runId: 'uploaded'|'uploading'|'waiting' }   // D101: this computer's runs in a connected project
 listSyncStatuses({ refresh? }) → ProjectSyncStatus[]                 // D95: every connected project (Projects); refresh checks the cloud (not offline)
 getSyncStatus(projectId, { refresh? }) → ProjectSyncStatus | null    // BR-SYNC-02/03; null = not connected
 getSyncReview(projectId) → { status, items: SyncReviewItem[], token } // BR-SYNC-06: every item to send / get / in conflict, with its comparison (ItemDiff)

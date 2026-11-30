@@ -349,6 +349,12 @@ export function projectSyncText(s: SyncCounts): string {
   return parts.length ? parts.join(' · ') : 'Up to date';
 }
 
+/** D101: library changes waiting to be sent from this computer ("3 to send"): items to send or in conflict; scripts count as one. Results and decisions upload by themselves. */
+export function libraryToSend(s: Pick<ProjectSyncStatus, 'items'>): number {
+  const own = s.items.filter((i) => (i.direction === 'send' || i.direction === 'conflict') && i.kind !== 'script').length;
+  return own + (s.items.some((i) => i.direction === 'send' && i.kind === 'script') ? 1 : 0);
+}
+
 /** Something to sync at all. */
 export const hasSomethingToSync = (s: SyncCounts) => s.items.length > 0 || s.resultsToSend > 0 || s.resultsToGet > 0 || (s.decisionsToSend ?? 0) > 0 || (s.decisionsToGet ?? 0) > 0;
 
@@ -421,6 +427,25 @@ export function onlyKnownIssueChanged(base: SuiteContent | undefined, here: Suit
   if (!base || !here) return false;
   const strip = (s: SuiteContent) => ({ ...s, tests: s.tests.map(({ knownIssue: _k, ...t }) => t) });
   return contentHash('suite', strip(base) as SuiteContent) === contentHash('suite', strip(here) as SuiteContent);
+}
+
+/** D101: a run that stops reporting for this long while running or paused reads as interrupted in QAI Cloud. */
+export const LAST_SEEN_LIMIT_MS = 2 * 60_000;
+
+/**
+ * BR-SYNC-20 (D101): a run's state as QAI Cloud shows it. Results upload as they finish, so a run can be in progress:
+ * "Running 34/83", "Paused at 34/83", "Interrupted at 34/83"; a running or paused run whose computer stopped reporting
+ * reads "Interrupted · last seen 10:42". A completed run has no state text (null).
+ */
+export function cloudRunState(run: Pick<Run, 'state' | 'progress' | 'lastSeenAt'>, nowMs: number): { text: string; tone: 'running' | 'paused' | 'interrupted' } | null {
+  if (run.state === 'completed') return null;
+  const at = `${run.progress.done}/${run.progress.total}`;
+  if ((run.state === 'running' || run.state === 'paused') && run.lastSeenAt && nowMs - Date.parse(run.lastSeenAt) > LAST_SEEN_LIMIT_MS) {
+    return { text: `Interrupted · last seen ${formatClock(run.lastSeenAt)}`, tone: 'interrupted' };
+  }
+  if (run.state === 'running') return { text: `Running ${at}`, tone: 'running' };
+  if (run.state === 'paused') return { text: `Paused at ${at}`, tone: 'paused' };
+  return { text: `Interrupted at ${at}`, tone: 'interrupted' };
 }
 
 /** BR-SYNC-11 (D98): who ran a run, as the Runs list shows it: "You" for this machine's runs, else the person. */
