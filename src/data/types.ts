@@ -150,8 +150,8 @@ export type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'s
 export type SyncModule = 'suites'|'environments'|'knowledge'|'scripts';
 export interface EnvironmentContent { name: string; order: number }
 export interface PlatformContent { name: string; urls: Record<ID /*environmentId*/, string | null>; order: number }
-/** D95: the password travels too in the prototype; securing it is designed later (16-cloud.md § Security). */
-export interface AccountContent { role: string; platformId: ID; environmentId: ID; username: string; password: string }
+/** D103: an account as it travels: no password. Passwords stay on each computer (entered once per account). */
+export interface AccountContent { role: string; platformId: ID; environmentId: ID; username: string }
 export type KnowledgeContent = Omit<KnowledgeItem, 'id'|'projectId'>;
 /**
  * D98: a test's recorded script as it travels (BR-SYNC-18). `basis`: a fingerprint of the fields a script depends on

@@ -993,7 +993,7 @@ export async function runPreflight(projectId: ID, environmentId: ID, model: stri
   const project = find(db.projects, projectId, 'Project');
   const providers = db.globalSettings.providers;
   const offered = providers.flatMap((p) => [p.defaultModel, ...MOCK_MODELS[p.kind]]);
-  return structuredClone(preflight(project, environmentId, model, providers, offered));
+  return structuredClone(preflight(project, environmentId, model, providers, offered, db.accounts.filter((a) => a.projectId === projectId)));
 }
 /** Starts a run: new run number, frozen test list, environment snapshot (BR-RUN-01, BR-ENV-04). */
 export async function startRun(options: RunOptions): Promise<Run> {

@@ -402,7 +402,7 @@ export async function getCloudRun(cloudProjectId: ID, runId: ID): Promise<CloudR
 export interface CloudEnvironments {
   environments: { id: ID; name: string }[];
   platforms: { id: ID; name: string; urls: Record<ID, string | null> }[];
-  accounts: { id: ID; role: string; platform: string; environment: string; username: string; hasPassword: boolean }[];
+  accounts: { id: ID; role: string; platform: string; environment: string; username: string }[];   // D103: no passwords in the cloud
   lastChange?: { by: string; at: string; sync: number };
 }
 export async function getCloudEnvironments(cloudProjectId: ID): Promise<CloudEnvironments> {
@@ -424,7 +424,6 @@ export async function getCloudEnvironments(cloudProjectId: ID): Promise<CloudEnv
       platform: platforms.find((p) => p.id === a.c.platformId)?.c.name ?? 'Removed platform',
       environment: envName(a.c.environmentId),
       username: a.c.username,
-      hasPassword: Boolean(a.c.password),
     })),
     ...(last ? { lastChange: { by: userName(w, last.by), at: last.at, sync: last.sync } } : {}),
   });

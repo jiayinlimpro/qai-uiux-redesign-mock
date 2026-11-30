@@ -265,8 +265,6 @@ export function itemFields(kind: Exclude<SyncKind, 'suite'>, content: SyncConten
         { label: 'Platform', value: ctx.platform(a.platformId) ?? '' },
         { label: 'Environment', value: ctx.environment(a.environmentId) ?? '' },
         { label: 'Username', value: a.username },
-        // D95: the password travels, but is never shown; the review only says whether it changed.
-        { label: 'Password', value: a.password ? '••••••••' : 'Not set' },
       ];
     }
     case 'knowledge': {
@@ -299,8 +297,7 @@ export function itemDiff(kind: Exclude<SyncKind, 'suite'>, left: SyncContent | u
   return labels.map((label) => {
     const mine = l.get(label) ?? '';
     const cloud = r.get(label) ?? '';
-    const pwChanged = label === 'Password' && kind === 'account' && left && right && (left as AccountContent).password !== (right as AccountContent).password;
-    return { label, mine: pwChanged && mine ? `${mine} (changed)` : mine, cloud, changed: Boolean(left && right) && (mine !== cloud || Boolean(pwChanged)) };
+    return { label, mine, cloud, changed: Boolean(left && right) && mine !== cloud };
   });
 }
 

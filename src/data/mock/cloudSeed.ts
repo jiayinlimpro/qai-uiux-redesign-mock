@@ -73,6 +73,9 @@ export function createWorld(now: string = new Date().toISOString()): MockWorld {
   ali.projects = [{ ...structuredClone(qc), environments: [], platforms: [], cloud: { cloudProjectId: CLOUD_QC, name: qc.name, connectedAt: ALI_GOT_PROJECT_AT } }];
   ali.sync = { [QC]: { items: {}, pushedResultIds: [] } };
   syncProject(w, ALI, QC, {}, ALI_GOT_PROJECT_AT);
+  // D103: passwords never travel; Ali entered them on his computer after getting the project.
+  ali.accountPasswords = { ...sam.accountPasswords };
+  for (const a of ali.accounts) a.hasPassword = ali.accountPasswords[a.id] !== undefined;
 
   // D93: the team's history since (Ali's runs, a second project), dated relative to now; Sam has synced it.
   addTeamHistory(w, new Date(now));

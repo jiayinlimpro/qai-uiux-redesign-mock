@@ -12,7 +12,7 @@ and BR-DASH (`05-business-rules.md`); terms are in the glossary.
   **Prototype** menu.
 - What syncs (D95, D98: **everything that is project work, one Sync per project**): **suites** (each with all its test
   cases and every tab: Definition, Test data, Visual check, History) and **Not in a suite**, **environments** (environments,
-  platforms with a URL per environment, accounts with username **and password**), **knowledge** (documents and skills of
+  platforms with a URL per environment, accounts with username; **passwords stay on each computer**, D103), **knowledge** (documents and skills of
   every kind, with what they apply to and what uses them), **scripts** (BR-SYNC-18), and **runs with their full results**
   (steps, evidence, actions, AI thoughts, logs) once a run has ended.
 - What does not sync: AI explore chats, Ready for Suites, the New and Needs fixing badges (personal), project settings
@@ -21,11 +21,14 @@ and BR-DASH (`05-business-rules.md`); terms are in the glossary.
   cloud project that has content, ClickUp, downloading knowledge files from QAI Cloud (the prototype keeps no file
   contents). The cross-project dashboard was removed (D94).
 
-## Security (D95, D97)
-In this prototype **passwords sync like everything else** and every member of a cloud project can sync them. D97: passwords are
-ordinary project data with the same access as everything else (no separate credential roles, local-only values or vault).
-Encryption, audit and rotation are designed later (`09-parked.md`). QAI Cloud shows a password as dots, and the sync review only
-says that a password changed.
+## Security (D103)
+**Account passwords never leave the computer** (D103, replacing D95/D97's synced passwords). An account travels with its role,
+platform, environment and username; each person enters its password once on their own computer (Environments › Accounts:
+"Not set on this computer", and a note when some are missing). The pre-flight check before a run warns about accounts of the
+run's environment without a password here. QAI Cloud shows no password column ("Passwords stay on each person's computer and
+are never stored in QAI Cloud."). Sharing passwords encrypted end to end (only the team's computers can read them) is parked.
+Recorded scripts and logs may still contain typed passwords; replacing them before upload is the engine's job (tech lead
+draft E1), not designed here.
 
 ## Roles (D97)
 Two levels (BR-SYNC-15, `src/lib/accessRules.ts`): the company decides who exists and who oversees; each project decides who
@@ -48,11 +51,11 @@ Allure TestOps / TestRail (a global role beside project access); finer options a
 | See every project in QAI Cloud | yes | yes | | | |
 | See own projects in QAI Cloud (all tabs) | yes | yes | yes | yes | yes |
 | Add members, change roles, remove members | yes | | yes | | |
-| Sync in QAI Desktop, change environments, accounts and passwords | if project Admin or QA | | yes | yes | |
+| Sync in QAI Desktop, change environments and accounts | if project Admin or QA | | yes | yes | |
 
 A workspace role alone never syncs: a Workspace admin or Workspace viewer who is not in a project sees it with their workspace
 role as the chip in the project header ("Workspace viewer"); C.1 cards show a chip only for a project role (the workspace
-role is the same on every card and is in the top bar). Environments, accounts and passwords follow the same project access as everything else.
+role is the same on every card and is in the top bar). Environments and accounts follow the same project access as everything else; passwords stay on each computer (D103).
 The last Admin of a project and the last Workspace admin cannot be removed (BR-SYNC-16).
 
 ## Sync model (D95)
@@ -95,7 +98,7 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
 - **You'll send** and **You'll get**, grouped Suites · Environments · Knowledge; each item shows Added / Changed / Removed (and
   who changed it in which sync, for items to get) and opens its comparison: to send, **In the cloud now | After sync**; to get,
   **On this computer | After sync**. A suite compares test by test (unchanged tests folded); an environment, platform, account
-  or knowledge item compares field by field. A password shows as dots with "(changed)".
+  or knowledge item compares field by field. Accounts compare without a password (D103).
 - Sticky bar: **Note for your team (optional)** (only when something is sent) · "Choose for n conflicts to sync." · Cancel ·
   **Sync** (disabled until every conflict has a choice).
 - If the cloud or this computer changed since the review opened, Sync refuses: "Something changed since you opened this review.
@@ -142,7 +145,7 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
 Projects › **Get project from cloud** and Projects › ⋯ › **Connect to cloud…** / **Disconnect from cloud…**, through one picker of
 cloud projects you are Admin or QA in ("Your role · Empty / Has content"; one already on this computer can't be picked again).
 Connect sends everything as **Sync #1** ("First sync") and refuses a cloud project with content, pointing to Get project from
-cloud. Get project from cloud brings suites, environments (with accounts and passwords), knowledge and results.
+cloud. Get project from cloud brings suites, environments (accounts without passwords: enter them on this computer, D103), knowledge and results.
 
 ## QAI Cloud looks like a website (D92)
 Products with a desktop app and a cloud version make the web version look like a website so people always know where they are
@@ -206,7 +209,7 @@ email summaries, custom widgets. D94: the cross-project dashboard.
   Visual check (ignore areas, latest comparison with thumbnails and corner marks, the screenshot viewer without actions) · History
   (Ran by · When · Environment · Version · Mode · Browser(s) · Result). Linked knowledge reads as names (plain text).
 - **C.6 Environments** (read-only, D95): Platforms and URLs (one column per environment, "Not used" when empty) and Accounts
-  (Role · Platform · Environment · Username · Password as dots), with "Last changed in Sync #n by …".
+  (Role · Platform · Environment · Username; no passwords, D103), with "Last changed in Sync #n by …".
 - **C.7 Knowledge** (read-only, D95): a card per item: name, Type, Applies to, Used by, File (uploaded date), "Changed in Sync #n · who ·
   when". No download in the prototype.
 - **C.8 History** (read-only, D95): the project's Sync history (§ Sync history), without Bring this version back.
@@ -247,7 +250,7 @@ failing tests and Client Retail Portal has not been tested for three weeks.
 |---|---|---|
 | 1 | Everything up to date | Sam · Projects |
 | 2 | Updates from Ali: two suites changed, a new suite, a UAT URL, a knowledge document, three results | Sam · Projects |
-| 3 | Sync with a conflict: send Homepage, get an account's new password, choose for Contact Us | Sam · Projects |
+| 3 | Sync with a conflict: send Homepage, get an account's new username, choose for Contact Us | Sam · Projects |
 | 4 | Suite deleted by Ali while Sam edited it | Sam · Projects |
 | 5 | Offline (Check again after turning it off) | Sam · Projects |
 | 6 | Wrong overwrite → Sync history › Bring this version back → Sync | Sam · Projects |
@@ -261,7 +264,7 @@ failing tests and Client Retail Portal has not been tested for three weeks.
 - Projects: sync line under each connected project; Check again; Sync (primary when something waits; not offline; not Viewers);
   ⋯ Sync history, Connect / Disconnect. No sync UI anywhere else on the desktop.
 - Sync review: conflicts first with both versions and a choice each; to send / to get grouped by module with comparisons;
-  passwords never shown; note; Sync disabled until every conflict has a choice; a stale review refused.
+  no passwords (they stay on each computer); note; Sync disabled until every conflict has a choice; a stale review refused.
 - Item by item: two people changing different suites, environments, platforms, accounts or knowledge items never conflict.
 - Sync #n with who, when, note; Sync history with comparisons; Bring this version back.
 - QAI Cloud: Dashboard · Suites · Runs · Environments · Knowledge · History · Members, read-only; C.1, C.3, C.4.

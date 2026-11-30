@@ -25,7 +25,10 @@ describe('default world (scenario 1, D91, D95)', () => {
     await api.switchUser('u-ali');
     expect((await status()).items).toEqual([]);
     expect(getDb().accounts.map((a) => a.username).sort()).toEqual(['qa.admin', 'qa.customer@qcfixer.test']);
-    expect(getDb().accountPasswords['acc-admin']).toBe('Uat-Admin-2026!'); // D95: passwords travel in the prototype
+    expect(getDb().accountPasswords['acc-admin']).toBe('Uat-Admin-2026!'); // D103: entered on Ali's computer, never synced
+    const accountRevs = getWorld().cloud.revisions.filter((r) => r.kind === 'account');
+    expect(accountRevs.length).toBeGreaterThan(0);
+    expect(accountRevs.every((r) => !r.content || !('password' in r.content))).toBe(true);
     expect(getDb().knowledge.filter((k) => k.projectId === QC)).toHaveLength(getWorld().desktops['u-sam']!.knowledge.filter((k) => k.projectId === QC).length);
   });
 
@@ -228,7 +231,7 @@ describe('conflicts (BR-SYNC-13)', () => {
     expect(c).toMatchObject({ replaces: ['Ali Rahman'], diff: { type: 'suite', leftLabel: 'Yours', rightLabel: 'Cloud' } });
     await expect(api.syncProject(QC, { token: review.token })).rejects.toThrow('every conflict');
     await api.syncProject(QC, { token: review.token, resolutions: { [c.key]: 'keep_mine' }, note: 'Mobile checks' });
-    expect(getDb().accountPasswords['acc-customer']).toBe('Uat-Customer-2026-Dec!');
+    expect(getDb().accounts.find((a) => a.id === 'acc-customer')).toMatchObject({ username: 'qa.customer2@qcfixer.test', hasPassword: true }); // D103: Sam's password stays
     const cloud = getWorld().cloud.revisions.filter((r) => r.kind === 'suite' && r.itemId === CNT).sort((a, b) => b.number - a.number)[0]!;
     expect(cloud.by).toBe('u-sam');
     const cnt02 = (cloud.content as { tests: { id: string; version: number }[] }).tests.find((t) => t.id === 't-cnt-02')!;
@@ -320,7 +323,8 @@ describe('QAI Cloud views (read-only)', () => {
     expect(v.suites[0]).toMatchObject({ sync: 1 });
     const env = await api.getCloudEnvironments('cp-qcfixer');
     expect(env.environments.map((e) => e.name)).toEqual(['Dev', 'UAT', 'Prod']);
-    expect(env.accounts.find((a) => a.role === 'Admin')).toMatchObject({ platform: 'Admin portal', environment: 'UAT', hasPassword: true });
+    expect(env.accounts.find((a) => a.role === 'Admin')).toMatchObject({ platform: 'Admin portal', environment: 'UAT' });
+    expect(env.accounts.every((a) => !('hasPassword' in a))).toBe(true); // D103: no passwords in the cloud
     expect(JSON.stringify(env)).not.toContain('Uat-Admin-2026!');
     const knowledge = await api.getCloudKnowledge('cp-qcfixer');
     expect(knowledge.find((k) => k.name === 'Contact form FRS.pdf')!.fields.find((f) => f.label === 'Applies to')!.value).toBe('Suite: 09 Contact Us');

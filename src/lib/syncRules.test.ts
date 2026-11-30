@@ -118,17 +118,15 @@ describe('which way an item goes (BR-SYNC-02, D95)', () => {
 });
 
 describe('items read as names and fields (D95)', () => {
-  const account: AccountContent = { role: 'Admin', platformId: 'pl-admin', environmentId: 'env-uat', username: 'qa.admin', password: 'one' };
+  const account: AccountContent = { role: 'Admin', platformId: 'pl-admin', environmentId: 'env-uat', username: 'qa.admin' };
   it('names an account by role, platform and environment', () => {
     expect(itemName('account', account, ctx)).toBe('Admin · Admin portal · UAT');
     expect(itemName('environment', { name: 'UAT', order: 0 }, ctx)).toBe('UAT');
   });
-  it('a password is never shown, only that it changed', () => {
-    const d = itemDiff('account', account, { ...account, password: 'two' }, ctx);
-    const pw = d.find((f) => f.label === 'Password')!;
-    expect(pw).toMatchObject({ changed: true });
-    expect(`${pw.mine} ${pw.cloud}`).not.toMatch(/one|two/);
-    expect(d.find((f) => f.label === 'Username')!.changed).toBe(false);
+  it('an account travels without a password (D103)', () => {
+    const d = itemDiff('account', account, { ...account, username: 'qa.admin2' }, ctx);
+    expect(d.map((f) => f.label)).toEqual(['Role', 'Platform', 'Environment', 'Username']);
+    expect(d.find((f) => f.label === 'Username')!.changed).toBe(true);
   });
   it('a platform shows a URL per environment; a knowledge item its type and scope', () => {
     const d = itemDiff('platform', { name: 'Admin portal', urls: { 'env-uat': 'https://a' }, order: 0 }, { name: 'Admin portal', urls: { 'env-uat': 'https://b' }, order: 0 }, ctx);

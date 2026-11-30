@@ -145,7 +145,7 @@ export function localItems(db: MockDb, projectId: ID): Map<string, LocalItem> {
   project.environments.forEach((e, order) => put('environment', e.id, { name: e.name, order } satisfies EnvironmentContent));
   project.platforms.forEach((p, order) => put('platform', p.id, { name: p.name, urls: { ...p.urls }, order } satisfies PlatformContent));
   for (const a of db.accounts.filter((x) => x.projectId === projectId)) {
-    put('account', a.id, { role: a.role, platformId: a.platformId, environmentId: a.environmentId, username: a.username, password: db.accountPasswords[a.id] ?? '' } satisfies AccountContent);
+    put('account', a.id, { role: a.role, platformId: a.platformId, environmentId: a.environmentId, username: a.username } satisfies AccountContent); // D103: no password
   }
   for (const k of db.knowledge.filter((x) => x.projectId === projectId)) {
     const { id: _id, projectId: _p, ...content } = k;
@@ -397,12 +397,12 @@ function applyItem(db: MockDb, projectId: ID, kind: Exclude<SyncKind, 'suite' | 
       return;
     }
     case 'account': {
+      // D103: the password never travels. A changed account keeps the password entered on this computer; a new one has none.
       db.accounts = db.accounts.filter((a) => a.id !== itemId);
-      delete db.accountPasswords[itemId];
-      if (content) {
+      if (!content) delete db.accountPasswords[itemId];
+      else {
         const c = content as AccountContent;
-        db.accounts.push({ id: itemId, projectId, role: c.role, platformId: c.platformId, environmentId: c.environmentId, username: c.username, hasPassword: Boolean(c.password) });
-        db.accountPasswords[itemId] = c.password;
+        db.accounts.push({ id: itemId, projectId, role: c.role, platformId: c.platformId, environmentId: c.environmentId, username: c.username, hasPassword: db.accountPasswords[itemId] !== undefined });
       }
       return;
     }
@@ -719,7 +719,7 @@ export function connectProject(w: MockWorld, userId: ID, projectId: ID, cloudPro
   return syncProject(w, userId, projectId, { note: 'First sync' }, now);
 }
 
-/** Get project from cloud: a new local project, already connected, with everything at its latest (passwords included, D95). */
+/** Get project from cloud: a new local project, already connected, with everything at its latest (passwords are entered on this computer, D103). */
 export function getProjectFromCloud(w: MockWorld, userId: ID, cloudProjectId: ID, now: string, newId: () => ID): Project {
   const db = desktopOf(w, userId);
   const cp = w.cloud.projects.find((p) => p.id === cloudProjectId);

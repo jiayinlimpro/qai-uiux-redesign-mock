@@ -21,6 +21,9 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const [status, setStatus] = useState<SaveStatus>(null);
   const noPlatforms = project.platforms.length === 0;
+  // D103: in a connected project passwords stay on each computer, so an account can arrive without one.
+  const missing = accounts.filter((a) => !a.hasPassword).length;
+  const notSetText = project.cloud ? 'Not set on this computer' : 'Not set';
 
   return (
     <SectionCard
@@ -35,6 +38,13 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
       {accounts.length === 0 ? (
         <SectionEmpty>{noPlatforms ? 'Add a platform in Platforms and environments first, then add the logins tests use.' : 'No accounts yet. Add the logins your tests use, per role, platform and environment.'}</SectionEmpty>
       ) : (
+        <>
+        {project.cloud && missing > 0 && (
+          <p role="note" className="mb-3 rounded-control border border-cc-border bg-cc-fill px-3 py-2 text-cc-text">
+            {missing === 1 ? '1 account has' : `${missing} accounts have`} no password on this computer. Passwords stay on each computer and never
+            sync; use Edit to enter them once.
+          </p>
+        )}
         <Table>
           <thead>
             <tr>
@@ -55,7 +65,7 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
                 <Td>{platformName(project, a.platformId)}</Td>
                 <Td>{envName(project, a.environmentId)}</Td>
                 <Td>{a.username}</Td>
-                <Td>{a.hasPassword ? <PasswordCell account={a} label={`${a.role}, ${platformName(project, a.platformId)}, ${envName(project, a.environmentId)}`} /> : <span className="text-text-muted">Not set</span>}</Td>
+                <Td>{a.hasPassword ? <PasswordCell account={a} label={`${a.role}, ${platformName(project, a.platformId)}, ${envName(project, a.environmentId)}`} /> : <span className="text-text-muted">{notSetText}</span>}</Td>
                 <Td className="text-right">
                   <Button icon={Pencil} size="sm" onClick={() => setEditing(a)}>
                     Edit<span className="sr-only"> account {a.role}</span>
@@ -65,6 +75,7 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
             ))}
           </tbody>
         </Table>
+        </>
       )}
       <p className="mt-2 text-label font-normal text-text-muted">
         Tests can say “log in to Admin portal as Admin”; the AI finds the matching URL and account for the run’s environment.

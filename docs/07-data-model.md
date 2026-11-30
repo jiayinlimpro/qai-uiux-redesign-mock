@@ -136,7 +136,7 @@ type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'script';
 type SyncModule = 'suites'|'environments'|'knowledge'|'scripts';
 interface EnvironmentContent { name; order }
 interface PlatformContent { name; urls: Record<environmentId, string | null>; order }
-interface AccountContent { role; platformId; environmentId; username; password }          // password travels in the prototype (D95)
+interface AccountContent { role; platformId; environmentId; username }          // D103: no password; passwords stay on each computer
 type KnowledgeContent = Omit<KnowledgeItem, 'id'|'projectId'>;
 interface ScriptContent { testId; version?; basis /* fingerprint of the BR-SCRIPT-02 fields */; at; by?; fromRunId? }   // D98, BR-SYNC-18
 interface ItemRevision { id; cloudProjectId; kind: SyncKind; itemId; number; sync: number; by: ID; at; deleted?: boolean; content? }

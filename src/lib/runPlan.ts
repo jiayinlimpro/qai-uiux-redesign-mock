@@ -2,7 +2,7 @@
  * Run dialog rules (screens/06-runs.md 5.1): how each test will run (BR-RUN-02/03), where it replays (D53),
  * scope label, visual comparison line (BR-VISUAL-01) and pre-flight checks (BR-RUN-09).
  */
-import type { AiProvider, Browser, ID, Mode, Project, Suite, TestCase } from '@/data/types';
+import type { Account, AiProvider, Browser, ID, Mode, Project, Suite, TestCase } from '@/data/types';
 import { browserLabels } from './labels';
 import { modeFor } from './runRules';
 
@@ -101,7 +101,7 @@ export function visualSummary(plans: TestPlan[], tests: Pick<TestCase, 'id' | 'v
 }
 
 export interface PreflightCheck {
-  id: 'ai' | 'environment' | 'browser';
+  id: 'ai' | 'environment' | 'browser' | 'passwords';
   label: string;
   status: 'pass' | 'warn' | 'block';
   detail?: string;
@@ -112,7 +112,14 @@ export interface PreflightCheck {
  * launches (block). Prototype: the model must be offered by an AI provider with a key; the environment warns for platforms
  * with no URL in it (BR-ENV-02); browsers always launch.
  */
-export function preflight(project: Pick<Project, 'platforms' | 'environments'>, environmentId: ID, model: string, providers: Pick<AiProvider, 'defaultModel' | 'hasSecret' | 'label'>[], offeredModels: string[]): PreflightCheck[] {
+export function preflight(
+  project: Pick<Project, 'platforms' | 'environments'>,
+  environmentId: ID,
+  model: string,
+  providers: Pick<AiProvider, 'defaultModel' | 'hasSecret' | 'label'>[],
+  offeredModels: string[],
+  accounts: Pick<Account, 'role' | 'platformId' | 'environmentId' | 'hasPassword'>[] = [],
+): PreflightCheck[] {
   const env = project.environments.find((e) => e.id === environmentId);
   const keyOk = providers.some((p) => p.hasSecret);
   const modelOk = offeredModels.includes(model);
@@ -130,5 +137,14 @@ export function preflight(project: Pick<Project, 'platforms' | 'environments'>, 
           detail: 'Tests that need it will fail to open the platform. Add the URL in Environments › Platforms and environments.',
         },
     { id: 'browser', label: 'Browser launches', status: 'pass' },
+    ...passwordCheck(project, environmentId, accounts),
   ];
+}
+
+/** BR-RUN-09 (D103): accounts of the run's environment without a password on this computer (passwords never sync): a warning. */
+function passwordCheck(project: Pick<Project, 'platforms'>, environmentId: ID, accounts: Pick<Account, 'role' | 'platformId' | 'environmentId' | 'hasPassword'>[]): PreflightCheck[] {
+  const missing = accounts.filter((a) => a.environmentId === environmentId && !a.hasPassword);
+  if (missing.length === 0) return [];
+  const names = missing.map((a) => `${a.role} (${project.platforms.find((p) => p.id === a.platformId)?.name ?? 'a platform'})`).join(', ');
+  return [{ id: 'passwords', label: `No password on this computer for ${names}`, status: 'warn', detail: 'Tests that log in with these accounts will fail. Enter the passwords in Environments › Accounts.' }];
 }

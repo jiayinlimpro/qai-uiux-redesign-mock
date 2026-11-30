@@ -68,6 +68,7 @@ export function CloudEnvironmentsScreen() {
             <h3 id="accounts-title" className="text-h3">
               Accounts
             </h3>
+            <p className="text-text-muted">Passwords stay on each person's computer and are never stored in QAI Cloud.</p>
             {d.accounts.length === 0 ? (
               <p className="text-text-muted">No accounts.</p>
             ) : (
@@ -79,7 +80,6 @@ export function CloudEnvironmentsScreen() {
                       <Th>Platform</Th>
                       <Th>Environment</Th>
                       <Th>Username</Th>
-                      <Th>Password</Th>
                     </tr>
                   </thead>
                   <tbody>
@@ -89,7 +89,6 @@ export function CloudEnvironmentsScreen() {
                         <Td>{a.platform}</Td>
                         <Td>{a.environment}</Td>
                         <Td className="break-all">{a.username}</Td>
-                        <Td>{a.hasPassword ? <span aria-label="Set, hidden">••••••••</span> : <span className="text-text-muted">Not set</span>}</Td>
                       </Tr>
                     ))}
                   </tbody>

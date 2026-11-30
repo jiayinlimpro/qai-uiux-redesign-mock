@@ -42,7 +42,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 3,
     title: 'Sync with a conflict',
-    description: "Sam changed 09 Contact Us and 03 Homepage; Ali changed 09 Contact Us and an account's password, and synced first. Sync: send Homepage, get the account, choose for Contact Us.",
+    description: "Sam changed 09 Contact Us and 03 Homepage; Ali changed 09 Contact Us and an account's username, and synced first. Sync: send Homepage, get the account, choose for Contact Us.",
     open: SAM_PROJECTS,
   },
   {
@@ -371,8 +371,8 @@ export function buildScenario(id: number, now: Date = new Date(), keepSettings?:
       samEdits('HOME-02', ago(55));
       checkCloud(w, SAM, QC, ago(50));
       aliEditsCnt02(ago(40));
-      ali.accountPasswords['acc-customer'] = 'Uat-Customer-2026-Dec!';
-      sync(ALI, ago(20), { note: 'Required field messages under each field; new customer password' });
+      ali.accounts.find((a) => a.id === 'acc-customer')!.username = 'qa.customer2@qcfixer.test'; // D103: passwords don't travel; a username does
+      sync(ALI, ago(20), { note: 'Required field messages under each field; new customer account' });
       break;
     case 4: {
       samEdits('NWS-01', ago(60));

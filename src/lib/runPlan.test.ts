@@ -87,6 +87,14 @@ describe('BR-RUN-09 preflight', () => {
   const providers = [{ defaultModel: 'gpt-4.1', hasSecret: true, label: 'OpenAI' }];
   it('passes with a key, an offered model and URLs', () => {
     expect(preflight(project, 'uat', 'gpt-4.1', providers, ['gpt-4.1']).map((c) => c.status)).toEqual(['pass', 'pass', 'pass']);
+    // D103: an account of this environment without a password on this computer is a warning.
+    const accounts = [
+      { role: 'Admin', platformId: project.platforms[0]!.id, environmentId: 'uat', hasPassword: false },
+      { role: 'Customer', platformId: project.platforms[0]!.id, environmentId: 'dev', hasPassword: false },
+      { role: 'Guest', platformId: project.platforms[0]!.id, environmentId: 'uat', hasPassword: true },
+    ];
+    const pw = preflight(project, 'uat', 'gpt-4.1', providers, ['gpt-4.1'], accounts).find((c) => c.id === 'passwords')!;
+    expect(pw).toMatchObject({ status: 'warn', label: `No password on this computer for Admin (${project.platforms[0]!.name})` });
   });
   it('warns for a platform without a URL; blocks a model no provider offers', () => {
     const checks = preflight(project, 'dev', 'old-model', providers, ['gpt-4.1']);
