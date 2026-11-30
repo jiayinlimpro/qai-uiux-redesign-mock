@@ -17,7 +17,10 @@ import type {
   Result,
   Run,
   ScriptContent,
+  ItemRevision,
   SuiteContent,
+  SuiteItemContent,
+  TestContent,
   SyncChange,
   SyncContent,
   SyncItem,
@@ -55,7 +58,7 @@ import { emptyDesktop } from './mock/cloudSeed';
 import { userName, type MockWorld } from './mock/world';
 import { accessLabel, canCreateProjects, canManageMembers, canSeeProject, managesWorkspace, projectRoleLabels, seesEveryProject } from '@/lib/accessRules';
 import { isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
-import { NO_SUITE_ID, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, runCodeFor, type DiffField, type NameContext } from '@/lib/syncRules';
+import { NO_SUITE_ID, NO_SUITE_NAME, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, runCodeFor, type DiffField, type NameContext } from '@/lib/syncRules';
 import {
   activityFeed,
   environmentOptions,
@@ -149,8 +152,16 @@ function knowledgeNameMap(w: MockWorld, projectId: ID, cloudProjectId: ID): Reco
 }
 
 function diffOf(kind: SyncKind, left: SyncContent | undefined, right: SyncContent | undefined, labels: [string, string], ctx: NameContext, knowledgeNames: Record<ID, string>): ItemDiff {
-  if (kind === 'suite') {
-    return { type: 'suite', ...(left ? { left: left as SuiteContent } : {}), ...(right ? { right: right as SuiteContent } : {}), leftLabel: labels[0], rightLabel: labels[1], knowledgeNames };
+  if (kind === 'test') {
+    // D102: one test reads like a suite of one (its fields side by side), named by its suite.
+    const asSuite = (c: SyncContent | undefined): SuiteContent | undefined => {
+      if (!c) return undefined;
+      const { suiteId, ...t } = c as TestContent;
+      return { name: (suiteId ? ctx.suite(suiteId) : NO_SUITE_NAME) ?? 'A removed suite', idPrefix: '', tests: [t] };
+    };
+    const l = asSuite(left);
+    const r = asSuite(right);
+    return { type: 'suite', ...(l ? { left: l } : {}), ...(r ? { right: r } : {}), leftLabel: labels[0], rightLabel: labels[1], knowledgeNames };
   }
   return { type: 'fields', fields: itemDiff(kind, left, right, ctx), leftLabel: labels[0], rightLabel: labels[1], leftMissing: !left, rightMissing: !right };
 }
@@ -261,8 +272,33 @@ function visibleProject(w: MockWorld, cloudProjectId: ID): CloudProject {
   return p;
 }
 
-function latestSuites(w: MockWorld, cloudProjectId: ID) {
-  return [...cloudHeads(w, cloudProjectId).values()].filter((r) => r.kind === 'suite' && r.content).map((r) => ({ ...r, content: r.content as SuiteContent }));
+/**
+ * D102: every suite at its latest, with its tests, assembled from the suite items and the test items (Not in a suite for
+ * tests without one). Its sync, by and at are the newest change of the suite or any of its tests.
+ */
+function latestSuites(w: MockWorld, cloudProjectId: ID): { itemId: ID; sync: number; by: ID; at: string; content: SuiteContent }[] {
+  const heads = [...cloudHeads(w, cloudProjectId).values()].filter((r) => r.content);
+  const groups = new Map<ID, { meta?: ItemRevision; tests: ItemRevision[] }>();
+  for (const m of heads.filter((r) => r.kind === 'suite')) groups.set(m.itemId, { meta: m, tests: [] });
+  for (const t of heads.filter((r) => r.kind === 'test')) {
+    const sid = (t.content as TestContent).suiteId ?? NO_SUITE_ID;
+    if (!groups.has(sid)) groups.set(sid, { tests: [] });
+    groups.get(sid)!.tests.push(t);
+  }
+  return [...groups.entries()]
+    .filter(([id, g]) => (id === NO_SUITE_ID ? g.tests.length > 0 : true))
+    .map(([id, g]) => {
+      const revs = [...(g.meta ? [g.meta] : []), ...g.tests];
+      const newest = revs.sort((a, b) => b.sync - a.sync || (b.at > a.at ? 1 : -1))[0]!;
+      const meta = (g.meta?.content as SuiteItemContent | undefined) ?? { name: id === NO_SUITE_ID ? NO_SUITE_NAME : 'A removed suite', idPrefix: '' };
+      const tests = g.tests
+        .map((t) => {
+          const { suiteId: _s, ...rest } = t.content as TestContent;
+          return rest;
+        })
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      return { itemId: id, sync: newest.sync, by: newest.by, at: newest.at, content: { name: meta.name, idPrefix: meta.idPrefix, tests } };
+    });
 }
 
 /** The newest sync of a cloud project that sent something. */

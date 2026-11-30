@@ -81,7 +81,10 @@ describe('what travels (BR-SYNC-01)', () => {
     const [a] = content(test('t1', 'CNT-01')).tests;
     expect(sameTest(a!, { ...a!, updatedAt: 'later' })).toBe(true);
     expect(sameTest(a!, { ...a!, title: 'Other' })).toBe(false);
-    expect(sameContent('suite', content(test('t1', 'CNT-01')), content(test('t1', 'CNT-01', { updatedAt: 'later' })))).toBe(true);
+    // D102: a test travels on its own; updatedAt alone is not a change.
+    const t1 = { ...content(test('t1', 'CNT-01')).tests[0]!, suiteId: 's1' };
+    expect(sameContent('test', t1, { ...t1, updatedAt: 'later' })).toBe(true);
+    expect(sameContent('test', t1, { ...t1, suiteId: 's2' })).toBe(false); // moving it is a change
   });
 });
 

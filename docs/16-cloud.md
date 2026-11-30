@@ -76,9 +76,10 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
 ## Sync model (D95)
 - **One Sync per project**, on QAI Desktop › **Projects**: it gets the team's changes and sends this computer's, for every
   module, plus results. Manual; never per test case, never per module.
-- **Item by item underneath**: each suite, each environment, each platform, each account and each knowledge item is matched on
-  its own, so two people changing different items never conflict. A conflict is only the same item changed on both sides (and
-  not to the same content).
+- **Item by item underneath**: **each test case** (D102), each suite (its name and ID prefix), each environment, platform,
+  account and knowledge item is matched on its own, so two people changing different tests, even in the same suite, never
+  conflict. A conflict is only the same item changed on both sides (and not to the same content). Moving a test to another
+  suite is a change of that test. Not in a suite is no longer an item: a test simply has no suite.
 - **Review before every Sync** (BR-SYNC-06): the Sync button opens the sync review; nothing changes until the person confirms.
 - **No live status**: no per-suite sync states, no background refresh, no "teammate has unpushed changes" notes. The cloud is
   checked when Projects opens, on **Check again**, and when the sync review opens.
@@ -97,8 +98,8 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   **"3 to send"** chip in the project's top bar counts library changes not synced yet (opens the Sync review). QAI Cloud ›
   Runs shows a run in progress ("Running 34/83", "Paused at 34/83") and one whose computer stopped reporting for 2 minutes as
   "Interrupted · last seen 10:42"; the dashboard counts the results that have arrived.
-- **Test versions travel with the suite**: getting a suite sets each test to the cloud's version number. Keep mine gives every
-  test it changes the next number above both sides (BR-SYNC-08).
+- **Test versions travel with the test**: getting a test sets its version to the cloud's. Keep mine gives it the next number
+  above both sides (BR-SYNC-08). Keep mine on a test whose suite the cloud removed brings the suite back too.
 - **After a sync the desktop matches the cloud**: teammates' results come down too, so History, the latest result, statuses and
   counts use the newest result across the team (BR-SYNC-10). The Runs module lists only this machine's runs.
 - **Linked knowledge** travels by id with the test, and the knowledge item itself syncs, so links stay links (D95).
@@ -125,8 +126,9 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   changes to this <item>**. A deletion reads "deleted it".
 - **You'll send** and **You'll get**, grouped Suites · Environments · Knowledge; each item shows Added / Changed / Removed (and
   who changed it in which sync, for items to get) and opens its comparison: to send, **In the cloud now | After sync**; to get,
-  **On this computer | After sync**. A suite compares test by test (unchanged tests folded); an environment, platform, account
-  or knowledge item compares field by field. Accounts compare without a password (D103).
+  **On this computer | After sync**. A test compares field by field under its suite's name (D102); a suite compares its name
+  and ID prefix; an environment, platform, account or knowledge item compares field by field. Accounts compare without a
+  password (D103). A get is named by what is coming (the cloud's test ID and title).
 - Sticky bar: **Note for your team (optional)** (only when something is sent) · "Choose for n conflicts to sync." · Cancel ·
   **Sync** (disabled until every conflict has a choice).
 - If the cloud or this computer changed since the review opened, Sync refuses: "Something changed since you opened this review.
@@ -284,7 +286,7 @@ failing tests and Client Retail Portal has not been tested for three weeks.
 |---|---|---|
 | 1 | Everything up to date | Sam · Projects |
 | 2 | Updates from Ali: two suites changed, a new suite, a UAT URL, a knowledge document, three results | Sam · Projects |
-| 3 | Sync with a conflict: send Homepage, get an account's new username, choose for Contact Us | Sam · Projects |
+| 3 | Sync with a conflict: send HOME-02, get an account's new username, choose for CNT-02 (both changed it) | Sam · Projects |
 | 4 | Suite deleted by Ali while Sam edited it | Sam · Projects |
 | 5 | Offline (Check again after turning it off) | Sam · Projects |
 | 6 | Wrong overwrite → Sync history › Bring this version back → Sync | Sam · Projects |

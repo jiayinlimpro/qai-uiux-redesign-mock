@@ -42,7 +42,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 3,
     title: 'Sync with a conflict',
-    description: "Sam changed 09 Contact Us and 03 Homepage; Ali changed 09 Contact Us and an account's username, and synced first. Sync: send Homepage, get the account, choose for Contact Us.",
+    description: "Sam changed CNT-02 and HOME-02; Ali changed CNT-02 too, and an account's username, and synced first. Sync: send HOME-02, get the account, choose for CNT-02.",
     open: SAM_PROJECTS,
   },
   {
@@ -60,7 +60,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 6,
     title: 'Wrong overwrite, recover',
-    description: "Sam's Keep mine replaced Ali's changes to 09 Contact Us. Open Sync history, bring Ali's version back, then Sync.",
+    description: "Sam's Keep mine replaced Ali's change to CNT-02. Open Sync history, bring Ali's version back, then Sync.",
     open: SAM_PROJECTS,
   },
   {
@@ -356,7 +356,6 @@ export function buildScenario(id: number, now: Date = new Date(), keepSettings?:
   }
   const sam = desktopOf(w, SAM);
   const ali = desktopOf(w, ALI);
-  const cntSam = suiteIdOf(sam, 'CNT');
   const samEdits = (displayId: string, at: string) =>
     edit(sam, displayId, at, (t) => {
       t.title = `${t.title} (checked on mobile too)`;
@@ -373,7 +372,7 @@ export function buildScenario(id: number, now: Date = new Date(), keepSettings?:
       aliSyncsUpdates(w, now);
       break;
     case 3:
-      samEdits('CNT-03', ago(60));
+      samEdits('CNT-02', ago(60)); // D102: a conflict is the same test changed on both sides
       samEdits('HOME-02', ago(55));
       checkCloud(w, SAM, QC, ago(50));
       aliEditsCnt02(ago(40));
@@ -401,11 +400,11 @@ export function buildScenario(id: number, now: Date = new Date(), keepSettings?:
       break;
     }
     case 6: {
-      samEdits('CNT-01', ago(110));
+      samEdits('CNT-02', ago(110)); // D102: the same test as Ali, so Keep mine overwrites his change
       aliEditsCnt02(ago(100));
       newTest(ali, suiteIdOf(ali, 'CNT'), 't-ali-cnt-05', 'CNT-05', 'Contact form thanks the sender after sending', ["Click 'Contact Us' in the header.", 'Fill every required field and send the form.', 'Report the message shown after sending.'], 'A thank-you message confirms the form was sent.', ago(100));
       sync(ALI, ago(90), { note: 'Field messages; new thank-you check CNT-05' });
-      sync(SAM, ago(60), { note: 'Mobile checks', resolutions: { [`suite:${cntSam}`]: 'keep_mine' } });
+      sync(SAM, ago(60), { note: 'Mobile checks', resolutions: { 'test:t-cnt-02': 'keep_mine' } });
       sync(ALI, iso);
       break;
     }

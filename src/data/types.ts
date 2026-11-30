@@ -144,14 +144,19 @@ export interface CloudProject { id: ID; name: string; createdAt: string; created
 /** A test as it travels: synced fields only (BR-SYNC-01). Linked knowledge by id: knowledge syncs too (D95). */
 export type SyncedTest = Pick<TestCase, 'id'|'testId'|'title'|'description'|'preconditions'|'steps'|'expectedResult'|'expectedKeywords'
   |'startPage'|'browserPreference'|'testData'|'version'|'source'|'clonedFromId'|'visual'|'knownIssue'|'linkedKnowledge'|'createdAt'|'updatedAt'>;
+/** A suite with its tests, as QAI Cloud and comparisons show it (assembled from the suite item and its test items, D102). */
 export interface SuiteContent { name: string; idPrefix: string; tests: SyncedTest[] }   // tests sorted by internal id
+/** D102: a suite as it travels: its name and ID prefix only. Each test travels on its own. */
+export interface SuiteItemContent { name: string; idPrefix: string }
+/** D102: a library test as it travels: its synced fields and its suite (null = Not in a suite). */
+export type TestContent = SyncedTest & { suiteId: ID | null };
 
 /**
  * D95, D98: what one sync carries, item by item, so two people changing different items never conflict (BR-SYNC-02).
  * Modules: Suites (one item per suite, and Not in a suite as one more) · Environments (each environment, platform and
  * account) · Knowledge (each item) · Scripts (one per test; never a conflict, BR-SYNC-18). Runs travel with their results.
  */
-export type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'script'|'settings';
+export type SyncKind = 'suite'|'test'|'environment'|'platform'|'account'|'knowledge'|'script'|'settings';
 export type SyncModule = 'suites'|'environments'|'knowledge'|'scripts'|'settings';
 export interface EnvironmentContent { name: string; order: number }
 export interface PlatformContent { name: string; urls: Record<ID /*environmentId*/, string | null>; order: number }
@@ -169,7 +174,7 @@ export interface ScriptContent { testId: ID; version?: number; basis: string; at
  * Default model, headless, parallel, workers and the extension path stay on each computer.
  */
 export interface SettingsContent { visualComparison: boolean; maxAiSteps: number; maxActionsPerStep: number }
-export type SyncContent = SuiteContent | EnvironmentContent | PlatformContent | AccountContent | KnowledgeContent | ScriptContent | SettingsContent;
+export type SyncContent = SuiteItemContent | TestContent | EnvironmentContent | PlatformContent | AccountContent | KnowledgeContent | ScriptContent | SettingsContent;
 /** One stored state of an item in the cloud. `number` counts per item; `sync` is the project sync it came with. */
 export interface ItemRevision { id: ID; cloudProjectId: ID; kind: SyncKind; itemId: ID; number: number; sync: number; by: ID; at: string;
   deleted?: boolean; content?: SyncContent }

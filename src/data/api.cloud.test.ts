@@ -6,7 +6,6 @@ beforeEach(() => resetMockDb());
 setMockLatency(0);
 
 const QC = 'p-qcfixer';
-const CNT = 'suite-9';
 const status = async () => (await api.getSyncStatus(QC, { refresh: true }))!;
 const byDirection = async () => {
   const s = await status();
@@ -21,7 +20,7 @@ describe('default world (scenario 1, D91, D95)', () => {
     const s = await status();
     expect(s).toMatchObject({ items: [], resultsToSend: 0, resultsToGet: 0, decisionsToSend: 0, decisionsToGet: 0, canSync: true });
     const kinds = new Set(getWorld().cloud.revisions.filter((r) => r.cloudProjectId === 'cp-qcfixer').map((r) => r.kind));
-    expect([...kinds].sort()).toEqual(['account', 'environment', 'knowledge', 'platform', 'script', 'settings', 'suite']);
+    expect([...kinds].sort()).toEqual(['account', 'environment', 'knowledge', 'platform', 'script', 'settings', 'suite', 'test']);
     await api.switchUser('u-ali');
     expect((await status()).items).toEqual([]);
     expect(getDb().accounts.map((a) => a.username).sort()).toEqual(['qa.admin', 'qa.customer@qcfixer.test']);
@@ -73,7 +72,7 @@ describe('default world (scenario 1, D91, D95)', () => {
   });
 
   it('the world fits comfortably in browser storage', () => {
-    expect(JSON.stringify(getWorld()).length).toBeLessThan(3_500_000);
+    expect(JSON.stringify(getWorld()).length).toBeLessThan(4_000_000); // D102: one revision per test adds some weight
   });
 });
 
@@ -83,19 +82,19 @@ describe('one Sync for the whole project (BR-SYNC-04..06, D95)', () => {
     const project = (await api.listProjects()).find((p) => p.id === QC)!;
     await api.updateProject({ ...project, environments: project.environments.map((e) => (e.name === 'Dev' ? { ...e, name: 'Development' } : e)) });
     const { send, get, conflict } = await byDirection();
-    expect(send).toEqual(['09 Contact Us', 'Development']);
+    expect(send).toEqual(['CNT-01 · Phone number opens the dialler', 'Development']); // D102: the test, not its whole suite
     expect(get).toEqual([]);
     expect(conflict).toEqual([]);
     const review = await api.getSyncReview(QC);
-    const suite = review.items.find((i) => i.kind === 'suite')!;
+    const suite = review.items.find((i) => i.kind === 'test')!;
     expect(suite.diff).toMatchObject({ type: 'suite', leftLabel: 'In the cloud now', rightLabel: 'After sync' });
     const out = await api.syncProject(QC, { note: 'Dialler wording', token: review.token });
-    expect(out.sent.map((x) => x.name).sort()).toEqual(['09 Contact Us', 'Development']);
+    expect(out.sent.map((x) => x.name).sort()).toEqual(['CNT-01 · Phone number opens the dialler', 'Development']);
     expect(out.sync).toBeGreaterThan(1);
     expect((await status()).items).toEqual([]);
     const [last] = await api.getSyncHistory('cp-qcfixer');
     expect(last).toMatchObject({ number: out.sync, by: 'Sam Tan', note: 'Dialler wording' });
-    expect(last!.changes.map((c) => c.kind).sort()).toEqual(['environment', 'suite']);
+    expect(last!.changes.map((c) => c.kind).sort()).toEqual(['environment', 'test']);
   });
 
   it('a stale review is refused: the cloud changed after it was opened', async () => {
@@ -174,7 +173,7 @@ describe('a Tester (scenario 12, D106)', () => {
     await expect(api.saveAccount({ ...acc, username: 'someone.else' })).rejects.toThrow('Tester');
     await api.markKnownIssue(['t-cnt-01'], { ticketRef: 'BUG-9' });
     const s = await status();
-    expect(s.items.map((i) => [i.kind, i.direction, Boolean(i.blocked)])).toEqual([['suite', 'send', false]]); // a known issue mark may go up
+    expect(s.items.map((i) => [i.kind, i.direction, Boolean(i.blocked)])).toEqual([['test', 'send', false]]); // a known issue mark may go up
     await api.syncProject(QC);
   });
 });
@@ -281,7 +280,16 @@ describe('scenario 2: updates from Ali', () => {
     const { send, get, conflict, s } = await byDirection();
     expect(send).toEqual([]);
     expect(conflict).toEqual([]);
-    expect(get).toEqual(['01 Navigation', '09 Contact Us', '13 Careers', 'Admin portal', 'Contact form FRS v1.2.pdf']);
+    expect(get).toEqual([
+      '13 Careers',
+      'Admin portal',
+      'CAR-01 · Careers page lists open positions',
+      'CAR-02 · Apply opens the application form',
+      'CNT-02 · Contact form blocks empty submission',
+      'CNT-05 · Contact form thanks the sender after sending',
+      'Contact form FRS v1.2.pdf',
+      'NAV-03 · Header menu: Our Process opens correct page',
+    ]); // D102: each changed or new test on its own
     expect(s.resultsToGet).toBe(3);
     const review = await api.getSyncReview(QC);
     const platform = review.items.find((i) => i.kind === 'platform')!;
@@ -301,22 +309,21 @@ describe('scenario 2: updates from Ali', () => {
 });
 
 describe('conflicts (BR-SYNC-13)', () => {
-  it('scenario 3: Homepage to send, the account to get, Contact Us in conflict; every conflict needs a choice', async () => {
+  it('scenario 3: HOME-02 to send, the account to get, CNT-02 in conflict (the same test on both sides); every conflict needs a choice', async () => {
     await api.applyDemoScenario(3);
     const { send, get, conflict } = await byDirection();
-    expect(send).toEqual(['03 Homepage']);
+    expect(send).toEqual(['HOME-02 · Hero GET IN TOUCH link opens Contact (checked on mobile too)']);
     expect(get).toEqual(['Registered customer · Customer website · UAT']);
-    expect(conflict).toEqual(['09 Contact Us']);
+    expect(conflict).toEqual(['CNT-02 · Contact form blocks empty submission (checked on mobile too)']);
     const review = await api.getSyncReview(QC);
     const c = review.items.find((i) => i.direction === 'conflict')!;
     expect(c).toMatchObject({ replaces: ['Ali Rahman'], diff: { type: 'suite', leftLabel: 'Yours', rightLabel: 'Cloud' } });
     await expect(api.syncProject(QC, { token: review.token })).rejects.toThrow('every conflict');
     await api.syncProject(QC, { token: review.token, resolutions: { [c.key]: 'keep_mine' }, note: 'Mobile checks' });
     expect(getDb().accounts.find((a) => a.id === 'acc-customer')).toMatchObject({ username: 'qa.customer2@qcfixer.test', hasPassword: true }); // D103: Sam's password stays
-    const cloud = getWorld().cloud.revisions.filter((r) => r.kind === 'suite' && r.itemId === CNT).sort((a, b) => b.number - a.number)[0]!;
+    const cloud = getWorld().cloud.revisions.filter((r) => r.kind === 'test' && r.itemId === 't-cnt-02').sort((a, b) => b.number - a.number)[0]!;
     expect(cloud.by).toBe('u-sam');
-    const cnt02 = (cloud.content as { tests: { id: string; version: number }[] }).tests.find((t) => t.id === 't-cnt-02')!;
-    expect(cnt02.version).toBe(3); // Keep mine: above both sides (BR-SYNC-08)
+    expect((cloud.content as unknown as { version: number }).version).toBe(3); // Keep mine: above both sides (BR-SYNC-08)
     expect((await status()).items).toEqual([]);
   });
 
@@ -325,15 +332,15 @@ describe('conflicts (BR-SYNC-13)', () => {
     const review = await api.getSyncReview(QC);
     const c = review.items.find((i) => i.direction === 'conflict')!;
     await api.syncProject(QC, { token: review.token, resolutions: { [c.key]: 'take_cloud' } });
-    expect((await api.getTest('t-cnt-03')).title).not.toMatch(/mobile/);
-    expect((await api.getTest('t-home-02')).title).toMatch(/mobile/); // Homepage was sent, not discarded
+    expect((await api.getTest('t-cnt-02')).title).not.toMatch(/mobile/);
+    expect((await api.getTest('t-home-02')).title).toMatch(/mobile/); // HOME-02 was sent, not discarded
   });
 
-  it('scenario 4: deleted by Ali; Keep mine restores it, Take cloud deletes it here', async () => {
+  it('scenario 4: suite deleted by Ali while Sam edited NWS-01; Keep mine restores the test and its suite, Take cloud deletes them here', async () => {
     await api.applyDemoScenario(4);
     const review = await api.getSyncReview(QC);
     const c = review.items.find((i) => i.direction === 'conflict')!;
-    expect(c).toMatchObject({ name: '08 News Feed', cloudChange: 'removed', change: 'changed' });
+    expect(c).toMatchObject({ name: 'NWS-01 · News Feed lists articles (checked on mobile too)', cloudChange: 'removed', change: 'changed' });
     await api.syncProject(QC, { token: review.token, resolutions: { [c.key]: 'take_cloud' } });
     expect((await api.listSuites(QC)).some((x) => x.name === '08 News Feed')).toBe(false);
 
@@ -352,7 +359,20 @@ describe('conflicts (BR-SYNC-13)', () => {
     await api.switchUser('u-sam');
     await editTest('t-cnt-01', { title: 'Sam contact' });
     const { send, get, conflict } = await byDirection();
-    expect({ send, get, conflict }).toEqual({ send: ['09 Contact Us'], get: ['01 Navigation'], conflict: [] });
+    expect({ send, get, conflict }).toEqual({ send: ['CNT-01 · Sam contact'], get: ['NAV-01 · Ali nav'], conflict: [] });
+  });
+
+  it('two people changing different tests of the same suite never conflict (D102)', async () => {
+    await api.switchUser('u-ali');
+    await editTest('t-cnt-02', { title: 'Ali contact form' });
+    await api.syncProject(QC);
+    await api.switchUser('u-sam');
+    await editTest('t-cnt-01', { title: 'Sam contact' });
+    const { send, get, conflict } = await byDirection();
+    expect({ send, get, conflict }).toEqual({ send: ['CNT-01 · Sam contact'], get: ['CNT-02 · Ali contact form'], conflict: [] });
+    await api.syncProject(QC);
+    expect((await api.getTest('t-cnt-02')).title).toBe('Ali contact form');
+    expect((await api.getTest('t-cnt-01')).title).toBe('Sam contact');
   });
 });
 
@@ -362,34 +382,34 @@ describe('scenario 5: offline', () => {
     const offline = (await api.listSyncStatuses({ refresh: true }))[0]!;
     expect(offline.offline).toBe(true);
     const named = (items: { kind: string; name: string; direction: string }[]) => items.filter((i) => i.kind !== 'script').map((i) => [i.name, i.direction]);
-    expect(named(offline.items)).toEqual([['03 Homepage', 'send']]);
+    expect(named(offline.items)).toEqual([['HOME-01 · Hero rotating word animation (all words)', 'send']]);
     await api.setOffline(false);
     const online = (await api.listSyncStatuses({ refresh: true }))[0]!;
     expect(named(online.items).sort()).toEqual([
-      ['01 Navigation', 'get'],
-      ['03 Homepage', 'send'],
+      ['HOME-01 · Hero rotating word animation (all words)', 'send'],
+      ['NAV-05 · Header menu: News Feed opens correct page', 'get'],
     ]);
   });
 });
 
 describe('Sync history (BR-SYNC-16, scenario 6)', () => {
-  it("Bring this version back makes Ali's Contact Us a change here; the next Sync restores it for everyone", async () => {
+  it("Bring this version back makes Ali's CNT-02 a change here; the next Sync restores it for everyone", async () => {
     await api.applyDemoScenario(6);
     const history = await api.getSyncHistory('cp-qcfixer');
     const ali = history.find((e) => e.by === 'Ali Rahman' && e.note?.startsWith('Field messages'))!;
     const sam = history.find((e) => e.note === 'Mobile checks')!;
     expect(sam.number).toBeGreaterThan(ali.number);
-    const change = ali.changes.find((c) => c.kind === 'suite')!;
+    const change = ali.changes.find((c) => c.kind === 'test' && c.itemId === 't-cnt-02')!;
     const diff = await api.getSyncChange('cp-qcfixer', ali.number, change.key);
     expect(diff).toMatchObject({ type: 'suite', leftLabel: 'Before', rightLabel: `After Sync #${ali.number}` });
     await api.bringBackVersion(QC, ali.number, change.key);
-    expect((await api.listLibraryTests(QC)).some((t) => t.testId === 'CNT-05')).toBe(true);
+    expect((await api.getTest('t-cnt-02')).steps.at(-1)).toMatch(/its own message under the field/);
     const { send } = await byDirection();
-    expect(send).toEqual(['09 Contact Us']);
+    expect(send).toEqual(['CNT-02 · Contact form blocks empty submission']);
     await api.syncProject(QC, { note: "Ali's version back" });
     await api.switchUser('u-ali');
     await api.syncProject(QC);
-    expect((await api.listLibraryTests(QC)).some((t) => t.testId === 'CNT-05')).toBe(true);
+    expect((await api.getTest('t-cnt-02')).title).not.toMatch(/mobile/);
   });
 });
 

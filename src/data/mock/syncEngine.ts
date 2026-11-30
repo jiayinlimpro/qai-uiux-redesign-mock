@@ -19,7 +19,8 @@ import type {
   Run,
   ScriptContent,
   SettingsContent,
-  SuiteContent,
+  SuiteItemContent,
+  TestContent,
   SyncChange,
   SyncContent,
   SyncItem,
@@ -51,7 +52,7 @@ import {
   toScriptContent,
   toSettingsContent,
   SETTINGS_ID,
-  toSuiteContent,
+  toTestContent,
   toSyncedTest,
   type NameContext,
 } from '@/lib/syncRules';
@@ -142,12 +143,9 @@ export function localItems(db: MockDb, projectId: ID): Map<string, LocalItem> {
   const out = new Map<string, LocalItem>();
   const put = (kind: SyncKind, itemId: ID, content: SyncContent) => out.set(itemKey(kind, itemId), { kind, itemId, content });
   const library = db.tests.filter((t) => t.projectId === projectId && t.location === 'suites');
-  for (const s of db.suites.filter((x) => x.projectId === projectId)) {
-    put('suite', s.id, toSuiteContent(s, library.filter((t) => t.suiteId === s.id)));
-  }
-  // D98: Not in a suite is library too; it travels as one more suite item while it has tests.
-  const noSuite = library.filter((t) => t.suiteId === null);
-  if (noSuite.length) put('suite', NO_SUITE_ID, toSuiteContent({ name: NO_SUITE_NAME, idPrefix: '' }, noSuite));
+  // D102: a suite travels as its name and prefix; each library test travels on its own (with its suite, or none).
+  for (const s of db.suites.filter((x) => x.projectId === projectId)) put('suite', s.id, { name: s.name, idPrefix: s.idPrefix } satisfies SuiteItemContent);
+  for (const t of library) put('test', t.id, toTestContent(t));
   // BR-SYNC-18: one script item per test that has a script valid for its current version.
   for (const t of library) {
     const sc = toScriptContent(t);
@@ -199,11 +197,11 @@ export function cloudNames(w: MockWorld, cloudProjectId: ID): NameContext {
   const heads = cloudHeads(w, cloudProjectId);
   const content = (kind: SyncKind, id: ID) => heads.get(itemKey(kind, id))?.content;
   const tests = new Map<ID, string>();
-  for (const h of heads.values()) if (h.kind === 'suite' && h.content) for (const t of (h.content as SuiteContent).tests) tests.set(t.id, `${t.testId} ${t.title}`);
+  for (const h of heads.values()) if (h.kind === 'test' && h.content) tests.set(h.itemId, `${(h.content as TestContent).testId} ${(h.content as TestContent).title}`);
   return {
     environment: (id) => (content('environment', id) as EnvironmentContent | undefined)?.name,
     platform: (id) => (content('platform', id) as PlatformContent | undefined)?.name,
-    suite: (id) => (content('suite', id) as SuiteContent | undefined)?.name,
+    suite: (id) => (id === NO_SUITE_ID ? NO_SUITE_NAME : (content('suite', id) as SuiteItemContent | undefined)?.name),
     test: (id) => tests.get(id),
     knowledge: (id) => (content('knowledge', id) as KnowledgeContent | undefined)?.name,
   };
@@ -366,10 +364,11 @@ export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSync
     if (direction === 'conflict' && kind === 'script') direction = scriptDirection(here as ScriptContent | undefined, { removed: Boolean(head?.deleted), ...(head?.recordedAt ? { recordedAt: head.recordedAt } : {}) });
     if (kind === 'script' && direction === 'send' && !here) return []; // a computer never sends a script removal
     // D106: a Tester sends scripts and Known issue marks, never other library changes.
-    const blocked = tester && (direction === 'send' || direction === 'conflict') && kind !== 'script' && !(kind === 'suite' && onlyKnownIssueChanged(entry?.base as SuiteContent | undefined, here as SuiteContent | undefined));
+    const blocked = tester && (direction === 'send' || direction === 'conflict') && kind !== 'script' && !(kind === 'test' && onlyKnownIssueChanged(entry?.base as TestContent | undefined, here as TestContent | undefined));
     const cloudChange: SyncItem['change'] = head?.deleted ? 'removed' : entry ? 'changed' : 'added';
     const change = direction === 'get' ? cloudChange : (changeOf(kind, entry?.base, here) ?? 'changed');
-    const name = here ? itemName(kind, here, ctx) : (head?.name ?? (entry ? itemName(kind, entry.base, ctx) : 'An item'));
+    // A get reads by what is coming (the cloud's name); a send or conflict by this computer's.
+    const name = direction === 'get' && head?.name ? head.name : here ? itemName(kind, here, ctx) : (head?.name ?? (entry ? itemName(kind, entry.base, ctx) : 'An item'));
     return [
       {
         key,
@@ -417,33 +416,37 @@ function localOnly(t: TestCase): Partial<TestCase> {
  * Make these suites match the given content (undefined = deleted). Tests are matched across all of them, so a test the
  * cloud moved from one suite to another moves here too instead of being deleted and re-added (BR-SYNC-07).
  */
-export function applySuites(db: MockDb, projectId: ID, contents: Map<ID, SuiteContent | undefined>): void {
-  const incoming = new Map<ID, ID>(); // test id → suite id
-  for (const [suiteId, c] of contents) for (const t of c?.tests ?? []) incoming.set(t.id, suiteId);
-  db.tests = db.tests.filter((t) => !(t.projectId === projectId && t.location === 'suites' && contents.has(t.suiteId ?? NO_SUITE_ID) && !incoming.has(t.id)));
-  for (const [suiteId, content] of contents) {
-    const noSuite = suiteId === NO_SUITE_ID; // D98: Not in a suite has no suite record; its tests have none
-    if (!content) {
-      if (!noSuite) db.suites = db.suites.filter((s) => s.id !== suiteId);
+/**
+ * D102: suites and tests here become the cloud's. New or renamed suites first, then each test (added, changed, moved or
+ * removed), then removed suites; a test of this computer still in a removed suite moves to Not in a suite.
+ */
+export function applyLibrary(db: MockDb, projectId: ID, suites: Map<ID, SuiteItemContent | undefined>, tests: Map<ID, TestContent | undefined>): void {
+  for (const [suiteId, content] of suites) {
+    if (!content) continue;
+    const suite = db.suites.find((s) => s.id === suiteId);
+    if (suite) Object.assign(suite, { name: content.name, idPrefix: content.idPrefix });
+    else db.suites.push({ id: suiteId, projectId, name: content.name, idPrefix: content.idPrefix });
+  }
+  for (const [testId, ct] of tests) {
+    const local = db.tests.find((t) => t.id === testId);
+    if (!ct) {
+      db.tests = db.tests.filter((t) => t.id !== testId);
       continue;
     }
-    if (!noSuite) {
-      const suite = db.suites.find((s) => s.id === suiteId);
-      if (suite) Object.assign(suite, { name: content.name, idPrefix: content.idPrefix });
-      else db.suites.push({ id: suiteId, projectId, name: content.name, idPrefix: content.idPrefix });
-    }
-    for (const ct of content.tests) {
-      const local = db.tests.find((t) => t.id === ct.id);
-      const next = {
-        ...(local ? localOnly(local) : { projectId, isNew: false, script: { state: 'none' as const } }),
-        ...structuredClone(ct),
-        projectId,
-        suiteId: noSuite ? null : suiteId,
-        location: 'suites',
-      } as TestCase;
-      if (local && changeEffect(local, next).resetScript && local.script.state === 'recorded') next.script = { state: 'reset' }; // BR-SCRIPT-02
-      db.tests = local ? db.tests.map((t) => (t.id === next.id ? next : t)) : [...db.tests, next];
-    }
+    const next = {
+      ...(local ? localOnly(local) : { projectId, isNew: false, script: { state: 'none' as const } }),
+      ...structuredClone(ct),
+      projectId,
+      suiteId: ct.suiteId,
+      location: 'suites',
+    } as TestCase;
+    if (local && changeEffect(local, next).resetScript && local.script.state === 'recorded') next.script = { state: 'reset' }; // BR-SCRIPT-02
+    db.tests = local ? db.tests.map((t) => (t.id === next.id ? next : t)) : [...db.tests, next];
+  }
+  for (const [suiteId, content] of suites) {
+    if (content) continue;
+    db.suites = db.suites.filter((s) => s.id !== suiteId);
+    for (const t of db.tests) if (t.projectId === projectId && t.suiteId === suiteId) t.suiteId = null;
   }
 }
 
@@ -516,14 +519,22 @@ function applyAll(db: MockDb, projectId: ID, items: { kind: SyncKind; itemId: ID
   project.environments = byOrder(project.environments);
   project.platforms = byOrder(project.platforms);
   const suites = items.filter((i) => i.kind === 'suite');
-  if (suites.length) applySuites(db, projectId, new Map(suites.map((i) => [i.itemId, i.content as SuiteContent | undefined])));
+  const tests = items.filter((i) => i.kind === 'test');
+  if (suites.length || tests.length) {
+    applyLibrary(
+      db,
+      projectId,
+      new Map(suites.map((i) => [i.itemId, i.content as SuiteItemContent | undefined])),
+      new Map(tests.map((i) => [i.itemId, i.content as TestContent | undefined])),
+    );
+  }
   for (const i of items) if (i.kind === 'script') applyScript(db, i.itemId, i.content as ScriptContent | undefined);
 }
 
 /** Each cloud test's script basis, from the latest suites (BR-SYNC-18). */
 function cloudBases(w: MockWorld, cloudProjectId: ID): Map<ID, string> {
   const bases = new Map<ID, string>();
-  for (const h of cloudHeads(w, cloudProjectId).values()) if (h.kind === 'suite' && h.content) for (const t of (h.content as SuiteContent).tests) bases.set(t.id, scriptBasis(t));
+  for (const h of cloudHeads(w, cloudProjectId).values()) if (h.kind === 'test' && h.content) bases.set(h.itemId, scriptBasis(h.content as TestContent));
   return bases;
 }
 
@@ -645,8 +656,16 @@ export function syncProject(
   if (status.items.some((i) => i.direction === 'conflict' && !resolutions[i.key])) throw new Error('Choose Keep mine or Take cloud for every conflict.');
   const sync = localSyncOf(db, projectId);
   const heads = cloudHeads(w, cp.cloudProjectId);
-  const incoming = status.items.filter((i) => i.direction === 'get' || (i.direction === 'conflict' && resolutions[i.key] === 'take_cloud'));
+  let incoming = status.items.filter((i) => i.direction === 'get' || (i.direction === 'conflict' && resolutions[i.key] === 'take_cloud'));
   const outgoing = status.items.filter((i) => i.direction === 'send' || (i.direction === 'conflict' && resolutions[i.key] === 'keep_mine'));
+  // D102: a test kept or sent into a suite the cloud removed keeps that suite: the suite goes back up instead of going away here.
+  const localNow = localItems(db, projectId);
+  const keptSuites = new Set(outgoing.filter((i) => i.kind === 'test').map((i) => (localNow.get(i.key)?.content as TestContent | undefined)?.suiteId).filter(Boolean));
+  const restored = incoming.filter((i) => i.kind === 'suite' && keptSuites.has(i.itemId) && heads.get(i.key)?.deleted && localNow.has(i.key));
+  if (restored.length) {
+    incoming = incoming.filter((i) => !restored.includes(i));
+    outgoing.push(...restored.map((i) => ({ ...i, direction: 'send' as const, change: 'added' as const })));
+  }
   const refused = outgoing.filter((i) => i.blocked);
   if (refused.length) throw new RoleCannotSendError(refused.map((i) => i.name));
 
@@ -663,15 +682,12 @@ export function syncProject(
     else delete sync.items[i.key];
   }
 
-  // Keep mine on a suite: tests that differ from the cloud get the next version above both sides (BR-SYNC-08).
+  // Keep mine on a test: it gets the next version above both sides (BR-SYNC-08).
   for (const i of outgoing) {
-    if (i.kind !== 'suite' || i.direction !== 'conflict') continue;
-    const cloudTests = new Map(((heads.get(i.key)?.content as SuiteContent | undefined)?.tests ?? []).map((t) => [t.id, t]));
-    for (const t of db.tests) {
-      if (t.projectId !== projectId || t.suiteId !== i.itemId || t.location !== 'suites') continue;
-      const ct = cloudTests.get(t.id);
-      if (ct && !sameTest(toSyncedTest(t), ct)) t.version = keepMineVersion(t.version, ct.version);
-    }
+    if (i.kind !== 'test' || i.direction !== 'conflict') continue;
+    const ct = heads.get(i.key)?.content as TestContent | undefined;
+    const t = db.tests.find((x) => x.id === i.itemId);
+    if (t && ct && !sameTest(toSyncedTest(t), ct)) t.version = keepMineVersion(t.version, ct.version);
   }
 
   // Send: one numbered sync with every item changed here.
@@ -699,7 +715,7 @@ export function syncProject(
     else delete sync.items[i.key];
     changes.push({ kind: i.kind, itemId: i.itemId, name: i.name, change: i.change, revision });
   }
-  if (number && outgoing.some((i) => i.kind === 'suite')) {
+  if (number && outgoing.some((i) => i.kind === 'test')) {
     changes.push(...sendFittingScripts(w, cp.cloudProjectId, number, userId, now, sync, local));
     changes.push(...dropStaleScripts(w, cp.cloudProjectId, number, userId, now, sync));
   }
@@ -787,12 +803,10 @@ export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: n
   const rev = w.cloud.revisions.find((r) => r.cloudProjectId === cp.cloudProjectId && r.kind === kind && r.itemId === itemId && r.sync === syncNumber);
   if (!rev?.content) throw new Error('That sync removed it, so there is no version to bring back.');
   const content = structuredClone(rev.content);
-  if (kind === 'suite') {
-    const latest = new Map(((cloudHeads(w, cp.cloudProjectId).get(key)?.content as SuiteContent | undefined)?.tests ?? []).map((t) => [t.id, t]));
-    for (const t of (content as SuiteContent).tests) {
-      const lt = latest.get(t.id);
-      if (lt && !sameTest(t, lt)) t.version = keepMineVersion(t.version, lt.version);
-    }
+  if (kind === 'test') {
+    const latest = cloudHeads(w, cp.cloudProjectId).get(key)?.content as TestContent | undefined;
+    const t = content as TestContent;
+    if (latest && !sameTest(t, latest)) t.version = keepMineVersion(t.version, latest.version);
   }
   applyAll(db, projectId, [{ kind, itemId, content }]);
   if (!db.offline) checkCloud(w, userId, projectId, now);

@@ -15,6 +15,8 @@ import type {
   SettingsContent,
   Suite,
   SuiteContent,
+  SuiteItemContent,
+  TestContent,
   SyncChange,
   SyncContent,
   SyncItem,
@@ -94,7 +96,12 @@ export function scriptDirection(here: ScriptContent | undefined, cloud: { remove
   return here.at > (cloud.recordedAt ?? '') ? 'send' : 'get';
 }
 
-/** A suite as it travels: its name, prefix and library tests, sorted by internal id so two copies compare equal. */
+/** D102: a library test as it travels: its synced fields and its suite. */
+export function toTestContent(t: TestCase): TestContent {
+  return { ...toSyncedTest(t), suiteId: t.suiteId };
+}
+
+/** A suite with its library tests, sorted by internal id so two copies compare equal (comparisons, QAI Cloud views). */
 export function toSuiteContent(suite: Pick<Suite, 'name' | 'idPrefix'>, tests: TestCase[]): SuiteContent {
   return {
     name: suite.name,
@@ -165,10 +172,10 @@ export function parseItemKey(key: string): { kind: SyncKind; itemId: ID } {
   const i = key.indexOf(':');
   return { kind: key.slice(0, i) as SyncKind, itemId: key.slice(i + 1) };
 }
-export const moduleOf: Record<SyncKind, SyncModule> = { suite: 'suites', environment: 'environments', platform: 'environments', account: 'environments', knowledge: 'knowledge', script: 'scripts', settings: 'settings' };
+export const moduleOf: Record<SyncKind, SyncModule> = { suite: 'suites', test: 'suites', environment: 'environments', platform: 'environments', account: 'environments', knowledge: 'knowledge', script: 'scripts', settings: 'settings' };
 export const moduleLabels: Record<SyncModule, string> = { suites: 'Suites', environments: 'Environments', knowledge: 'Knowledge', scripts: 'Scripts', settings: 'Project settings' };
 export const MODULES: readonly SyncModule[] = ['suites', 'environments', 'knowledge', 'scripts', 'settings'];
-export const kindLabels: Record<SyncKind, string> = { suite: 'Suite', environment: 'Environment', platform: 'Platform', account: 'Account', knowledge: 'Knowledge item', script: 'Script', settings: 'Shared settings' };
+export const kindLabels: Record<SyncKind, string> = { suite: 'Suite', test: 'Test case', environment: 'Environment', platform: 'Platform', account: 'Account', knowledge: 'Knowledge item', script: 'Script', settings: 'Shared settings' };
 /** D104: the one shared-settings item of a project. */
 export const SETTINGS_ID = 'project';
 
@@ -181,9 +188,9 @@ export const toSettingsContent = (settings: { visualComparison: boolean; runDefa
 
 /** A fingerprint of an item's synced content: equal content, equal text (a test's `updatedAt` ignored). */
 export function contentHash(kind: SyncKind, content: SyncContent): string {
-  if (kind !== 'suite') return stable(content);
-  const s = content as SuiteContent;
-  return stable({ ...s, tests: s.tests.map(({ updatedAt: _u, ...t }) => t) });
+  if (kind !== 'test') return stable(content);
+  const { updatedAt: _u, ...t } = content as TestContent;
+  return stable(t);
 }
 
 /** BR-SYNC-02: two copies of an item are the same when every synced field matches (a test's `updatedAt` ignored). */
@@ -233,7 +240,11 @@ export interface NameContext {
 export function itemName(kind: SyncKind, content: SyncContent, ctx: NameContext): string {
   switch (kind) {
     case 'suite':
-      return (content as SuiteContent).name;
+      return (content as SuiteItemContent).name;
+    case 'test': {
+      const t = content as TestContent;
+      return `${t.testId} · ${t.title}`;
+    }
     case 'environment':
       return (content as EnvironmentContent).name;
     case 'platform':
@@ -258,8 +269,15 @@ const skillKindLabels = { instructions: 'Instructions', codebase: 'Codebase', re
 const usedByLabels = { runs: 'Runs', ai_explore: 'AI explore' } as const;
 
 /** An environment, platform, account or knowledge item as labelled fields (sync review, Sync history, QAI Cloud). */
-export function itemFields(kind: Exclude<SyncKind, 'suite'>, content: SyncContent, ctx: NameContext): { label: string; value: string }[] {
+export function itemFields(kind: Exclude<SyncKind, 'test'>, content: SyncContent, ctx: NameContext): { label: string; value: string }[] {
   switch (kind) {
+    case 'suite': {
+      const s = content as SuiteItemContent;
+      return [
+        { label: 'Name', value: s.name },
+        { label: 'ID prefix', value: s.idPrefix },
+      ];
+    }
     case 'environment':
       return [{ label: 'Name', value: (content as EnvironmentContent).name }, { label: 'Position', value: String((content as EnvironmentContent).order + 1) }];
     case 'platform': {
@@ -310,7 +328,7 @@ export function itemFields(kind: Exclude<SyncKind, 'suite'>, content: SyncConten
 }
 
 /** Two states of a non-suite item side by side, field by field (a side may be missing: added or removed). */
-export function itemDiff(kind: Exclude<SyncKind, 'suite'>, left: SyncContent | undefined, right: SyncContent | undefined, ctx: NameContext): DiffField[] {
+export function itemDiff(kind: Exclude<SyncKind, 'test'>, left: SyncContent | undefined, right: SyncContent | undefined, ctx: NameContext): DiffField[] {
   const l = new Map((left ? itemFields(kind, left, ctx) : []).map((f) => [f.label, f.value]));
   const r = new Map((right ? itemFields(kind, right, ctx) : []).map((f) => [f.label, f.value]));
   const labels = [...new Set([...l.keys(), ...r.keys()])];
@@ -324,11 +342,12 @@ export function itemDiff(kind: Exclude<SyncKind, 'suite'>, left: SyncContent | u
 /** "1 suite, Environments, 2 knowledge items, 3 scripts" (what a list of items or changes touches). */
 export function itemsText(items: Pick<SyncItem, 'kind'>[]): string {
   const suites = items.filter((i) => i.kind === 'suite').length;
+  const tests = items.filter((i) => i.kind === 'test').length;
   const env = items.some((i) => moduleOf[i.kind] === 'environments');
   const knowledge = items.filter((i) => i.kind === 'knowledge').length;
   const scripts = items.filter((i) => i.kind === 'script').length;
   const settings = items.some((i) => i.kind === 'settings');
-  return [suites && plural(suites, 'suite'), env && 'Environments', knowledge && plural(knowledge, 'knowledge item'), scripts && plural(scripts, 'script'), settings && 'Project settings']
+  return [suites && plural(suites, 'suite'), tests && plural(tests, 'test case'), env && 'Environments', knowledge && plural(knowledge, 'knowledge item'), scripts && plural(scripts, 'script'), settings && 'Project settings']
     .filter(Boolean)
     .join(', ');
 }
@@ -422,11 +441,12 @@ export function runCodeFor(name: string, taken: string[]): string {
   for (let n = 2; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 }
 
-/** D106: a suite whose only change is a Known issue mark (a Tester may send that). */
-export function onlyKnownIssueChanged(base: SuiteContent | undefined, here: SuiteContent | undefined): boolean {
+/** D106: a test whose only change is its Known issue mark (a Tester may send that). */
+export function onlyKnownIssueChanged(base: TestContent | undefined, here: TestContent | undefined): boolean {
   if (!base || !here) return false;
-  const strip = (s: SuiteContent) => ({ ...s, tests: s.tests.map(({ knownIssue: _k, ...t }) => t) });
-  return contentHash('suite', strip(base) as SuiteContent) === contentHash('suite', strip(here) as SuiteContent);
+  const { knownIssue: _a, ...b } = base;
+  const { knownIssue: _b, ...h } = here;
+  return contentHash('test', b as TestContent) === contentHash('test', h as TestContent);
 }
 
 /** D101: a run that stops reporting for this long while running or paused reads as interrupted in QAI Cloud. */
