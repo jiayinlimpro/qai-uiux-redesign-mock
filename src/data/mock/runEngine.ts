@@ -11,7 +11,7 @@ import { sumCost } from '@/lib/status';
 import { SEED_RUN_PACE } from './seed';
 import { actionsFor, aiThoughtFor, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 import { knowledgeForRun } from '@/lib/runRules';
-import { notComparedReason } from '@/lib/resultRules';
+import { knownIssueToRecord, notComparedReason } from '@/lib/resultRules';
 import { getDb, mutate } from './store';
 
 export interface Narration {
@@ -305,6 +305,10 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
       perBrowser,
       ...(a.plan.mode === 'data_rows' && !forced ? { dataRows: usedRows.map((row) => ({ rowId: row.id, status: row.index === 1 ? status : ('passed' as Status) })) } : {}),
       ...(failure && !forced ? { failure } : {}),
+      ...(() => {
+        const known = knownIssueToRecord(status, test); // D109: the mark as it was when this result was created
+        return known ? { knownIssue: known } : {};
+      })(),
       steps,
       cost: Math.round(cost * 100) / 100,
       durationMs: a.startedMs,

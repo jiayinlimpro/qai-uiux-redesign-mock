@@ -3,6 +3,8 @@ import type { Result, ResultStep } from '@/data/types';
 import {
   allBrowserSteps,
   applyOverride,
+  knownIssueToRecord,
+  resultKnownIssue,
   isOverruled,
   newerResultThan,
   browserEvidence,
@@ -177,6 +179,22 @@ describe('result detail', () => {
       { rowId: 'r2', index: 2, varied: 'email = “bad”', expected: 'Rejected', status: 'failed' },
       { rowId: 'gone', index: null, varied: 'Row no longer in the test', expected: '', status: 'passed' },
     ]);
+  });
+});
+
+describe('known issue on a result (BR-STATUS-06, D109)', () => {
+  const marked = { knownIssue: { note: 'Footer link wrong', ticketRef: 'BUG-123', markedAt: 't', by: 'Sam Tan' } };
+  it("a failed or couldn't-complete result records the mark it ran with; a passed one records nothing", () => {
+    expect(knownIssueToRecord('failed', marked)).toEqual({ note: 'Footer link wrong', ticketRef: 'BUG-123' });
+    expect(knownIssueToRecord('couldnt_complete', marked)).toEqual({ note: 'Footer link wrong', ticketRef: 'BUG-123' });
+    expect(knownIssueToRecord('passed', marked)).toBeUndefined();
+    expect(knownIssueToRecord('failed', {})).toBeUndefined();
+  });
+  it('shows the recorded mark even after the test is unmarked; else the current mark', () => {
+    expect(resultKnownIssue({ knownIssue: { ticketRef: 'BUG-1' } }, {})).toEqual({ ticketRef: 'BUG-1' });
+    expect(resultKnownIssue({ knownIssue: { ticketRef: 'BUG-1' } }, marked)).toEqual({ ticketRef: 'BUG-1' });
+    expect(resultKnownIssue({}, marked)).toEqual({ note: 'Footer link wrong', ticketRef: 'BUG-123' });
+    expect(resultKnownIssue(null, {})).toBeUndefined();
   });
 });
 

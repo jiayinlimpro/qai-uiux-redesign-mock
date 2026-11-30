@@ -30,6 +30,23 @@ export interface ResultRow {
 }
 
 export const NOT_IN_A_SUITE = 'Not in a suite';
+
+/**
+ * BR-STATUS-06 (D109): the Known issue a result shows: the mark recorded when it was created (so removing the mark
+ * later never changes history), else the test's current mark (older results, and marks added after the run).
+ */
+export function resultKnownIssue(r: Pick<Result, 'knownIssue'> | null | undefined, test: Pick<TestCase, 'knownIssue'> | null | undefined): { note?: string; ticketRef?: string } | undefined {
+  if (r?.knownIssue) return r.knownIssue;
+  const k = test?.knownIssue;
+  return k ? { ...(k.note ? { note: k.note } : {}), ...(k.ticketRef ? { ticketRef: k.ticketRef } : {}) } : undefined;
+}
+
+/** D109: what a new failed or couldn't-complete result records of its test's Known issue mark. */
+export function knownIssueToRecord(status: Status, test: Pick<TestCase, 'knownIssue'>): Result['knownIssue'] {
+  if ((status !== 'failed' && status !== 'couldnt_complete') || !test.knownIssue) return undefined;
+  const k = test.knownIssue;
+  return { ...(k.note ? { note: k.note } : {}), ...(k.ticketRef ? { ticketRef: k.ticketRef } : {}) };
+}
 export const notRunKey = (testId: ID) => `not-run:${testId}`;
 
 /**
@@ -60,7 +77,7 @@ export function buildResultRows(
       suiteName: t ? suiteName(t) : '',
       cost: r ? r.cost : null,
       ...(r?.flags.worthALook ? { worthALook: r.flags.worthALook } : {}),
-      knownIssue: Boolean(t?.knownIssue),
+      knownIssue: Boolean(resultKnownIssue(r, t)),
       overridden: Boolean(r?.overrides?.length),
       ...(r?.note ? { note: r.note } : !r && run.stoppedAt ? { note: 'The run was stopped before this test' } : {}),
     };

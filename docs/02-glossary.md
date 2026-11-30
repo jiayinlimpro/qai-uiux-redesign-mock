@@ -24,7 +24,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **Status** | Passed · Failed · Couldn't complete · Not run. | See BR-STATUS. |
 | **Failure reason** | Why a result failed or couldn't complete. Set by the system. | See BR-REASON. Users cannot edit it. |
 | **Override** | A user's manual change of a result's status, with a mandatory reason and proof (a file, a link, or both, D99). The AI verdict is kept. | Shown as "Overridden" with an override card. |
-| **Known issue** | A user mark on a test/result: failing for a known, reported reason. | Still runs and is recorded. |
+| **Known issue** | A user mark on a test: failing for a known, reported reason (note, ticket). Each failing result records the mark it ran with (D109). | Still runs and is recorded; status unchanged. Not the same as *mute* (Allure TestOps: failures not counted), *flaky* (Cypress Cloud: passes and fails on the same code) or *mask* (visual tools; ours is **Ignore area**). |
 | **Visual comparison** | Project-level option: script replays compare screenshots at the end of each step with the **previous run** of the same test. Differences are **flagged, never failed**. | Per-test exclusion; ignore areas. |
 | **Ignore area** | A region of a step's screenshot excluded from visual comparison (rotating banners, counters). | Per test. |
 | **AI explore** | The workspace where the user chats with the AI to explore a platform or plan from documents; the AI writes **AI cases**. | Chats belong to a project. |

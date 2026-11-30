@@ -8,7 +8,7 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { BrowserChip, ModeChip, ReasonChip, StatusChip } from '@/components/StatusViews';
 import { to } from '@/app/routes';
 import { formatDate } from '@/lib/format';
-import { canOverride, failureHeadline, hasBugReport, latestOverride, versionLine, type ResultRow } from '@/lib/resultRules';
+import { canOverride, failureHeadline, hasBugReport, latestOverride, resultKnownIssue, versionLine, type ResultRow } from '@/lib/resultRules';
 import { Menu } from '@/components/ui/menu';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
@@ -126,7 +126,11 @@ export function ResultDetail({
           {r && r.perBrowser.map((b) => <BrowserChip key={b.browser} browser={b.browser} status={multi ? b.status : undefined} />)}
           {r?.aiVerdict.confidence === 'low' && <Chip tone="cc">Low confidence</Chip>}
           {r?.flags.scriptReRecorded && <Chip tone="info">Script re-recorded</Chip>}
-          {test?.knownIssue && <Chip tone="cc">Known issue{test.knownIssue.ticketRef ? ` · ${test.knownIssue.ticketRef}` : ''}</Chip>}
+          {(() => {
+            // D109: the mark recorded on this result when it ran, else the test's current mark.
+            const known = resultKnownIssue(r, test);
+            return known ? <Chip tone="cc">Known issue{known.ticketRef ? ` · ${known.ticketRef}` : ''}</Chip> : null;
+          })()}
         </p>
         <p className="text-dense text-text-muted">
           {r ? versionLine(r.testVersion, test?.version ?? null) : `Not run in Run #${run.number}`}

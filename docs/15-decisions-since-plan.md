@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D90 and D99–D100 (`12-decision-log.md`; D91–D98 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
+Decisions D24–D90, D99–D100 and D109 (`12-decision-log.md`; D91–D98, D101–D108 and D110 onward are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 
@@ -66,6 +66,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D90 | Changed | Bug report: one screenshot, the failing step's (else the last before it), earlier steps behind "Earlier steps (n)"; Save screenshots removed; each screenshot has a ⋯ menu with Copy image and Save image | BR-ACTION-03 · 6.4 |
 | D99 | Changed | Override proof is a file, a link, or both, and the file is kept; image proof opens next to what the AI saw; Overridden chip; newer result noted | 05 BR-ACTION-01 · 02 · 07 · 09 · 14 · screens 07 |
 | D100 | Changed | One override card format for every case: header, AI verdict line, reason, one proof row shape; evidence card always titled AI verdict, muted without recommendation once overridden; multi-browser note names the person | 05 BR-ACTION-01, BR-STATUS-05 · screens 07 |
+| D109 | Changed | Failing results record the test's Known issue mark when created (Result.knownIssue) | 05 BR-STATUS-06 · 02 · 07 · screens 07 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).
