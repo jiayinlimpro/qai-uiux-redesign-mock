@@ -806,6 +806,23 @@ export async function switchUser(userId: ID): Promise<{ projectIds: ID[] }> {
 }
 
 /** Simulate this machine going offline (BR-SYNC-03): Sync waits until back online. */
+/**
+ * D108 (BR-SYNC-21): a teammate's run arrives without its screenshots (statuses, steps, Expected and Found, logs only).
+ * Opening it online downloads them and keeps them; offline it answers false and the screens say "not downloaded".
+ * This computer's own runs always have theirs.
+ */
+export async function fetchRunScreenshots(runId: ID): Promise<boolean> {
+  await delay();
+  return mutateWorld((w) => {
+    const db = desktopOf(w, w.currentUserId);
+    const run = db.runs.find((r) => r.id === runId);
+    if (!run?.pulledAt || run.screenshotsAt) return true;
+    if (db.offline) return false;
+    run.screenshotsAt = now();
+    return true;
+  });
+}
+
 /** D101: how each of this computer's runs in a connected project is uploading (Runs list, run header). Teammates' runs are absent. */
 export type RunUpload = 'uploaded' | 'uploading' | 'waiting';
 export async function listRunUploads(projectId: ID): Promise<Record<ID, RunUpload>> {

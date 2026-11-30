@@ -90,7 +90,8 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   priority so the tested site's pages load first), and the run's state, progress and "last seen" time stay up to date in
   QAI Cloud. An override, Looks fine or its Undo goes up the moment it is made. Offline (or without a role that syncs) they
   wait and go up when you're back online, when Projects checks the cloud, or with the next Sync. Teammates' results still
-  arrive with your Sync. They never conflict.
+  arrive with your Sync, without their screenshots: those download when you open the run online and stay (D108); offline
+  the steps say "not downloaded". They never conflict.
 - **Upload state, the only sync UI outside Projects** (D101): the Runs list has a **QAI Cloud** column for this computer's
   runs in a connected project (Uploaded · Uploading screenshots · Waiting to upload), the run's header shows the same, and a
   **"3 to send"** chip in the project's top bar counts library changes not synced yet (opens the Sync review). QAI Cloud ›

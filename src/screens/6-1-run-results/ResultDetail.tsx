@@ -43,6 +43,7 @@ export function ResultDetail({
   readOnly,
   testHref,
   newer,
+  screenshotsMissing,
 }: {
   row: ResultRow;
   run: Run;
@@ -65,6 +66,8 @@ export function ResultDetail({
   testHref?: (testId: string, tab?: 'history') => string;
   /** D99: the test's newer result (BR-SYNC-10), when this one is not the latest. */
   newer?: { result: Result; run: Run };
+  /** D108: a teammate's run opened offline before its screenshots were downloaded. */
+  screenshotsMissing?: boolean;
 }) {
   const [tab, setTab] = useState<DetailTab>('steps');
   const [proof, setProof] = useState<ResultOverride | null>(null);
@@ -212,6 +215,7 @@ export function ResultDetail({
                 setShowRawActions={setShowRawActions}
                 onOpenVisual={onOpenVisual}
                 onCopyBugReport={bugReport ? onCopyBugReport : undefined}
+                {...(screenshotsMissing ? { screenshotsMissing: true } : {})}
               />
             ) : (
               <TechnicalTab result={r} run={run} test={test} knowledge={knowledge} runs={runs}  />

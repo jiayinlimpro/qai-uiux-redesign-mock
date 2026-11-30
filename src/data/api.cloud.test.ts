@@ -123,6 +123,21 @@ describe('one Sync for the whole project (BR-SYNC-04..06, D95)', () => {
   });
 });
 
+describe("teammates' screenshots download when a run is opened (D108)", () => {
+  it('offline: not downloaded; online: downloaded and kept; own runs always have theirs', async () => {
+    const teammate = (await api.listRuns(QC, { includeTeammates: true })).find((r) => r.pulledAt)!;
+    expect(teammate.screenshotsAt).toBeUndefined();
+    await api.setOffline(true);
+    expect(await api.fetchRunScreenshots(teammate.id)).toBe(false);
+    await api.setOffline(false);
+    expect(await api.fetchRunScreenshots(teammate.id)).toBe(true);
+    expect((await api.getRun(teammate.id)).screenshotsAt).toBeDefined();
+    await api.setOffline(true);
+    expect(await api.fetchRunScreenshots(teammate.id)).toBe(true); // kept once downloaded
+    expect(await api.fetchRunScreenshots('run-12')).toBe(true);
+  });
+});
+
 describe('a Tester (scenario 12, D106)', () => {
   beforeEach(async () => {
     await api.applyDemoScenario(12);

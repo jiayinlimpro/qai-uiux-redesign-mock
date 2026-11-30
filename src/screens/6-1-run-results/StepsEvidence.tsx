@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bug, Check, ChevronDown, ChevronRight, CircleX, Lightbulb, Minus, TriangleAlert, X } from 'lucide-react';
+import { Bug, Check, ChevronDown, ChevronRight, CircleX, CloudOff, Lightbulb, Minus, TriangleAlert, X } from 'lucide-react';
 import type { Browser, Result, ResultStep, Status, TestCase } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -31,6 +31,7 @@ export function StepsEvidence({
   setShowRawActions,
   onOpenVisual,
   onCopyBugReport,
+  screenshotsMissing,
 }: {
   result: Result;
   test: TestCase | null;
@@ -43,6 +44,8 @@ export function StepsEvidence({
   onOpenVisual: (stepIndex: number) => void;
   /** Failed results only (D63); shown next to the recommendation (D79). */
   onCopyBugReport?: () => void;
+  /** D108: a teammate's run opened offline before its screenshots were downloaded. */
+  screenshotsMissing?: boolean;
 }) {
   const multi = result.perBrowser.length > 1;
   const ev = browserEvidence(result, browser);
@@ -170,9 +173,15 @@ export function StepsEvidence({
             <Checkbox label="Show raw actions and locators" checked={showRawActions} onChange={(e) => setShowRawActions(e.target.checked)} />
           </div>
 
+          {screenshotsMissing && (
+            <p role="note" className="flex items-start gap-2 rounded-card border border-border bg-surface-muted px-4 py-2.5 text-text-muted">
+              <CloudOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              Screenshots of this teammate's run are not downloaded. Connect to the internet to view them; the steps and evidence are here.
+            </p>
+          )}
           <ol aria-label={multi ? `Steps in ${browserLabels[ev.browser]}` : 'Steps'} className="overflow-hidden rounded-card border border-border bg-surface">
             {steps.map((s) => (
-              <StepItem key={`${result.id}-${ev.browser}-${s.index}`} step={s} result={result} showRawActions={showRawActions} defaultOpen={defaultExpandedStep(steps) === s.index} onOpenVisual={onOpenVisual} />
+              <StepItem key={`${result.id}-${ev.browser}-${s.index}`} step={s} result={result} showRawActions={showRawActions} defaultOpen={defaultExpandedStep(steps) === s.index} onOpenVisual={onOpenVisual} missing={Boolean(screenshotsMissing)} />
             ))}
           </ol>
         </>
@@ -218,12 +227,15 @@ function StepItem({
   showRawActions,
   defaultOpen,
   onOpenVisual,
+  missing,
 }: {
   step: ResultStep;
   result: Result;
   showRawActions: boolean;
   defaultOpen: boolean;
   onOpenVisual: (stepIndex: number) => void;
+  /** D108: the screenshot is not downloaded (a teammate's run, offline). */
+  missing: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const ran = s.status !== 'not_run';
@@ -295,7 +307,10 @@ function StepItem({
             )}
           </div>
         </div>
-        {s.screenshotId && (
+        {s.screenshotId && missing && (
+          <ScreenshotPlaceholder size={open ? 'preview' : 'thumb'} caption={`Screenshot of step ${s.index}: not downloaded`} />
+        )}
+        {s.screenshotId && !missing && (
           // D88: one screenshot viewer (compares when the step was compared); the visual mark sits in the top-right corner.
           <ScreenshotPlaceholder
             size={open ? 'preview' : 'thumb'}

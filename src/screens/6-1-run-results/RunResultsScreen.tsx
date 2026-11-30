@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, CircleStop, Coins, Globe, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
-import { listKnowledge, listLatestResults, listResults, listRunUploads, listRuns, listSuites, listLibraryTests } from '@/data/api';
+import { fetchRunScreenshots, listKnowledge, listLatestResults, listResults, listRunUploads, listRuns, listSuites, listLibraryTests } from '@/data/api';
 import { RunUploadState } from '@/components/RunUploadState';
 import type { Browser, ID, Run } from '@/data/types';
 import { SplitPane } from '@/components/ui/split-pane';
@@ -62,7 +62,8 @@ export function RunResultsScreen({ run }: { run: Run }) {
         listLatestResults(project.id),
       ]);
       const uploads = await listRunUploads(project.id); // D101
-      return { results, tests, suites, knowledge, runs, latest, upload: uploads[run.id], models: [...new Set(models.flatMap((g) => g.models))] };
+      const screenshots = await fetchRunScreenshots(run.id); // D108: a teammate's run downloads them when opened online
+      return { results, tests, suites, knowledge, runs, latest, upload: uploads[run.id], screenshots, models: [...new Set(models.flatMap((g) => g.models))] };
     },
     [run.id, project.id, settings.providers],
     { keepPrevious: true },
@@ -214,6 +215,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
                   onKnownIssue={() => setDialog({ kind: 'knownIssue', rows: [selected] })}
                   onOpenVisual={(stepIndex) => setDialog({ kind: 'visual', row: selected, stepIndex, ...(browser ? { browser } : {}) })}
                   {...(selectedNewer ? { newer: selectedNewer } : {})}
+                  {...(d.screenshots ? {} : { screenshotsMissing: true })}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center p-8 text-text-muted">
