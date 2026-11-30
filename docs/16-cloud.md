@@ -15,8 +15,12 @@ and BR-DASH (`05-business-rules.md`); terms are in the glossary.
   platforms with a URL per environment, accounts with username; **passwords stay on each computer**, D103), **knowledge** (documents and skills of
   every kind, with what they apply to and what uses them), **scripts** (BR-SYNC-18), and **runs with their full results**
   (steps, evidence, actions, AI thoughts, logs) once a run has ended.
-- What does not sync: AI explore chats, Ready for Suites, the New and Needs fixing badges (personal), project settings
-  (default model, visual comparison, extension path, run defaults: set per computer), runs still running or paused.
+- **Project settings split** (D104): **shared with your team** (sync as one item "Shared settings", module Project settings):
+  visual comparison, max AI steps per test, max actions per step; they change what results mean. **This computer only**:
+  project name, default model (tied to each person's AI key), headless, parallel, workers (machine power), extension path.
+  Project settings marks each section with a chip ("Shared with your team" / "This computer only") in a connected project.
+- What does not sync: AI explore chats, Ready for Suites, the New and Needs fixing badges (personal), the "this computer
+  only" settings, runs still running or paused.
 - Not built: real backend, authentication, hosting, locking, per-test-case sync, merging a local project with content into a
   cloud project that has content, ClickUp, downloading knowledge files from QAI Cloud (the prototype keeps no file
   contents). The cross-project dashboard was removed (D94).
@@ -273,7 +277,7 @@ failing tests and Client Retail Portal has not been tested for three weeks.
   the newest applies, no conflict.
 - Runs and scripts (D98): teammates' runs in Runs (Ran by, filter) and openable (every action, D99); QAI Cloud › Runs lists every
   synced run and opens its full results read-only; scripts travel and never conflict (newest wins; dropped when the steps
-  change); Not in a suite travels; badges and project settings stay on each computer.
+  change); Not in a suite travels; badges stay on each computer; shared settings sync, the rest stay (D104).
 - Connect sends everything as Sync #1; Get project from cloud brings everything.
 - Dashboard (D93, D94): tiles, trend, status by suite, Needs attention, Not tested recently, activity; Environment filter with the
   mixing note; the same latest statuses as C.2 Suites.

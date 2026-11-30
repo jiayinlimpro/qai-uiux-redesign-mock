@@ -21,7 +21,7 @@ describe('default world (scenario 1, D91, D95)', () => {
     const s = await status();
     expect(s).toMatchObject({ items: [], resultsToSend: 0, resultsToGet: 0, decisionsToSend: 0, decisionsToGet: 0, canSync: true });
     const kinds = new Set(getWorld().cloud.revisions.filter((r) => r.cloudProjectId === 'cp-qcfixer').map((r) => r.kind));
-    expect([...kinds].sort()).toEqual(['account', 'environment', 'knowledge', 'platform', 'script', 'suite']);
+    expect([...kinds].sort()).toEqual(['account', 'environment', 'knowledge', 'platform', 'script', 'settings', 'suite']);
     await api.switchUser('u-ali');
     expect((await status()).items).toEqual([]);
     expect(getDb().accounts.map((a) => a.username).sort()).toEqual(['qa.admin', 'qa.customer@qcfixer.test']);
@@ -120,6 +120,26 @@ describe('one Sync for the whole project (BR-SYNC-04..06, D95)', () => {
     expect(s.offline).toBe(true);
     await expect(api.syncProject(QC)).rejects.toThrow("You're offline");
     await expect(api.getSyncReview(QC)).rejects.toThrow("You're offline");
+  });
+});
+
+describe('project settings: shared or this computer only (D104)', () => {
+  it('visual comparison and AI limits sync; default model, headless, parallel and workers stay', async () => {
+    const project = (await api.listProjects()).find((p) => p.id === QC)!;
+    await api.updateProject({ ...project, defaultModel: 'gpt-4.1-mini', settings: { ...project.settings, runDefaults: { ...project.settings.runDefaults, headless: true, workers: 6 } } });
+    expect((await status()).items).toEqual([]); // nothing shared changed
+    const p2 = (await api.listProjects()).find((p) => p.id === QC)!;
+    await api.updateProject({ ...p2, settings: { ...p2.settings, visualComparison: false, runDefaults: { ...p2.settings.runDefaults, maxAiSteps: 60 } } });
+    expect((await status()).items.map((i) => [i.kind, i.direction])).toEqual([['settings', 'send']]);
+    await api.syncProject(QC);
+    await api.switchUser('u-ali');
+    const before = (await api.listProjects()).find((p) => p.id === QC)!;
+    expect((await status()).items.map((i) => [i.kind, i.direction])).toEqual([['settings', 'get']]);
+    await api.syncProject(QC);
+    const after = (await api.listProjects()).find((p) => p.id === QC)!;
+    expect(after.settings.visualComparison).toBe(false);
+    expect(after.settings.runDefaults).toMatchObject({ maxAiSteps: 60, headless: before.settings.runDefaults.headless, workers: before.settings.runDefaults.workers });
+    expect(after.defaultModel).toBe(before.defaultModel);
   });
 });
 

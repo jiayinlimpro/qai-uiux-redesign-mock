@@ -146,8 +146,8 @@ export interface SuiteContent { name: string; idPrefix: string; tests: SyncedTes
  * Modules: Suites (one item per suite, and Not in a suite as one more) · Environments (each environment, platform and
  * account) · Knowledge (each item) · Scripts (one per test; never a conflict, BR-SYNC-18). Runs travel with their results.
  */
-export type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'script';
-export type SyncModule = 'suites'|'environments'|'knowledge'|'scripts';
+export type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'script'|'settings';
+export type SyncModule = 'suites'|'environments'|'knowledge'|'scripts'|'settings';
 export interface EnvironmentContent { name: string; order: number }
 export interface PlatformContent { name: string; urls: Record<ID /*environmentId*/, string | null>; order: number }
 /** D103: an account as it travels: no password. Passwords stay on each computer (entered once per account). */
@@ -159,7 +159,12 @@ export type KnowledgeContent = Omit<KnowledgeItem, 'id'|'projectId'>;
  * recorded on (shown as "v3"; absent on older scripts).
  */
 export interface ScriptContent { testId: ID; version?: number; basis: string; at: string; by?: string; fromRunId?: ID }
-export type SyncContent = SuiteContent | EnvironmentContent | PlatformContent | AccountContent | KnowledgeContent | ScriptContent;
+/**
+ * D104: the project settings shared with the team (one item per project, id "project"): they change what results mean.
+ * Default model, headless, parallel, workers and the extension path stay on each computer.
+ */
+export interface SettingsContent { visualComparison: boolean; maxAiSteps: number; maxActionsPerStep: number }
+export type SyncContent = SuiteContent | EnvironmentContent | PlatformContent | AccountContent | KnowledgeContent | ScriptContent | SettingsContent;
 /** One stored state of an item in the cloud. `number` counts per item; `sync` is the project sync it came with. */
 export interface ItemRevision { id: ID; cloudProjectId: ID; kind: SyncKind; itemId: ID; number: number; sync: number; by: ID; at: string;
   deleted?: boolean; content?: SyncContent }

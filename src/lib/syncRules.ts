@@ -12,6 +12,7 @@ import type {
   Result,
   Run,
   ScriptContent,
+  SettingsContent,
   Suite,
   SuiteContent,
   SyncChange,
@@ -164,10 +165,19 @@ export function parseItemKey(key: string): { kind: SyncKind; itemId: ID } {
   const i = key.indexOf(':');
   return { kind: key.slice(0, i) as SyncKind, itemId: key.slice(i + 1) };
 }
-export const moduleOf: Record<SyncKind, SyncModule> = { suite: 'suites', environment: 'environments', platform: 'environments', account: 'environments', knowledge: 'knowledge', script: 'scripts' };
-export const moduleLabels: Record<SyncModule, string> = { suites: 'Suites', environments: 'Environments', knowledge: 'Knowledge', scripts: 'Scripts' };
-export const MODULES: readonly SyncModule[] = ['suites', 'environments', 'knowledge', 'scripts'];
-export const kindLabels: Record<SyncKind, string> = { suite: 'Suite', environment: 'Environment', platform: 'Platform', account: 'Account', knowledge: 'Knowledge item', script: 'Script' };
+export const moduleOf: Record<SyncKind, SyncModule> = { suite: 'suites', environment: 'environments', platform: 'environments', account: 'environments', knowledge: 'knowledge', script: 'scripts', settings: 'settings' };
+export const moduleLabels: Record<SyncModule, string> = { suites: 'Suites', environments: 'Environments', knowledge: 'Knowledge', scripts: 'Scripts', settings: 'Project settings' };
+export const MODULES: readonly SyncModule[] = ['suites', 'environments', 'knowledge', 'scripts', 'settings'];
+export const kindLabels: Record<SyncKind, string> = { suite: 'Suite', environment: 'Environment', platform: 'Platform', account: 'Account', knowledge: 'Knowledge item', script: 'Script', settings: 'Shared settings' };
+/** D104: the one shared-settings item of a project. */
+export const SETTINGS_ID = 'project';
+
+/** D104: the project settings that are shared with the team. */
+export const toSettingsContent = (settings: { visualComparison: boolean; runDefaults: { maxAiSteps: number; maxActionsPerStep: number } }): SettingsContent => ({
+  visualComparison: settings.visualComparison,
+  maxAiSteps: settings.runDefaults.maxAiSteps,
+  maxActionsPerStep: settings.runDefaults.maxActionsPerStep,
+});
 
 /** A fingerprint of an item's synced content: equal content, equal text (a test's `updatedAt` ignored). */
 export function contentHash(kind: SyncKind, content: SyncContent): string {
@@ -238,6 +248,8 @@ export function itemName(kind: SyncKind, content: SyncContent, ctx: NameContext)
       const sc = content as ScriptContent;
       return ctx.test(sc.testId) ?? 'A removed test';
     }
+    case 'settings':
+      return 'Shared settings';
   }
 }
 
@@ -286,6 +298,14 @@ export function itemFields(kind: Exclude<SyncKind, 'suite'>, content: SyncConten
         { label: 'From', value: sc.fromRunId ? 'A passing AI run' : 'AI explore' },
       ];
     }
+    case 'settings': {
+      const s = content as SettingsContent;
+      return [
+        { label: 'Visual comparison', value: s.visualComparison ? 'On' : 'Off' },
+        { label: 'Max AI steps per test', value: String(s.maxAiSteps) },
+        { label: 'Max actions per step', value: String(s.maxActionsPerStep) },
+      ];
+    }
   }
 }
 
@@ -307,7 +327,10 @@ export function itemsText(items: Pick<SyncItem, 'kind'>[]): string {
   const env = items.some((i) => moduleOf[i.kind] === 'environments');
   const knowledge = items.filter((i) => i.kind === 'knowledge').length;
   const scripts = items.filter((i) => i.kind === 'script').length;
-  return [suites && plural(suites, 'suite'), env && 'Environments', knowledge && plural(knowledge, 'knowledge item'), scripts && plural(scripts, 'script')].filter(Boolean).join(', ');
+  const settings = items.some((i) => i.kind === 'settings');
+  return [suites && plural(suites, 'suite'), env && 'Environments', knowledge && plural(knowledge, 'knowledge item'), scripts && plural(scripts, 'script'), settings && 'Project settings']
+    .filter(Boolean)
+    .join(', ');
 }
 
 /** What the sync summaries count. D99: result decisions are optional here so older callers still fit. */

@@ -18,6 +18,7 @@ import type {
   Result,
   Run,
   ScriptContent,
+  SettingsContent,
   SuiteContent,
   SyncChange,
   SyncContent,
@@ -47,6 +48,8 @@ import {
   scriptDirection,
   syncDirection,
   toScriptContent,
+  toSettingsContent,
+  SETTINGS_ID,
   toSuiteContent,
   toSyncedTest,
   type NameContext,
@@ -142,6 +145,7 @@ export function localItems(db: MockDb, projectId: ID): Map<string, LocalItem> {
     const sc = toScriptContent(t);
     if (sc) put('script', t.id, sc);
   }
+  put('settings', SETTINGS_ID, toSettingsContent(project.settings)); // D104: the shared part of Project settings
   project.environments.forEach((e, order) => put('environment', e.id, { name: e.name, order } satisfies EnvironmentContent));
   project.platforms.forEach((p, order) => put('platform', p.id, { name: p.name, urls: { ...p.urls }, order } satisfies PlatformContent));
   for (const a of db.accounts.filter((x) => x.projectId === projectId)) {
@@ -378,6 +382,13 @@ function applyScript(db: MockDb, testId: ID, content: ScriptContent | undefined)
 function applyItem(db: MockDb, projectId: ID, kind: Exclude<SyncKind, 'suite' | 'script'>, itemId: ID, content: SyncContent | undefined, order: Map<ID, number>): void {
   const project = projectOf(db, projectId);
   switch (kind) {
+    case 'settings': {
+      // D104: only the shared settings change; default model, headless, parallel, workers and extension path stay.
+      if (!content) return;
+      const c = content as SettingsContent;
+      project.settings = { ...project.settings, visualComparison: c.visualComparison, runDefaults: { ...project.settings.runDefaults, maxAiSteps: c.maxAiSteps, maxActionsPerStep: c.maxActionsPerStep } };
+      return;
+    }
     case 'environment': {
       project.environments = project.environments.filter((e) => e.id !== itemId);
       if (content) {
@@ -633,6 +644,14 @@ export function syncProject(
       results: toSend.length,
       ...(decided.sent ? { decisions: decided.sent } : {}),
     });
+  }
+  // An item that already matches the cloud but has no base yet (e.g. a copied project) is now based on the cloud's version,
+  // so a later change on either side is a send or a get, not a conflict.
+  const after = localItems(db, projectId);
+  for (const [key, h] of cloudHeads(w, cp.cloudProjectId)) {
+    const here = after.get(key)?.content;
+    if (sync.items[key] || !h.content || !here || contentHash(h.kind, here) !== contentHash(h.kind, h.content)) continue;
+    sync.items[key] = { basedOn: h.number, base: structuredClone(here) };
   }
   sync.lastSyncedAt = now;
   checkCloud(w, userId, projectId, now);

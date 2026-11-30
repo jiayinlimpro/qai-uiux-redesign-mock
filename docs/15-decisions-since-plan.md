@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D103 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
+Decisions D24–D104 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 
@@ -77,6 +77,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D105 | Changed | Run names with the person's run code in connected projects ("Run ST-12"); User.runCode, Run.runCode | 05 BR-SYNC-11 · 02 · 07 · 16 · screens 06 |
 | D109 | Changed | Failing results record the test's Known issue mark when created (Result.knownIssue) | 05 BR-STATUS-06 · 02 · 07 · screens 07 |
 | D103 | Changed | Account passwords never sync; entered once per computer; pre-flight warns when missing | 16 · 05 BR-SYNC-01/15/17, BR-RUN-09 · 07 · 09 |
+| D104 | Changed | Project settings split: visual comparison and AI limits shared; model, headless, parallel, workers, extension path local | 05 BR-SYNC-01 · 16 · 07 · 09 · screens 02 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).

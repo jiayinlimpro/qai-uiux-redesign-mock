@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { Database, Download, Eye, Gauge, Globe, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { Database, Download, Eye, Gauge, Globe, Laptop, SlidersHorizontal, Sparkles, Trash2, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getProject, listProjects, updateProject, DuplicateProjectNameError } from '@/data/api';
 import type { Project } from '@/data/types';
 import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
 import { Checkbox, Field, Input } from '@/components/ui/field';
 import { ProjectModelSelect } from '@/components/ProjectModelSelect';
 import { DeleteProjectDialog } from '@/components/ProjectDialogs';
@@ -17,6 +18,23 @@ import { aiStepsWarning, checkExtensionFolder, parseRunDefaults, type RunDefault
 import { projectNameError } from '@/lib/projectRules';
 
 type Change = (p: Project) => Project;
+
+/**
+ * D104: in a connected project each setting says where it lives. Shared settings sync with the team (they change what
+ * results mean); the others stay on this computer.
+ */
+function Scope({ project, shared }: { project: Project; shared: boolean }) {
+  if (!project.cloud) return null;
+  return shared ? (
+    <Chip tone="info" icon={Users}>
+      Shared with your team
+    </Chip>
+  ) : (
+    <Chip tone="outline" icon={Laptop}>
+      This computer only
+    </Chip>
+  );
+}
 
 /**
  * 2.2 Project settings (screens/02-project.md). Saving follows D32: toggles and choices save at once with "Saved";
@@ -45,11 +63,14 @@ export function ProjectSettingsScreen() {
   return (
     <div className="mx-auto max-w-[900px] px-6 py-6">
       <h1 className="text-h1">Project settings</h1>
+      {project.cloud && (
+        <p className="mt-1 text-text-muted">Shared settings reach your team with the next Sync. The others stay on this computer, so each person can fit their own machine and AI key.</p>
+      )}
       <div className="mt-5 flex flex-col gap-5">
         <GeneralSection project={project} save={save} />
         <AiSection project={project} save={save} />
         <BrowserSection project={project} save={save} />
-        <SectionCard id="visual" icon={Eye} title="Visual comparison">
+        <SectionCard id="visual" icon={Eye} title="Visual comparison" action={<Scope project={project} shared />}>
           <AutoSaveCheckbox
             label="Compare screenshots with the previous run for all tests"
             help="Script replays only. Individual tests can be excluded in their Visual check tab. Changes are flagged, never failed."
@@ -72,7 +93,7 @@ function GeneralSection({ project, save }: { project: Project; save: (c: Change)
   const dirty = name !== project.name;
 
   return (
-    <SectionCard id="general" icon={SlidersHorizontal} title="General">
+    <SectionCard id="general" icon={SlidersHorizontal} title="General" action={<Scope project={project} shared={false} />}>
       <Field label="Project name" required error={dirty ? error : undefined} className="max-w-md">
         {(p) => (
           <Input
@@ -102,7 +123,7 @@ function GeneralSection({ project, save }: { project: Project; save: (c: Change)
 function AiSection({ project, save }: { project: Project; save: (c: Change) => Promise<SaveStatus> }) {
   const [status, setStatus] = useState<SaveStatus>(null);
   return (
-    <SectionCard id="ai" icon={Sparkles} title="AI">
+    <SectionCard id="ai" icon={Sparkles} title="AI" action={<Scope project={project} shared={false} />}>
       <div className="max-w-md">
         <ProjectModelSelect
           label="Default model"
@@ -136,7 +157,7 @@ function BrowserSection({ project, save }: { project: Project; save: (c: Change)
   }
 
   return (
-    <SectionCard id="browser" icon={Globe} title="Browser">
+    <SectionCard id="browser" icon={Globe} title="Browser" action={<Scope project={project} shared={false} />}>
       <input
         ref={(el) => {
           input.current = el;
@@ -191,6 +212,11 @@ function RunDefaultsSection({ project, save }: { project: Project; save: (c: Cha
 
   return (
     <SectionCard id="run-defaults" icon={Gauge} title="Run defaults (advanced)" description="Pre-fill the Advanced section of the run dialog.">
+      {project.cloud && (
+        <div className="mb-2">
+          <Scope project={project} shared={false} />
+        </div>
+      )}
       <div className="grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2">
         <Checkbox label="Headless (browser hidden)" checked={form.headless} onChange={(e) => toggle('headless', e.target.checked)} />
         <div className="flex flex-wrap items-start gap-3">
@@ -199,6 +225,11 @@ function RunDefaultsSection({ project, save }: { project: Project; save: (c: Cha
             {(p) => <Input {...p} inputMode="numeric" disabled={!form.parallel} value={form.workers} onChange={(e) => setNum('workers', e.target.value)} />}
           </Field>
         </div>
+        {project.cloud && (
+          <div className="sm:col-span-2 mt-1 border-t border-border pt-4">
+            <Scope project={project} shared />
+          </div>
+        )}
         <Field
           label="Max AI steps per test"
           error={errors.maxAiSteps}

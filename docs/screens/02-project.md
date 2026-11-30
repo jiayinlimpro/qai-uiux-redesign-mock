@@ -16,6 +16,7 @@
 **States** New project empty state with four entry actions: Import tests · Write a test · Explore with AI · Set up environments (2.4, D72).
 
 ## 2.2 Project settings
+**Connected project** (D104): a line under the title, "Shared settings reach your team with the next Sync. The others stay on this computer, so each person can fit their own machine and AI key.", and a chip on each section: **Shared with your team** (Visual comparison; Run defaults › Max AI steps per test and Max actions per step) or **This computer only** (General, AI, Browser; Run defaults › Headless, Parallel, Workers).
 **Saving** (as D32) Toggles and choices save at once with "Saved" (visual comparison, headless, parallel, default model, extension folder). Typed values use Save / Cancel (project name, run default numbers).
 **Sections**
 1. General: Project name (unique, BR-PROJECT-01, shown inline).
