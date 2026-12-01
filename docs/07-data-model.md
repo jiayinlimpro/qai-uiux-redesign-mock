@@ -160,7 +160,10 @@ listRuns / getRun / listResults(runId, filters?) / getResult     // filters: sta
                                                                      // tests of the run without a result are Not run (the screen adds them, D55)
 overrideResult(resultId, { status, reason, proofName?, proofFile?, proofLink? }) → Result   // proof: a file, a link, or both (D99); adds to Result.overrides
                                                                      // with by + at; the newest applies; AI verdict kept (BR-ACTION-01, BR-STATUS-05, D62)
-markKnownIssue(testIds, { note?, ticketRef? }) → TestCase[]          // stores by + markedAt; no new version (BR-ACTION-02)
+markKnownIssue(testIds, { note?, ticketRef? }, { resultIds? }) → TestCase[]   // stores by + markedAt; no new version (BR-ACTION-02); D112: also saved on the given failed / couldn't-complete results
+startManualRun({ projectId, testIds, environmentId, testedOn }) → Run   // D113: a manual run, In progress until finishManualRun
+saveManualResult(runId, testId, { status, reason?, found?, steps?, dataRows?, evidence?, note?, durationMs }) → Result   // D113: replaces the tester's result until Finish
+finishManualRun(runId) → Run                                            // D113: Completed; tests without a result are Not run
 buildBugReport(resultId, { visualStepIndex? }) → BugReport           // { title, environment, steps[], expected, actual, screenshot?, earlierScreenshots[] } (D90),
                                                                      // editable; formatBugReport (lib) makes the Copy text (BR-ACTION-03, D60)
 dismissVisualFlag(resultId, stepIndex, dismissed) → Result           // 6.2 Looks fine / Undo, stores by + at (D59); shape to confirm

@@ -1,7 +1,7 @@
 # Screens · Global (outside a project)
 
 ## 1.1 Welcome setup
-**Purpose** First-launch AI provider setup. Shown only when no provider exists.
+**Purpose** First-launch AI provider setup. Shown on first launch until a provider exists or the person chooses Skip for now (D113).
 **Layout** Centered card, max-width 560 px, no shell.
 **Content**
 - Title "Welcome to QAI", one-line explanation ("Connect an AI provider so QAI can run and create tests. You can change this later in Global settings.").
@@ -21,7 +21,7 @@
 **States** Empty: illustration-free empty state "No projects yet" + New project + Import project. Delete asks for confirmation (typed project name).
 
 ## 1.3 New project (dialog)
-**Content** Project name · Platforms and environments grid: first column platform name; one column per environment with **editable environment names** (defaults Dev, UAT, Prod), each removable; "Add environment"; "Add platform"; URL cells may be empty · Default AI model (from Global settings providers). Note: "Environment names and number are up to you (e.g. SIT, Staging, Pre-prod). Accounts, documents and skills are added in Knowledge."
+**Content** Project name · Platforms and environments grid: first column platform name; one column per environment with **editable environment names** (defaults Dev, UAT, Prod), each removable; "Add environment"; "Add platform"; URL cells may be empty · Default AI model (from Global settings providers). D113: with no AI provider, a note instead ("Default AI model: none yet. Add an AI provider in Global settings to run with AI; you can test manually now."); the project starts without a model and the first provider added sets it. Note: "Environment names and number are up to you (e.g. SIT, Staging, Pre-prod). Accounts are added in Environments (D72); documents and skills in Knowledge."
 **Actions** Cancel · Create project → 1.4.
 **Validation** Name required and not already used by another project (case-insensitive; shown inline as you type, BR-PROJECT-01); environment names unique; at least one environment.
 
