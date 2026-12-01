@@ -114,17 +114,13 @@ export function RunsScreen() {
           </div>
         )}
         {data.status === 'ready' && data.data.runs.length > 0 && (
-          <Table dense>
+          <Table dense className="[&_td]:px-3 [&_th]:px-3">
             <thead>
               <tr>
                 <Th>Run</Th>
                 <Th>Ran by</Th>
-                <Th>Started</Th>
                 <Th>Scope</Th>
-                <Th>Environment</Th>
-                <Th>Duration</Th>
                 <Th>State</Th>
-                {project.cloud && <Th>QAI Cloud</Th>}
                 <Th>Results</Th>
                 <Th className="text-right">Cost</Th>
                 <Th>
@@ -151,34 +147,35 @@ export function RunsScreen() {
                           {runShortName(run)}
                         </Link>
                       )}
-                      {run.manual && (
-                        // D113: which runs a person tested (under the run, so the Scope column keeps its width).
-                        <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-label font-normal text-text-muted">
-                          <Hand aria-hidden="true" className="size-3.5" />
-                          Manual
+                      {/* When it started, and D113: which runs a person tested; under the run so the table fits (like QAI Cloud › Runs). */}
+                      <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-label font-normal text-text-muted">
+                        {formatStarted(run.startedAt)}
+                        {run.manual && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <Hand aria-hidden="true" className="size-3.5" />
+                            Manual
+                          </>
+                        )}
+                      </span>
+                    </Td>
+                    <Td className="whitespace-nowrap">{ranByLabel(run)}</Td>
+                    {/* What ran, then where and how long, so the table fits a normal window. */}
+                    <Td className="min-w-[11rem]">
+                      {scopeWithCount(run.scopeLabel, run.progress.total)}
+                      <span className="mt-0.5 block whitespace-nowrap text-label font-normal text-text-muted">
+                        {run.environment.name} · <span className="tabular-nums">{formatDuration(run.durationMs ?? 0)}</span>
+                      </span>
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <RunStateChip run={run} />
+                      {/* D101: this computer's runs say whether they reached QAI Cloud; a teammate's run needs no line. */}
+                      {project.cloud && data.data.uploads[run.id] && (
+                        <span className="mt-1 block">
+                          <RunUploadState state={data.data.uploads[run.id]!} />
                         </span>
                       )}
                     </Td>
-                    <Td className="whitespace-nowrap">{ranByLabel(run)}</Td>
-                    <Td className="whitespace-nowrap text-text-muted">{formatStarted(run.startedAt)}</Td>
-                    <Td>
-                      {scopeWithCount(run.scopeLabel, run.progress.total)}
-                    </Td>
-                    <Td>{run.environment.name}</Td>
-                    <Td className="whitespace-nowrap tabular-nums">{formatDuration(run.durationMs ?? 0)}</Td>
-                    <Td className="whitespace-nowrap"><RunStateChip run={run} /></Td>
-                    {project.cloud && (
-                      <Td className="whitespace-nowrap">
-                        {data.data.uploads[run.id] ? (
-                          <RunUploadState state={data.data.uploads[run.id]!} />
-                        ) : (
-                          <span className="text-text-muted">
-                            <span aria-hidden="true">–</span>
-                            <span className="sr-only">A teammate's run</span>
-                          </span>
-                        )}
-                      </Td>
-                    )}
                     <Td className="whitespace-nowrap">
                       <StatusCountsCompact counts={{ ...c, not_run: 0 }} />
                     </Td>
