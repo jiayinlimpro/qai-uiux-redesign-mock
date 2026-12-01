@@ -45,7 +45,6 @@ export interface TestCase { id: ID; projectId: ID; suiteId: ID | null;          
   script: { state: 'none'|'recorded'|'reset'|'failed_ai'; fromRunId?: ID };
   visual: { excluded: boolean; ignoreAreas: { id: ID; stepIndex: number; label: string;
     rect?: { x: number; y: number; width: number; height: number } }[] };   // rect: share of the screenshot (0–1); absent = "Not drawn yet" (D45)
-  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // by: who marked it (CLAUDE.md rule 10)
   createdAt: string; updatedAt: string }
 export interface TestData { fields: { name: string; type: 'text'|'select'|'checkbox'|'date'; options?: string[] }[];
   rows: { id: ID; index: number; values: Record<string, string>; expected: 'accepted'|'rejected'; pageShows?: string; note?: string;
@@ -90,8 +89,11 @@ export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mo
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // D109, D112: the Known issue mark saved on
-                                        // this failed / couldn't-complete result, when it was created or marked from it; absent → no label
+  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string; carriedFrom?: ID };   // D116: the result's Known
+                                        // issue mark (failed / couldn't complete only). Marked in Run results, or carried from the test's previous
+                                        // result when that one was marked (carriedFrom). A test is a known issue while its latest result has one
+  knownIssueHistory?: { note?: string; ticketRef?: string; at: string; by: string; removed?: boolean; carriedFrom?: ID }[];   // D116: every
+                                        // change of this result's mark, oldest first (rule 10: nothing is lost)
   overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph

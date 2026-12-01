@@ -8,7 +8,7 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { BrowserChip, ModeChip, ReasonChip, StatusChip } from '@/components/StatusViews';
 import { to } from '@/app/routes';
 import { formatDate } from '@/lib/format';
-import { canOverride, failureHeadline, hasBugReport, latestOverride, resultKnownIssue, versionLine, type ResultRow } from '@/lib/resultRules';
+import { canCarryKnownIssue, canOverride, failureHeadline, hasBugReport, latestOverride, resultKnownIssue, versionLine, type ResultRow } from '@/lib/resultRules';
 import { Menu } from '@/components/ui/menu';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
@@ -36,6 +36,7 @@ export function ResultDetail({
   onCopyBugReport,
   onOverride,
   onKnownIssue,
+  onRemoveKnownIssue,
   onOpenVisual,
   newer,
 }: {
@@ -54,6 +55,8 @@ export function ResultDetail({
   onCopyBugReport: () => void;
   onOverride: () => void;
   onKnownIssue: () => void;
+  /** D116: remove the result's Known issue (kept in its history). */
+  onRemoveKnownIssue: () => void;
   onOpenVisual: (stepIndex: number) => void;
   /** D99: the test's newer result (BR-STATUS-01), when this one is not the latest. */
   newer?: { result: Result; run: Run };
@@ -96,14 +99,22 @@ export function ResultDetail({
                 Override
               </Button>
             )}
-            {test && (
+            {r && canCarryKnownIssue(r.status) && (
+              // D116: Known issue is marked on a failed or couldn't-complete result, here in Run results.
               <Menu
                 label={<Ellipsis aria-hidden="true" />}
                 iconOnly
                 size="md"
                 accessibleLabel={`More actions for ${row.displayId}`}
                 variant="secondary"
-                items={[{ label: test.knownIssue ? 'Update known issue' : 'Mark known issue', onSelect: onKnownIssue }]}
+                items={
+                  r.knownIssue
+                    ? [
+                        { label: 'Update known issue', onSelect: onKnownIssue },
+                        { label: 'Remove known issue', onSelect: onRemoveKnownIssue },
+                      ]
+                    : [{ label: 'Mark known issue', onSelect: onKnownIssue }]
+                }
               />
             )}
             <Button variant="primary" icon={RotateCcw} onClick={onRerun} disabled={!test} title={test ? undefined : 'The test was deleted'}>
@@ -166,13 +177,31 @@ export function ResultDetail({
         />
       )}
       {(() => {
-        // D112: the same saved mark as the chip, never the test's current one.
+        // D116: this result's mark; carried ones say so. Earlier changes stay in its history (rule 10).
         const known = resultKnownIssue(r);
-        return known ? (
-          <p className="text-text-muted">
-            Known issue{known.note ? `: ${known.note}` : ''}
-            {known.by ? ` · marked by ${known.by} · ${formatDate(known.markedAt)}` : ` · ${formatDate(known.markedAt)}`}
-          </p>
+        const history = r?.knownIssueHistory ?? [];
+        return known || history.length > 0 ? (
+          <div className="text-text-muted">
+            {known && (
+              <p>
+                Known issue{known.note ? `: ${known.note}` : ''}
+                {known.by ? ` · marked by ${known.by} · ${formatDate(known.markedAt)}` : ` · ${formatDate(known.markedAt)}`}
+                {known.carriedFrom && ' · kept from the previous failure'}
+              </p>
+            )}
+            {history.length > (known && !known.carriedFrom ? 1 : 0) && (
+              <details className="mt-1">
+                <summary className="cursor-pointer text-label">Known issue history ({history.length})</summary>
+                <ul className="mt-1 space-y-0.5 text-label font-normal">
+                  {[...history].reverse().map((h, i) => (
+                    <li key={i}>
+                      {h.removed ? 'Removed' : `Marked${h.ticketRef ? ` · ${h.ticketRef}` : ''}${h.note ? `: ${h.note}` : ''}`} · {h.by} · {formatDate(h.at)}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
         ) : null;
       })()}
 

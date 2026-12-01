@@ -37,7 +37,7 @@ Read with: `07-data-model.md` (types and data layer), `05-business-rules.md` (ru
    - Library only: everything that lists, counts or runs tests uses `location: 'suites'` (`listLibraryTests`,
      BR-EXPLORE-07). Tray and discarded AI cases never reach Suites, runs or counts.
    - Run number, frozen test list and environment snapshot on `startRun` (BR-RUN-01, BR-ENV-04).
-   - Who and when on human decisions: `Result.overrides[]`, `ResultStep.visual.dismissed`, `TestCase.knownIssue.by`,
+   - Who and when on human decisions: `Result.overrides[]`, `ResultStep.visual.dismissed`, `Result.knownIssue.by` and `Result.knownIssueHistory`,
      `TestCase.locationChange` (CLAUDE.md rule 10). Replace `CURRENT_USER` with the real user.
    - Results are frozen records: write the optional evidence fields when the result is created; leave them empty if the
      engine doesn't provide them, and the UI shows "Not recorded" (D58).
@@ -109,7 +109,7 @@ return value were decided by the prototype and need the backend's agreement.
 | `setRunSpeedForTests(ms)` | | Test only | |
 | **Results actions** | | | |
 | `overrideResult(resultId, input)` | `Result` | Stable | Appends to `overrides[]`; newest applies (D62). D99: proof is `proofName` + `proofFile` (type, size, data URL) and/or `proofLink`. **Mock:** the file lives in browser storage (images scaled, other files ≤ 300 KB); the real product uploads it to file storage and keeps a reference. |
-| `markKnownIssue(testIds, input, { resultIds? })` | `TestCase[]` | Stable | Stores who and when. D112: also saves the mark on the given failed or couldn't-complete results. |
+| `markKnownIssue(resultIds, input)` · `removeKnownIssue(resultIds)` | `Result[]` | Stable | D116: the mark lives on results; who and when, with history; carried to the test's next failure by the engine (`carriedKnownIssue`). |
 | `startManualRun(options)` · `saveManualResult(runId, testId, input)` · `finishManualRun(runId)` | `Run` / `Result` / `Run` | Stable | D113 manual runs: no engine; results replaceable until Finish, frozen after. |
 | `buildBugReport(resultId, { visualStepIndex? })` | `BugReport` | **Shape to confirm** | Editable fields; `formatBugReport` in `lib/resultRules.ts` makes the text (D60). |
 | `dismissVisualFlag(resultId, stepIndex, dismissed)` | `Result` | **Shape to confirm** | Looks fine / Undo (D59). |

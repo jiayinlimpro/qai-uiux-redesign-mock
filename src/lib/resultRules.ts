@@ -42,9 +42,38 @@ export const resultKnownIssue = (r: Pick<Result, 'knownIssue' | 'status'> | null
 /** BR-STATUS-06 (D112): only failed and couldn't-complete results carry a Known issue; a pass never does. */
 export const canCarryKnownIssue = (status: Status) => status === 'failed' || status === 'couldnt_complete';
 
-/** BR-STATUS-06 (D109): what a new result saves of its test's Known issue mark (who and when included). */
-export function knownIssueToRecord(status: Status, test: Pick<TestCase, 'knownIssue'>): Result['knownIssue'] {
-  return canCarryKnownIssue(status) && test.knownIssue ? { ...test.knownIssue } : undefined;
+/**
+ * BR-STATUS-06 (D116): a new failed or couldn't-complete result carries the Known issue mark of the test's previous result,
+ * so a known issue follows the test until a run passes (a pass carries nothing) or someone removes it.
+ */
+export function carriedKnownIssue(status: Status, previous: Pick<Result, 'id' | 'status' | 'knownIssue'> | undefined): Result['knownIssue'] {
+  const mark = resultKnownIssue(previous);
+  if (!canCarryKnownIssue(status) || !mark || !previous) return undefined;
+  return { ...mark, carriedFrom: previous.id };
+}
+
+/** BR-STATUS-06 (D116): the test's previous result, before a run that started at `startedAt` (any person's; Not run skipped). */
+export function latestResultBefore<R extends Pick<Result, 'testId' | 'runId' | 'status'>>(results: R[], runs: Pick<Run, 'id' | 'startedAt'>[], testId: ID, runId: ID, startedAt: string): R | undefined {
+  const start = new Map(runs.map((r) => [r.id, r.startedAt]));
+  return results
+    .filter((r) => r.testId === testId && r.runId !== runId && r.status !== 'not_run' && (start.get(r.runId) ?? '') <= startedAt)
+    .sort((a, b) => (start.get(b.runId) ?? '').localeCompare(start.get(a.runId) ?? ''))[0];
+}
+
+/** BR-ACTION-02 (D116): mark or update a result's Known issue; only a failed or couldn't-complete result takes one. */
+export function markResult(r: Result, input: { note?: string; ticketRef?: string }, by: string, at: string): Result {
+  if (!canCarryKnownIssue(r.status)) return r;
+  const note = input.note?.trim();
+  const ticketRef = input.ticketRef?.trim();
+  const mark = { ...(note ? { note } : {}), ...(ticketRef ? { ticketRef } : {}) };
+  return { ...r, knownIssue: { ...mark, markedAt: at, by }, knownIssueHistory: [...(r.knownIssueHistory ?? []), { ...mark, at, by }] };
+}
+
+/** BR-ACTION-02 (D116): remove a result's Known issue; kept in its history with who and when. */
+export function unmarkResult(r: Result, by: string, at: string): Result {
+  if (!r.knownIssue) return r;
+  const { knownIssue: _k, ...rest } = r;
+  return { ...rest, knownIssueHistory: [...(r.knownIssueHistory ?? []), { at, by, removed: true }] };
 }
 export const notRunKey = (testId: ID) => `not-run:${testId}`;
 

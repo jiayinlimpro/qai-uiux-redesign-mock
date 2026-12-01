@@ -82,7 +82,6 @@ describe('BR-CLONE cloneTestCase', () => {
     version: 3,
     script: { state: 'recorded', fromRunId: 'run-9' },
     visual: { excluded: true, ignoreAreas: [{ id: 'i', stepIndex: 1, label: 'Banner' }] },
-    knownIssue: { note: 'x', markedAt: '2026' },
   });
   const copy = cloneTestCase(original, 't-new', 'CNT-05', '2026-11-09');
   it('copies template fields, test data and linked knowledge with the same title', () => {
@@ -90,9 +89,8 @@ describe('BR-CLONE cloneTestCase', () => {
     expect(copy.testData).toEqual(original.testData);
     expect(copy.testData).not.toBe(original.testData);
   });
-  it('does not copy script, visual settings, known issue; starts at v1; records the original', () => {
+  it('does not copy script or visual settings; starts at v1; records the original', () => {
     expect(copy).toMatchObject({ version: 1, source: 'clone', clonedFromId: original.id, script: { state: 'none' }, visual: { excluded: false, ignoreAreas: [] } });
-    expect(copy.knownIssue).toBeUndefined();
   });
 });
 
@@ -145,9 +143,9 @@ describe('BR-SCRIPT-02 / BR-DATA-07 changeEffect', () => {
     expect(eff({ ...base, title: 'New title' })).toMatchObject({ bumpVersion: true, resetScript: false });
     expect(eff({ ...base, linkedKnowledge: ['k9'] })).toMatchObject({ bumpVersion: true, resetScript: false });
   });
-  it('Use toggles, visual settings, known issue, New badge, move → nothing', () => {
+  it('Use toggles, visual settings, New badge, move → nothing', () => {
     expect(eff({ ...base, testData: { ...td, rows: td.rows.map((r) => ({ ...r, use: false })) } })).toEqual({ bumpVersion: false, resetScript: false, resetBecause: [] });
-    expect(eff({ ...base, visual: { excluded: true, ignoreAreas: [] }, isNew: true, suiteId: null, testId: 'X-1', knownIssue: { markedAt: 'x' } }).bumpVersion).toBe(false);
+    expect(eff({ ...base, visual: { excluded: true, ignoreAreas: [] }, isNew: true, suiteId: null, testId: 'X-1' }).bumpVersion).toBe(false);
   });
 });
 

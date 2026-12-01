@@ -36,15 +36,15 @@ describe('manual testing (BR-MANUAL, D113)', () => {
     expect(r.steps[1]!.check).toEqual({ expected: 'tel: and mailto: links', found: 'Opens WhatsApp', ok: false });
   });
 
-  it('a pass keeps no reason or failure; no step marked means failure step 0; a marked test saves the Known issue only on a failure', () => {
-    const marked = { ...test, knownIssue: { ticketRef: 'BUG-1', markedAt: 'm' } };
-    const pass = buildManualResult(run, marked, { status: 'passed', reason: 'product_bug', found: 'x', durationMs: 1 }, 'Jia Yin', 'T');
+  it("a pass keeps no reason or failure; no step marked means failure step 0; a failure keeps the previous result's Known issue (D116)", () => {
+    const previous = { id: 'r-prev', status: 'failed' as const, knownIssue: { ticketRef: 'BUG-1', markedAt: 'm' } };
+    const pass = buildManualResult(run, test, { status: 'passed', reason: 'product_bug', found: 'x', durationMs: 1 }, 'Jia Yin', 'T', undefined, previous);
     expect(pass.reason).toBeUndefined();
     expect(pass.failure).toBeUndefined();
     expect(pass.knownIssue).toBeUndefined();
-    const fail = buildManualResult(run, marked, { status: 'failed', reason: 'blocked', found: 'Login page missing', durationMs: 1 }, 'Jia Yin', 'T');
+    const fail = buildManualResult(run, test, { status: 'failed', reason: 'blocked', found: 'Login page missing', durationMs: 1 }, 'Jia Yin', 'T', undefined, previous);
     expect(fail.failure?.stepIndex).toBe(0);
-    expect(fail.knownIssue).toMatchObject({ ticketRef: 'BUG-1' });
+    expect(fail.knownIssue).toMatchObject({ ticketRef: 'BUG-1', carriedFrom: 'r-prev' });
   });
 
   it('next test: the next one without a result, wrapping round; null when every test has one (BR-MANUAL-06)', () => {
