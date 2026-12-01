@@ -53,11 +53,19 @@ export function carriedKnownIssue(status: Status, previous: Pick<Result, 'id' | 
 }
 
 /** BR-STATUS-06 (D116): the test's previous result, before a run that started at `startedAt` (any person's; Not run skipped). */
-export function latestResultBefore<R extends Pick<Result, 'testId' | 'runId' | 'status'>>(results: R[], runs: Pick<Run, 'id' | 'startedAt'>[], testId: ID, runId: ID, startedAt: string): R | undefined {
-  const start = new Map(runs.map((r) => [r.id, r.startedAt]));
+export function latestResultBefore<R extends Pick<Result, 'testId' | 'runId' | 'status'>>(
+  results: R[],
+  runs: Pick<Run, 'id' | 'startedAt' | 'number'>[],
+  testId: ID,
+  run: Pick<Run, 'id' | 'startedAt' | 'number'>,
+): R | undefined {
+  // Ordered by start time, then run number (runs started in the same instant).
+  const key = (r: Pick<Run, 'startedAt' | 'number'>) => `${r.startedAt}|${String(r.number).padStart(9, '0')}`;
+  const order = new Map(runs.map((r) => [r.id, key(r)]));
+  const now = key(run);
   return results
-    .filter((r) => r.testId === testId && r.runId !== runId && r.status !== 'not_run' && (start.get(r.runId) ?? '') <= startedAt)
-    .sort((a, b) => (start.get(b.runId) ?? '').localeCompare(start.get(a.runId) ?? ''))[0];
+    .filter((r) => r.testId === testId && r.runId !== run.id && r.status !== 'not_run' && (order.get(r.runId) ?? '') < now)
+    .sort((a, b) => (order.get(b.runId) ?? '').localeCompare(order.get(a.runId) ?? ''))[0];
 }
 
 /** BR-ACTION-02 (D116): mark or update a result's Known issue; only a failed or couldn't-complete result takes one. */
