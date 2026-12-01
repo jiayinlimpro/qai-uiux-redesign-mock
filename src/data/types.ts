@@ -48,7 +48,6 @@ export interface TestCase { id: ID; projectId: ID; suiteId: ID | null;          
     version?: number; at?: string; by?: string };   // D98: the test version it was recorded on, when and by whom (written when recorded; absent on older scripts)
   visual: { excluded: boolean; ignoreAreas: { id: ID; stepIndex: number; label: string;
     rect?: { x: number; y: number; width: number; height: number } }[] };   // rect: share of the screenshot (0–1); absent = "Not drawn yet" (D45)
-  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // by: who marked it (CLAUDE.md rule 10)
   createdAt: string; updatedAt: string }
 export interface TestData { fields: { name: string; type: 'text'|'select'|'checkbox'|'date'; options?: string[] }[];
   rows: { id: ID; index: number; values: Record<string, string>; expected: 'accepted'|'rejected'; pageShows?: string; note?: string;
@@ -100,8 +99,11 @@ export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mo
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // D109, D112: the Known issue mark saved on
-                                        // this failed / couldn't-complete result, when it was created or marked from it; absent → no label
+  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string; carriedFrom?: ID };   // D116: the result's Known
+                                        // issue mark (failed / couldn't complete only). Marked in Run results, or carried from the test's previous
+                                        // result when that one was marked (carriedFrom). A test is a known issue while its latest result has one
+  knownIssueHistory?: { note?: string; ticketRef?: string; at: string; by: string; removed?: boolean; carriedFrom?: ID }[];   // D116: every
+                                        // change of this result's mark, oldest first (rule 10: nothing is lost)
   overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62); syncs as a result decision (D99, BR-SYNC-19)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
@@ -150,7 +152,7 @@ export type ProjectRole = 'admin'|'editor'|'tester'|'viewer';
 export interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
 /** A test as it travels: synced fields only (BR-SYNC-01). Linked knowledge by id: knowledge syncs too (D95). */
 export type SyncedTest = Pick<TestCase, 'id'|'testId'|'title'|'description'|'preconditions'|'steps'|'expectedResult'|'expectedKeywords'
-  |'startPage'|'browserPreference'|'testData'|'version'|'source'|'clonedFromId'|'visual'|'knownIssue'|'linkedKnowledge'|'createdAt'|'updatedAt'>;
+  |'startPage'|'browserPreference'|'testData'|'version'|'source'|'clonedFromId'|'visual'|'linkedKnowledge'|'createdAt'|'updatedAt'>;
 /** A suite with its tests, as QAI Cloud and comparisons show it (assembled from the suite item and its test items, D102). */
 export interface SuiteContent { name: string; idPrefix: string; tests: SyncedTest[] }   // tests sorted by internal id
 /** D102: a suite as it travels: its name and ID prefix only. Each test travels on its own. */

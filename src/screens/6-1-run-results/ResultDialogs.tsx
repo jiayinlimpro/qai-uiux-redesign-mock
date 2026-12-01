@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FileText, Info, ShieldCheck, Tag, X } from 'lucide-react';
 import { markKnownIssue, overrideResult } from '@/data/api';
-import type { ID, Result, ResultOverride, TestCase } from '@/data/types';
+import type { Result, ResultOverride } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, RadioGroup, Textarea } from '@/components/ui/field';
@@ -9,7 +9,7 @@ import { ReasonChip, StatusChip } from '@/components/StatusViews';
 import { errorText } from '@/components/StatusLine';
 import { formatFileSize, plural } from '@/lib/format';
 import { statusLabels } from '@/lib/labels';
-import { canCarryKnownIssue, validateOverride, verdictLabel } from '@/lib/resultRules';
+import { validateOverride, verdictLabel } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
 import { readProofFile } from './proofFile';
 
@@ -181,37 +181,35 @@ export function OverrideDialog({
 }
 
 /**
- * Known issue from Run results (result ⋯ or bulk bar; BR-ACTION-02): single or bulk, optional note and ticket reference.
- * D112: the selected results that failed or couldn't complete are labelled too; statuses never change (BR-STATUS-06).
+ * Known issue (D116, BR-ACTION-02): mark or update failed and couldn't-complete results, from the result's ⋯ or the bulk bar.
+ * Optional note and ticket reference; who and when are stored. Statuses never change; later failures carry the mark until a
+ * run passes (BR-STATUS-06).
  */
 export function KnownIssueDialog({
-  testIds,
-  labels,
   results,
   onClose,
   onDone,
 }: {
-  testIds: ID[];
-  labels: string[];
-  results: Pick<Result, 'id' | 'status'>[];
+  /** Failed or couldn't-complete results only, with the label to show (the test's ID). */
+  results: { result: Pick<Result, 'id' | 'knownIssue'>; label: string }[];
   onClose: () => void;
-  onDone: (tests: TestCase[]) => void;
+  onDone: (marked: Result[]) => void;
 }) {
-  const [note, setNote] = useState('');
-  const [ticketRef, setTicketRef] = useState('');
+  const single = results.length === 1 ? results[0]! : null;
+  const current = single?.result.knownIssue;
+  const [note, setNote] = useState(current?.note ?? '');
+  const [ticketRef, setTicketRef] = useState(current?.ticketRef ?? '');
   const [error, setError] = useState<string | null>(null);
-  const labelled = results.filter((r) => canCarryKnownIssue(r.status)).length;
-  const single = testIds.length === 1;
   async function mark() {
     try {
-      onDone(await markKnownIssue(testIds, { note, ticketRef }, { resultIds: results.map((r) => r.id) }));
+      onDone(await markKnownIssue(results.map((r) => r.result.id), { note, ticketRef }));
     } catch (e) {
       setError(errorText(e));
     }
   }
   return (
     <Dialog
-      title={testIds.length === 1 ? `Mark ${labels[0]} as a known issue` : `Mark ${plural(testIds.length, 'test')} as a known issue`}
+      title={single ? `${current ? 'Update the known issue' : 'Mark as a known issue'} · ${single.label}` : `Mark ${plural(results.length, 'result')} as a known issue`}
       size="sm"
       onClose={onClose}
       onSubmit={() => void mark()}
@@ -219,15 +217,14 @@ export function KnownIssueDialog({
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button icon={Tag} type="submit" variant="primary">
-            Mark known issue
+            {current ? 'Update known issue' : 'Mark known issue'}
           </Button>
         </>
       }
     >
       <p className="text-text-muted">
-        {single ? 'From now on, failures of this test are labelled “Known issue”' : `From now on, failures of these tests (${labels.join(', ')}) are labelled “Known issue”`}
-        {labelled === 0 ? '.' : single ? ', and so is this result.' : `, and so ${labelled === 1 ? 'is the selected failing result' : `are the ${labelled} selected failing results`}.`}{' '}
-        Statuses don't change; earlier results keep what they show.
+        {single ? 'The result keeps its status.' : `The results keep their status (${results.map((r) => r.label).join(', ')}).`} Later failures of {single ? 'this test' : 'these tests'}, by
+        anyone, keep the mark until a run passes.
       </p>
       <div className="mt-4 flex flex-col gap-4">
         <Field label="Note (optional)">{(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>

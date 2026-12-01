@@ -15,7 +15,7 @@ import { useAsync } from '@/app/hooks/useAsync';
 import { to, type TestTab } from '@/app/routes';
 import { formatClock, formatDate } from '@/lib/format';
 import { browserLabels, browserShortLabels, modeLabels, sourceLabels, statusLabels } from '@/lib/labels';
-import { browserEvidence, visualMark, visualResultText } from '@/lib/resultRules';
+import { browserEvidence, resultKnownIssue, visualMark, visualResultText } from '@/lib/resultRules';
 import { latestComparison } from '@/lib/suiteRules';
 import { cn } from '@/lib/utils';
 import { useCloudProject } from './cloudContext';
@@ -59,7 +59,10 @@ export function CloudTestDetail() {
         <p className="mt-2 flex flex-wrap gap-1.5">
           <Chip icon={Tag}>v{test.version}</Chip>
           <Chip>{sourceLabels[test.source]}</Chip>
-          {test.knownIssue && <Chip tone="cc">Known issue{test.knownIssue.ticketRef ? ` · ${test.knownIssue.ticketRef}` : ''}</Chip>}
+          {(() => {
+            const known = resultKnownIssue(view.latest[test.id]); // D116: from the latest result
+            return known ? <Chip tone="cc">Known issue{known.ticketRef ? ` · ${known.ticketRef}` : ''}</Chip> : null;
+          })()}
         </p>
       </div>
 

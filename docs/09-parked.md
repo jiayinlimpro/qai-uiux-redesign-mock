@@ -12,7 +12,7 @@ Kept for later, after the core is stable. Do not add UI for these unless marked 
 | More filters | Suite, source, overridden, known issue, browser; multi-select |
 | Overview metrics | On the desktop Overview: pass-rate trend per run, coverage per suite, slowest tests. (The latest-status pass-rate donut and status-by-suite bars are built, D77. A weekly pass-rate trend is built in QAI Cloud's Dashboard, D93.) |
 | More on the QAI Cloud Dashboard | A cross-project dashboard (built in D93, removed in D94), AI cost and AI vs script share, export / PDF, scheduled email summaries, custom widgets, a period filter. Not planned: per-person statistics or rankings (BR-DASH-09) |
-| Pin a reference (visual) | Optional signed-off screenshot set as a third comparison (display-only card exists) |
+| Pin a reference / approved baseline (visual) | Optional signed-off screenshot set as a third comparison (display-only card exists). Backlog (2026-12-01): the moving baseline (previous run) means a real visual bug is flagged once and then compares clean; add this if a requirement asks for it. Related, also backlog: learning the areas that change by themselves (as Mabl does), an "Ignore this area from now on" shortcut next to Looks fine [DEV-CONFIRM] |
 | "Run on one browser only" per test | For data-creating tests (multi-browser side effects). Covered by Browser preference: a test that allows one browser replays only there (D53) |
 | Release tags / run note | Free-text run note, later release comparison (run names with run codes are built, D105) |
 | ClickUp integration | Ticket creation; export results for execution tasks (today: Copy bug report only) |

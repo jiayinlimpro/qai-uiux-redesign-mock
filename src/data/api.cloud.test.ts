@@ -172,9 +172,10 @@ describe('a Tester (scenario 12, D106)', () => {
     const acc = (await api.listAccounts(QC))[0]!;
     await api.saveAccount({ ...acc }, 'my-own-password'); // entering your own password: allowed (D103)
     await expect(api.saveAccount({ ...acc, username: 'someone.else' })).rejects.toThrow('Tester');
-    await api.markKnownIssue(['t-cnt-01'], { ticketRef: 'BUG-9' });
-    const s = await status();
-    expect(s.items.map((i) => [i.kind, i.direction, Boolean(i.blocked)])).toEqual([['test', 'send', false]]); // a known issue mark may go up
+    // D116: a Tester marks Known issue on results (shared triage); nothing in the library changes, so nothing is locked.
+    const failed = (await api.listResults('run-12')).find((r) => r.status === 'failed')!;
+    await api.markKnownIssue([failed.id], { ticketRef: 'BUG-9' });
+    expect((await status()).items).toEqual([]);
     await api.syncProject(QC);
   });
 });
@@ -280,27 +281,26 @@ describe('result decisions follow their result (BR-SYNC-19, D99, D101)', () => {
     throw new Error('No failed teammate result in the seed');
   };
 
-  it("Ali overrides Sam's synced result; it reaches the cloud at once (D101) and Sam gets it with his Sync", async () => {
+  it("only the person who ran a result overrides it (D117); Sam's own override reaches the cloud at once and Ali gets it with Sync", async () => {
     await api.switchUser('u-ali');
-    const target = await failedTeammateResult();
+    const target = await failedTeammateResult(); // one of Sam's results, on Ali's computer
+    await expect(api.overrideResult(target.id, { status: 'passed', reason: 'Ali disagrees', proofName: 'a.png' })).rejects.toThrow(/Re-run the test/);
+    await api.switchUser('u-sam');
     const syncsBefore = getWorld().cloud.syncs.length;
     await api.overrideResult(target.id, { status: 'passed', reason: 'Client approved the new wording', proofLink: 'https://app.clickup.com/t/86ex1' });
-    expect(getWorld().cloud.results.find((r) => r.id === target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Ali Rahman' }] });
+    expect(getWorld().cloud.results.find((r) => r.id === target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Sam Tan' }] });
     expect(getWorld().cloud.syncs.length).toBe(syncsBefore); // never a numbered Sync
-    expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 0 });
-
-    await api.switchUser('u-sam');
+    await api.switchUser('u-ali');
     expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 1 });
     const got = await api.syncProject(QC);
     expect(got).toMatchObject({ decisionsSent: 0, decisionsGot: 1 });
-    expect(got.sync).toBeUndefined();
-    expect(await api.getResult(target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Ali Rahman', proofLink: 'https://app.clickup.com/t/86ex1' }] });
-    expect(await status()).toMatchObject({ decisionsToSend: 0, decisionsToGet: 0 });
+    expect(await api.getResult(target.id)).toMatchObject({ status: 'passed', overrides: [{ by: 'Sam Tan', proofLink: 'https://app.clickup.com/t/86ex1' }] });
   });
 
-  it('offline, a decision waits and goes up when back online', async () => {
+  it('offline, your override waits and goes up when back online', async () => {
     await api.switchUser('u-ali');
     const target = await failedTeammateResult();
+    await api.switchUser('u-sam');
     await api.setOffline(true);
     await api.overrideResult(target.id, { status: 'passed', reason: 'Offline decision', proofName: 'a.png' });
     expect(getWorld().cloud.results.find((r) => r.id === target.id)!.overrides).toBeUndefined();
@@ -308,22 +308,25 @@ describe('result decisions follow their result (BR-SYNC-19, D99, D101)', () => {
     expect(getWorld().cloud.results.find((r) => r.id === target.id)!.overrides).toHaveLength(1);
   });
 
-  it('two people override the same result: both are kept in the cloud, the newest applies, never a conflict', async () => {
+  it("Known issue is shared triage (D116/D117): Ali marks Sam's failure, Sam removes it later; the newest change wins everywhere, both kept in history", async () => {
     await api.switchUser('u-ali');
     const target = await failedTeammateResult();
+    await api.markKnownIssue([target.id], { ticketRef: 'BUG-1' });
+    expect(getWorld().cloud.results.find((r) => r.id === target.id)!.knownIssue).toMatchObject({ ticketRef: 'BUG-1', by: 'Ali Rahman' });
     await api.switchUser('u-sam');
-    await api.overrideResult(target.id, { status: 'passed', reason: 'Sam: expected', proofName: 'sam.png' });
-    await api.switchUser('u-ali');
-    await new Promise((r) => setTimeout(r, 5));
-    await api.overrideResult(target.id, { status: 'failed', reason: 'Ali: still wrong on UAT', proofName: 'ali.png' });
-    const cloud = getWorld().cloud.results.find((r) => r.id === target.id)!;
-    expect(cloud.overrides!.map((o) => o.by)).toEqual(['Sam Tan', 'Ali Rahman']);
-    expect(cloud.status).toBe('failed');
-    const s = await status();
-    expect(s.items.filter((i) => i.direction === 'conflict')).toEqual([]);
-    expect(s).toMatchObject({ decisionsToSend: 0, decisionsToGet: 1 });
     await api.syncProject(QC);
-    expect(await api.getResult(target.id)).toEqual(getWorld().cloud.results.find((r) => r.id === target.id));
+    expect((await api.getResult(target.id)).knownIssue).toMatchObject({ ticketRef: 'BUG-1' });
+    await new Promise((r) => setTimeout(r, 5));
+    await api.removeKnownIssue([target.id]);
+    await api.switchUser('u-ali');
+    expect((await status()).items.filter((i) => i.direction === 'conflict')).toEqual([]);
+    await api.syncProject(QC);
+    const here = await api.getResult(target.id);
+    expect(here.knownIssue).toBeUndefined();
+    expect(here.knownIssueHistory!.map((h) => [h.by, Boolean(h.removed)])).toEqual([
+      ['Ali Rahman', false],
+      ['Sam Tan', true],
+    ]);
   });
 
   it('Looks fine and its Undo go up at once too; teammates get them with Sync', async () => {

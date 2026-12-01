@@ -48,23 +48,36 @@ describe('overrideResult (BR-ACTION-01, BR-STATUS-05)', () => {
   });
 });
 
-describe('markKnownIssue (BR-ACTION-02, BR-STATUS-06)', () => {
-  it('marks tests with who and when; no new version; results keep their status', async () => {
-    const [t] = await api.markKnownIssue(['t-abt-03'], { note: ' Reported ', ticketRef: 'CU-1' });
-    expect(t!.knownIssue).toMatchObject({ note: 'Reported', ticketRef: 'CU-1', by: 'Sam Tan' });
-    expect(t!.version).toBe(1);
-    expect((await api.getResult('res-12-abt-03')).status).toBe('failed');
-  });
-  it('D112: marked from Run results, the selected failing results show it; other and passed results never change', async () => {
+describe('Known issue on results (BR-ACTION-02, BR-STATUS-06, D116)', () => {
+  it('marks failed results with who and when; passes are left as they are; the status and the test never change', async () => {
     const passed = await api.getResult('res-12-nav-01');
     expect(passed.status).toBe('passed');
-    expect((await api.getResult('res-12-cnt-04')).knownIssue).toBeUndefined();
-    await api.markKnownIssue(['t-cnt-04', passed.testId], { ticketRef: 'BUG-9' }, { resultIds: ['res-12-cnt-04', passed.id] });
-    expect((await api.getResult('res-12-cnt-04')).knownIssue).toMatchObject({ ticketRef: 'BUG-9', by: 'Sam Tan' });
-    expect((await api.getResult(passed.id)).knownIssue).toBeUndefined(); // a pass never carries it
-    expect((await api.getResult('res-12-abt-03')).knownIssue).toBeUndefined(); // not selected: unchanged
-    await api.markKnownIssue(['t-cnt-04'], { ticketRef: 'BUG-10' }); // from Test detail: no result changes
-    expect((await api.getResult('res-12-cnt-04')).knownIssue).toMatchObject({ ticketRef: 'BUG-9' });
+    const before = await api.getTest('t-abt-03');
+    const out = await api.markKnownIssue(['res-12-abt-03', passed.id], { note: ' Reported ', ticketRef: 'CU-1' });
+    expect(out.find((r) => r.id === 'res-12-abt-03')!.knownIssue).toMatchObject({ note: 'Reported', ticketRef: 'CU-1', by: 'Sam Tan' });
+    expect((await api.getResult(passed.id)).knownIssue).toBeUndefined();
+    expect((await api.getResult('res-12-abt-03')).status).toBe('failed');
+    expect(await api.getTest('t-abt-03')).toEqual(before); // nothing on the test: no version, no library change
+    const [removed] = await api.removeKnownIssue(['res-12-abt-03']);
+    expect(removed!.knownIssue).toBeUndefined();
+    expect(removed!.knownIssueHistory).toHaveLength(2); // marked, then removed: both kept
+  });
+  it('the next failure of the test keeps the mark; a pass ends it', async () => {
+    const manual = () => api.startManualRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-04'], environmentId: 'env-uat', testedOn: 'Chrome' });
+    const failOnce = async () => {
+      const run = await manual();
+      const r = await api.saveManualResult(run.id, 't-cnt-04', { status: 'failed', reason: 'product_bug', found: 'WhatsApp link', durationMs: 1 });
+      await api.finishManualRun(run.id);
+      return r;
+    };
+    const first = await failOnce();
+    await api.markKnownIssue([first.id], { ticketRef: 'BUG-9' });
+    const second = await failOnce();
+    expect(second.knownIssue).toMatchObject({ ticketRef: 'BUG-9', carriedFrom: first.id });
+    const run = await manual();
+    await api.saveManualResult(run.id, 't-cnt-04', { status: 'passed', durationMs: 1 });
+    await api.finishManualRun(run.id);
+    expect((await failOnce()).knownIssue).toBeUndefined(); // the pass ended it: a new failure until someone marks it
   });
 });
 

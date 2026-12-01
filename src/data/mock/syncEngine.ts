@@ -33,7 +33,6 @@ import { decisionDiff, decisionKeys, mergeResultDecisions } from '@/lib/resultRu
 import {
   NO_SUITE_ID,
   NO_SUITE_NAME,
-  onlyKnownIssueChanged,
   changeOf,
   contentHash,
   heldWithDependents,
@@ -376,8 +375,9 @@ export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSync
     // D106: a Tester sends scripts and Known issue marks, never other library changes.
     // D106: a Tester's library changes can't go up, except a test whose only change is its Known issue mark; Keep mine on a
     // conflict would send the whole local copy over a teammate's edit, so it is never available to a Tester.
-    const blocked =
-      tester && kind !== 'script' && (direction === 'conflict' || (direction === 'send' && !(kind === 'test' && onlyKnownIssueChanged(entry?.base as TestContent | undefined, here as TestContent | undefined))));
+    // D106: a Tester's library changes can't go up, and Keep mine is never theirs (it would send the whole local copy over a
+    // teammate's edit). D116: Known issue lives on results, so a Tester's marks never touch the library.
+    const blocked = tester && kind !== 'script' && (direction === 'conflict' || direction === 'send');
     const cloudChange: SyncItem['change'] = head?.deleted ? 'removed' : entry ? 'changed' : 'added';
     const change = direction === 'get' ? cloudChange : (changeOf(kind, entry?.base, here) ?? 'changed');
     // A get reads by what is coming (the cloud's name); a send or conflict by this computer's.

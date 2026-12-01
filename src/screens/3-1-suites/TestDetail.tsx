@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Copy, Ellipsis, Eye, FileCode, FileText, Folder, History, PenLine, Pencil, Play, Table2, Tag, type LucideIcon } from 'lucide-react';
 import { deleteTests, getTest, getTestHistory, restoreTests, saveTest } from '@/data/api';
@@ -20,7 +20,7 @@ import { to, type TestTab } from '@/app/routes';
 import { NEEDS_FIXING_TIP, showsNeedsFixingBadge } from '@/lib/exploreRules';
 import { formatClock, formatDate, plural } from '@/lib/format';
 import { isPulledRun, runName, runShortName } from '@/lib/syncRules';
-import { latestByBrowser } from '@/lib/resultRules';
+import { latestByBrowser, resultKnownIssue } from '@/lib/resultRules';
 import { deleteImpact } from '@/lib/suiteRules';
 import { browserLabels, browserShortLabels, scriptLabels, sourceLabels, statusLabels } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,6 @@ import { DefinitionTab } from './tabs/DefinitionTab';
 import { TestDataTab } from './tabs/TestDataTab';
 import { VisualCheckTab } from './tabs/VisualCheckTab';
 import { HistoryTab } from './tabs/HistoryTab';
-import { KnownIssueDialog } from './KnownIssueDialog';
 import { LibraryLink, useLibraryLock } from '@/components/LibraryLockedNote';
 
 const tabs: { id: TestTab; label: string; icon: LucideIcon }[] = [
@@ -67,7 +66,6 @@ export function TestDetail() {
   const tab = tabs.find((t) => t.id === search.get('tab'))?.id ?? 'definition';
   const test = s.tests.find((t) => t.id === testId);
   const [confirm, confirmDialog] = useConfirm();
-  const [knownIssue, setKnownIssue] = useState(false);
   // D86: each browser's most recent result ("By browser"); the test's status stays its latest result.
   const history = useAsync(() => getTestHistory(testId), [testId, s.latest[testId]?.id]);
 
@@ -184,17 +182,6 @@ export function TestDetail() {
               accessibleLabel={`More actions for ${test.testId}`}
               items={[
                 { label: 'Move to suite', onSelect: () => s.openMove([test.id]) },
-                test.knownIssue
-                  ? {
-                      label: 'Remove known issue',
-                      onSelect: () => {
-                        void save((t) => {
-                          const { knownIssue: _k, ...rest } = t;
-                          return rest;
-                        }).then(() => s.showToast({ text: 'Known issue removed' }));
-                      },
-                    }
-                  : { label: 'Mark known issue', onSelect: () => setKnownIssue(true) },
                 { label: 'Delete', onSelect: () => void remove(), danger: true },
               ]}
             />
@@ -213,7 +200,15 @@ export function TestDetail() {
           <Chip icon={FileCode} tone={test.script.state === 'recorded' ? 'info' : 'neutral'}>
             {scriptLabels[test.script.state]}
           </Chip>
-          {test.knownIssue && <Chip tone="cc">Known issue{test.knownIssue.ticketRef ? ` · ${test.knownIssue.ticketRef}` : ''}</Chip>}
+          {(() => {
+            // D116: a test is a known issue while its latest result carries the mark (marked in Run results).
+            const known = resultKnownIssue(latest);
+            return known ? (
+              <span title={`Marked in Run results${known.by ? ` by ${known.by}` : ''}. Failures keep it until a run passes.`}>
+                <Chip tone="cc">Known issue{known.ticketRef ? ` · ${known.ticketRef}` : ''}</Chip>
+              </span>
+            ) : null;
+          })()}
           {needsFixing && (
             <>
               <span title={NEEDS_FIXING_TIP}>
@@ -303,7 +298,6 @@ export function TestDetail() {
           {tab === 'history' && <HistoryTab test={test} />}
         </TabPanel>
       </div>
-      {knownIssue && <KnownIssueDialog test={test} onClose={() => setKnownIssue(false)} />}
       {confirmDialog}
     </article>
   );

@@ -50,7 +50,6 @@ export function toSyncedTest(t: TestCase): SyncedTest {
   if (t.browserPreference !== undefined) out.browserPreference = [...t.browserPreference];
   if (t.testData !== undefined) out.testData = structuredClone(t.testData);
   if (t.clonedFromId !== undefined) out.clonedFromId = t.clonedFromId;
-  if (t.knownIssue !== undefined) out.knownIssue = { ...t.knownIssue };
   return out;
 }
 
@@ -528,13 +527,6 @@ export function runCodeFor(name: string, taken: string[]): string {
 }
 
 /** D106: a test whose only change is its Known issue mark (a Tester may send that). */
-export function onlyKnownIssueChanged(base: TestContent | undefined, here: TestContent | undefined): boolean {
-  if (!base || !here) return false;
-  const { knownIssue: _a, ...b } = base;
-  const { knownIssue: _b, ...h } = here;
-  return contentHash('test', b as TestContent) === contentHash('test', h as TestContent);
-}
-
 /** D101: a run that stops reporting for this long while running or paused reads as interrupted in QAI Cloud. */
 export const LAST_SEEN_LIMIT_MS = 2 * 60_000;
 
@@ -619,7 +611,6 @@ export function testFields(t: SyncedTest, knowledgeName: (id: ID) => string | un
     { label: 'Linked knowledge', value: t.linkedKnowledge.map((id) => knowledgeName(id) ?? 'A removed knowledge item').join(', ') },
     { label: 'Test data', value: testData },
     { label: 'Visual check', value: visual },
-    { label: 'Known issue', value: t.knownIssue ? ['Marked', t.knownIssue.ticketRef, t.knownIssue.note].filter(Boolean).join(' · ') : '' },
     { label: 'Version', value: `v${t.version}` },
   ];
 }

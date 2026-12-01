@@ -11,6 +11,7 @@ import { to, type TestTab } from '@/app/routes';
 import { formatStarted, plural } from '@/lib/format';
 import { statusLabels } from '@/lib/labels';
 import { countByStatus } from '@/lib/status';
+import { resultKnownIssue } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
 import { useCloudProject } from './cloudContext';
 
@@ -129,7 +130,7 @@ export function CloudSuitesScreen() {
                             <span className={cn('shrink-0 font-mono text-label font-normal', current ? 'text-accent-soft-text' : 'text-text-muted')}>{t.testId}</span>
                             <span className="truncate">{t.title}</span>
                           </Link>
-                          {t.knownIssue && <Chip tone="cc">Known issue</Chip>}
+                          {resultKnownIssue(view.latest[t.id]) && <Chip tone="cc">Known issue</Chip>}
                           <StatusIcon status={statusOf(t.id)} className="[&_svg]:size-3.5" />
                         </li>
                       );

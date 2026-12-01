@@ -8,6 +8,7 @@ import { countByStatus, passRate, type StatusCounts } from './status';
 import { formatStarted, plural } from './format';
 import { reasonLabels, statusLabels } from './labels';
 import { itemsText, latestResultsByStart } from './syncRules';
+import { resultKnownIssue } from './resultRules';
 
 const DAY = 86_400_000;
 
@@ -17,9 +18,9 @@ export const STALE_DAYS = 14;
 /** BR-DASH-07: the weekly trend shows this many weeks. */
 export const TREND_WEEKS = 8;
 
-export type DashTest = Pick<TestCase, 'id' | 'testId' | 'title' | 'version' | 'knownIssue'> & { suiteId: ID };
+export type DashTest = Pick<TestCase, 'id' | 'testId' | 'title' | 'version'> & { suiteId: ID };
 export type DashRun = Pick<Run, 'id' | 'startedAt' | 'finishedAt' | 'ranBy' | 'environment'>;
-export type DashResult = Pick<Result, 'id' | 'runId' | 'testId' | 'status' | 'reason' | 'testVersion' | 'overrides'>;
+export type DashResult = Pick<Result, 'id' | 'runId' | 'testId' | 'status' | 'reason' | 'testVersion' | 'overrides' | 'knownIssue'>;
 
 // ---------- BR-DASH-03 environment ----------
 /** BR-DASH-03: environments do not sync, so they are matched by name (trimmed, any case). */
@@ -83,7 +84,8 @@ export function testRows(tests: DashTest[], results: DashResult[], runs: DashRun
   return tests.map((test) => {
     const r = latest[test.id];
     const run = r ? byId.get(r.runId) : undefined;
-    const knownIssue = Boolean(test.knownIssue);
+    // D116: a test is a known issue while its latest result carries the mark (the same mark Run results shows).
+    const knownIssue = Boolean(r && resultKnownIssue(r));
     if (!r || !run) return { test, status: 'not_run', stale: false, overridden: false, knownIssue };
     return {
       test,

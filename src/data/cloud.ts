@@ -599,7 +599,7 @@ function dashboardInputs(w: MockWorld, cloudProjectId: ID) {
   const latest = latestSuites(w, cloudProjectId).sort((a, b) => a.content.name.localeCompare(b.content.name, undefined, { numeric: true }));
   const suites = latest.map((r) => ({ suiteId: r.itemId, name: r.content.name }));
   const tests = latest.flatMap((r) =>
-    r.content.tests.map((t) => ({ id: t.id, testId: t.testId, title: t.title, version: t.version, suiteId: r.itemId, ...(t.knownIssue ? { knownIssue: t.knownIssue } : {}) })),
+    r.content.tests.map((t) => ({ id: t.id, testId: t.testId, title: t.title, version: t.version, suiteId: r.itemId })),
   );
   const runs = w.cloud.runs.filter((r) => r.projectId === cloudProjectId);
   const runIds = new Set(runs.map((r) => r.id));

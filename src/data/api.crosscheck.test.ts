@@ -2,7 +2,7 @@
  * Cross-check fixes (2026-12-01): features that each worked alone but broke together. One test per bug found.
  */
 import * as api from './api';
-import { getDb, getWorld, mutate, resetMockDb, setMockLatency } from './mock/store';
+import { getDb, getWorld, mutate, mutateWorld, resetMockDb, setMockLatency } from './mock/store';
 
 const QC = 'p-qcfixer';
 const CONTACT = ['t-cnt-01', 't-cnt-02', 't-cnt-03', 't-cnt-04'];
@@ -108,11 +108,14 @@ describe('holding back (D114)', () => {
 
 describe('a Tester on a conflict (D106)', () => {
   it('Keep mine is never available to a Tester, so a teammate’s edit can’t be overwritten', async () => {
-    await api.applyDemoScenario(12); // Ali is a Tester
-    await api.markKnownIssue(['t-cnt-01'], { ticketRef: 'BUG-9' });
+    await api.switchUser('u-ali');
+    await editTest('t-cnt-01', { title: 'Ali edit, made while still an Editor' });
     await api.switchUser('u-sam');
     await editTest('t-cnt-01', { title: 'Sam renamed' });
     await api.syncProject(QC);
+    mutateWorld((w) => {
+      w.cloud.projects.find((p) => p.id === 'cp-qcfixer')!.members.find((m) => m.userId === 'u-ali')!.role = 'tester';
+    });
     await api.switchUser('u-ali');
     const c = (await api.getSyncStatus(QC, { refresh: true }))!.items.find((i) => i.key === 'test:t-cnt-01')!;
     expect(c).toMatchObject({ direction: 'conflict', blocked: true });

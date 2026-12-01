@@ -42,7 +42,7 @@ import { snapshotEnvironment } from '@/lib/runRules';
 export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
-import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canCarryKnownIssue, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
+import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, latestResultBefore, markResult, matchesResultFilters, unmarkResult, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
 import { latestResultsByStart, runName, toSettingsContent } from '@/lib/syncRules';
 import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
 import { buildManualResult, nextUntested, validateManualResult, validateTestedOn, type ManualResultInput } from '@/lib/manualRules';
@@ -1140,7 +1140,8 @@ export async function saveManualResult(runId: ID, testId: ID, input: ManualResul
       if (errors.found || errors.reason) throw new Error(errors.found ?? errors.reason);
       const test = findLibraryTest(db, testId);
       const existing = db.results.find((r) => r.runId === runId && r.testId === testId);
-      const result = buildManualResult(run, test, input, currentUserName(), new Date().toISOString(), existing?.id);
+      const previous = latestResultBefore(db.results, db.runs, testId, runId, run.startedAt); // D116: its Known issue carries
+      const result = buildManualResult(run, test, input, currentUserName(), new Date().toISOString(), existing?.id, previous);
       db.results = existing ? db.results.map((r) => (r === existing ? result : r)) : [...db.results, result];
       const tested = new Set(db.results.filter((r) => r.runId === runId).map((r) => r.testId));
       run.progress.done = tested.size;
@@ -1265,6 +1266,8 @@ export async function overrideResult(resultId: ID, input: OverrideInput): Promis
     mutate((db) => {
       const r = find(db.results, resultId, 'Result');
       if (!canOverride(r)) throw new Error('A Not run result has no verdict to override.');
+      // D117: a result is its runner's record; to change a teammate's result, re-run the test.
+      if (db.runs.find((x) => x.id === r.runId)?.pulledAt) throw new Error("Only the person who ran this test can override it. Re-run the test to record a new result.");
       const next = applyOverride(r, input, currentUserName(), new Date().toISOString());
       db.results = db.results.map((x) => (x.id === resultId ? next : x));
       return next;
@@ -1281,30 +1284,36 @@ function shareDecision(resultId: ID): void {
   if (run) mutateWorld((w) => pushDecisions(w, w.currentUserId, run.projectId));
 }
 /**
- * BR-ACTION-02 / BR-STATUS-06: single or bulk; optional note and ticket reference; stored with who and when. Not a new version.
- * D112: `resultIds` (marked from Run results): the same mark is also saved on those results of these tests that failed or
- * couldn't complete, so they show it; other results never change.
+ * BR-ACTION-02 / BR-STATUS-06 (D116): mark or update the Known issue on results (Run results, single or bulk), with an optional
+ * note and ticket reference, stored with who and when. Only failed and couldn't-complete results take it; others are left as
+ * they are. Later failures of the test carry the mark until a run passes.
  */
-export async function markKnownIssue(testIds: ID[], input: KnownIssueInput, opts: { resultIds?: ID[] } = {}): Promise<TestCase[]> {
+export async function markKnownIssue(resultIds: ID[], input: KnownIssueInput): Promise<Result[]> {
   await delay();
-  const saved = structuredClone(
+  const at = new Date().toISOString();
+  const out = structuredClone(
     mutate((db) => {
-      const at = new Date().toISOString();
-      const marked = testIds.map((id) => {
-        const t = findLibraryTest(db, id);
-        t.knownIssue = { ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.ticketRef?.trim() ? { ticketRef: input.ticketRef.trim() } : {}), markedAt: at, by: currentUserName() };
-        return t;
-      });
-      const picked = new Set(opts.resultIds ?? []);
-      db.results = db.results.map((r) => {
-        const t = marked.find((x) => x.id === r.testId);
-        return picked.has(r.id) && t?.knownIssue && canCarryKnownIssue(r.status) ? { ...r, knownIssue: { ...t.knownIssue } } : r;
-      });
-      return marked;
+      const picked = new Set(resultIds);
+      db.results = db.results.map((r) => (picked.has(r.id) ? markResult(r, input, currentUserName(), at) : r));
+      return db.results.filter((r) => picked.has(r.id));
     }),
   );
-  if (opts.resultIds?.[0]) shareDecision(opts.resultIds[0]); // D112: a saved mark is a result decision (BR-SYNC-19); one push per project
-  return saved;
+  if (resultIds[0]) shareDecision(resultIds[0]); // D101: a mark on a result already in the cloud goes up at once
+  return out;
+}
+/** BR-ACTION-02 (D116): remove the Known issue from results; each keeps the change in its history. */
+export async function removeKnownIssue(resultIds: ID[]): Promise<Result[]> {
+  await delay();
+  const at = new Date().toISOString();
+  const out = structuredClone(
+    mutate((db) => {
+      const picked = new Set(resultIds);
+      db.results = db.results.map((r) => (picked.has(r.id) ? unmarkResult(r, currentUserName(), at) : r));
+      return db.results.filter((r) => picked.has(r.id));
+    }),
+  );
+  if (resultIds[0]) shareDecision(resultIds[0]); // D101
+  return out;
 }
 /**
  * BR-ACTION-03: the bug report of a result, as editable fields (the dialog formats them for Copy with formatBugReport).

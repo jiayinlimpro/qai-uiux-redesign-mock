@@ -4,7 +4,10 @@ import {
   allBrowserSteps,
   applyOverride,
   canCarryKnownIssue,
-  knownIssueToRecord,
+  carriedKnownIssue,
+  latestResultBefore,
+  markResult,
+  unmarkResult,
   resultKnownIssue,
   decisionDiff,
   decisionKeys,
@@ -190,14 +193,44 @@ describe('result detail', () => {
   });
 });
 
-describe('known issue on a result (BR-STATUS-06, D109)', () => {
+describe('known issue on results (BR-STATUS-06, BR-ACTION-02, D116)', () => {
   const mark = { note: 'Footer link wrong', ticketRef: 'BUG-123', markedAt: 't', by: 'Sam Tan' };
-  it("a failed or couldn't-complete result saves the mark it ran with, who and when included; a passed one saves nothing", () => {
-    expect(knownIssueToRecord('failed', { knownIssue: mark })).toEqual(mark);
-    expect(knownIssueToRecord('couldnt_complete', { knownIssue: mark })).toEqual(mark);
-    expect(knownIssueToRecord('passed', { knownIssue: mark })).toBeUndefined();
-    expect(knownIssueToRecord('failed', {})).toBeUndefined();
+  it("a new failure keeps the previous result's mark (who and when kept, where it came from); a pass, or an unmarked previous result, carries nothing", () => {
+    const prev = { id: 'r1', status: 'failed' as const, knownIssue: mark };
+    expect(carriedKnownIssue('failed', prev)).toEqual({ ...mark, carriedFrom: 'r1' });
+    expect(carriedKnownIssue('couldnt_complete', prev)).toEqual({ ...mark, carriedFrom: 'r1' });
+    expect(carriedKnownIssue('passed', prev)).toBeUndefined();
+    expect(carriedKnownIssue('failed', { id: 'r0', status: 'passed' })).toBeUndefined(); // a pass ended it
+    expect(carriedKnownIssue('failed', undefined)).toBeUndefined();
     expect([canCarryKnownIssue('failed'), canCarryKnownIssue('couldnt_complete'), canCarryKnownIssue('passed'), canCarryKnownIssue('not_run')]).toEqual([true, true, false, false]);
+  });
+  it('the previous result is the newest earlier run start, anyone\'s, Not run skipped', () => {
+    const runs = [
+      { id: 'a', startedAt: '2026-11-01' },
+      { id: 'b', startedAt: '2026-11-05' },
+      { id: 'c', startedAt: '2026-11-07' },
+      { id: 'now', startedAt: '2026-11-08' },
+    ];
+    const rs = [
+      { id: '1', testId: 't', runId: 'a', status: 'failed' as const },
+      { id: '2', testId: 't', runId: 'b', status: 'failed' as const },
+      { id: '3', testId: 't', runId: 'c', status: 'not_run' as const },
+      { id: '4', testId: 'x', runId: 'c', status: 'failed' as const },
+    ];
+    expect(latestResultBefore(rs, runs, 't', 'now', '2026-11-08')?.id).toBe('2');
+  });
+  it('marking keeps a history; removing keeps it too; a pass takes no mark', () => {
+    const r = result({ status: 'failed' });
+    const m = markResult(r, { note: ' x ', ticketRef: 'BUG-1' }, 'Ali Rahman', 'T1');
+    expect(m.knownIssue).toEqual({ note: 'x', ticketRef: 'BUG-1', markedAt: 'T1', by: 'Ali Rahman' });
+    const u = unmarkResult(markResult(m, { ticketRef: 'BUG-2' }, 'Sam Tan', 'T2'), 'Nadia Lim', 'T3');
+    expect(u.knownIssue).toBeUndefined();
+    expect(u.knownIssueHistory!.map((h) => [h.ticketRef ?? '', h.by, Boolean(h.removed)])).toEqual([
+      ['BUG-1', 'Ali Rahman', false],
+      ['BUG-2', 'Sam Tan', false],
+      ['', 'Nadia Lim', true],
+    ]);
+    expect(markResult(result({ status: 'passed' }), { ticketRef: 'BUG-1' }, 'A', 'T').knownIssue).toBeUndefined();
   });
   it("D112: a result shows only its saved mark, never the test's current one", () => {
     expect(resultKnownIssue({ knownIssue: mark, status: 'failed' })).toEqual(mark);

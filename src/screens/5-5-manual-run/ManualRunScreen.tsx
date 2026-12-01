@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCheck, Circle, Copy, ExternalLink, Eye, FileText, Paperclip, Save, X } from 'lucide-react';
-import { finishManualRun, listAccounts, listLibraryTests, listResults, listSuites, revealAccountPassword, saveManualResult, type ManualResultInput, type ManualStatus } from '@/data/api';
+import { finishManualRun, listAccounts, listLatestResults, listLibraryTests, listResults, listSuites, revealAccountPassword, saveManualResult, type ManualResultInput, type ManualStatus } from '@/data/api';
 import type { Account, CcReason, FailReason, ID, Result, Run, TestCase } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -16,6 +16,7 @@ import { copyText } from '@/app/clipboard';
 import { formatFileSize, formatStarted, plural } from '@/lib/format';
 import { reasonLabels, statusLabels } from '@/lib/labels';
 import { MANUAL_REASONS, MANUAL_STATUSES, nextUntested, suggestedStatus, validateManualResult } from '@/lib/manualRules';
+import { resultKnownIssue } from '@/lib/resultRules';
 import { countByStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { readProofFile } from '../6-1-run-results/proofFile';
@@ -32,8 +33,8 @@ export function ManualRunScreen({ run, onFinished }: { run: Run; onFinished: () 
   const project = useProject();
   const data = useAsync(
     async () => {
-      const [results, tests, suites, accounts] = await Promise.all([listResults(run.id), listLibraryTests(project.id), listSuites(project.id), listAccounts(project.id)]);
-      return { results, tests, suites, accounts: accounts.filter((a) => a.environmentId === run.environmentId) };
+      const [results, tests, suites, accounts, latest] = await Promise.all([listResults(run.id), listLibraryTests(project.id), listSuites(project.id), listAccounts(project.id), listLatestResults(project.id)]);
+      return { results, tests, suites, latest, accounts: accounts.filter((a) => a.environmentId === run.environmentId) };
     },
     [run.id, project.id],
     { keepPrevious: true },
@@ -143,6 +144,7 @@ export function ManualRunScreen({ run, onFinished }: { run: Run; onFinished: () 
               test={test}
               suiteName={d.suites.find((s) => s.id === test.suiteId)?.name ?? 'Not in a suite'}
               accounts={d.accounts}
+              known={resultKnownIssue(d.latest[test.id])}
               existing={byTest.get(test.id) ?? null}
               onSaved={(r) => {
                 const now = new Set(tested).add(r.testId);
@@ -163,7 +165,24 @@ export function ManualRunScreen({ run, onFinished }: { run: Run; onFinished: () 
   );
 }
 
-function TestPanel({ run, test, suiteName, accounts, existing, onSaved }: { run: Run; test: TestCase; suiteName: string; accounts: Account[]; existing: Result | null; onSaved: (r: Result) => void }) {
+function TestPanel({
+  run,
+  test,
+  suiteName,
+  accounts,
+  known,
+  existing,
+  onSaved,
+}: {
+  run: Run;
+  test: TestCase;
+  suiteName: string;
+  accounts: Account[];
+  /** D116: the test's Known issue (from its latest result); a failure recorded here keeps it. */
+  known: Result['knownIssue'];
+  existing: Result | null;
+  onSaved: (r: Result) => void;
+}) {
   const openedAt = useRef(Date.now());
   const [status, setStatus] = useState<ManualStatus | null>(existing && existing.status !== 'not_run' ? existing.status : null);
   const [reason, setReason] = useState<FailReason | CcReason | ''>(existing?.reason ?? '');
@@ -244,7 +263,7 @@ function TestPanel({ run, test, suiteName, accounts, existing, onSaved }: { run:
         </h2>
         <p className="mt-1 flex flex-wrap gap-2">
           <Chip>v{test.version}</Chip>
-          {test.knownIssue && <Chip tone="cc">Known issue{test.knownIssue.ticketRef ? ` · ${test.knownIssue.ticketRef}` : ''}</Chip>}
+          {known && <Chip tone="cc">Known issue{known.ticketRef ? ` · ${known.ticketRef}` : ''} · a failure keeps it</Chip>}
           {existing && <Chip tone="info">Saved as {statusLabels[existing.status]}: you can change it until you finish the run</Chip>}
         </p>
       </div>

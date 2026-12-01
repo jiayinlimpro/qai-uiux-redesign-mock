@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, CircleStop, Coins, Globe, Hand, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
-import { fetchRunScreenshots, listKnowledge, listLatestResults, listResults, listRunUploads, listRuns, listSuites, listLibraryTests } from '@/data/api';
+import { fetchRunScreenshots, listKnowledge, listLatestResults, listResults, listRunUploads, listRuns, listSuites, listLibraryTests, removeKnownIssue } from '@/data/api';
 import { RunUploadState } from '@/components/RunUploadState';
 import type { Browser, ID, Run } from '@/data/types';
 import { SplitPane } from '@/components/ui/split-pane';
@@ -18,7 +18,7 @@ import { useGlobalSettings } from '@/app/settings';
 import { to } from '@/app/routes';
 import { formatCost, formatStarted, plural } from '@/lib/format';
 import { browserLabels, statusLabels } from '@/lib/labels';
-import { browserEvidence, buildResultRows, hasBugReport, newerResultThan, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState, type ResultRow } from '@/lib/resultRules';
+import { browserEvidence, buildResultRows, canCarryKnownIssue, hasBugReport, newerResultThan, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState, type ResultRow } from '@/lib/resultRules';
 import { countByStatus } from '@/lib/status';
 import { isPulledRun, runName } from '@/lib/syncRules';
 import { ResultsList } from './ResultsList';
@@ -85,7 +85,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
     }
   };
 
-  // D98: a teammate's run came whole with a sync. D99: Override and Looks fine work on it too; they sync back (BR-SYNC-19).
+  // D98: a teammate's run came with a sync. D117: only its runner overrides; Known issue and Looks fine are shared triage (BR-SYNC-19).
   const teammate = isPulledRun(run);
   const rows = useMemo(() => (data.status === 'ready' ? buildResultRows(run, data.data.results, data.data.tests, data.data.suites) : []), [data, run]);
   const shown = useMemo(() => shownRows(rows, filters), [rows, filters]);
@@ -195,9 +195,11 @@ export function RunResultsScreen({ run }: { run: Run }) {
                 rerunWithModel: (picked, model) => rerun(picked, model),
                 copyBugReports: bugReports,
                 knownIssue: (picked) => {
-                  const live = picked.filter((r) => !r.deleted);
-                  if (live.length === 0) return showToast("Deleted tests can't be marked.");
-                  setDialog({ kind: 'knownIssue', rows: live });
+                  // D116: only failed and couldn't-complete results take a Known issue.
+                  const failing = picked.filter((r) => r.result && canCarryKnownIssue(r.status));
+                  if (failing.length === 0) return showToast("Only failed or couldn't-complete results can be marked as a known issue.");
+                  if (failing.length < picked.length) showToast(`${plural(picked.length - failing.length, 'result')} that didn't fail left out.`);
+                  setDialog({ kind: 'knownIssue', rows: failing });
                 },
               }}
             />
@@ -221,6 +223,13 @@ export function RunResultsScreen({ run }: { run: Run }) {
                   onCopyBugReport={() => bugReports([selected], reportBrowser)}
                   onOverride={() => setDialog({ kind: 'override', row: selected })}
                   onKnownIssue={() => setDialog({ kind: 'knownIssue', rows: [selected] })}
+                  onRemoveKnownIssue={() => {
+                    if (!selected.result) return;
+                    void removeKnownIssue([selected.result.id]).then(() => {
+                      data.retry();
+                      showToast(`Known issue removed from ${selected.displayId}`);
+                    });
+                  }}
                   onOpenVisual={(stepIndex) => setDialog({ kind: 'visual', row: selected, stepIndex, ...(browser ? { browser } : {}) })}
                   {...(selectedNewer ? { newer: selectedNewer } : {})}
                   {...(d.screenshots ? {} : { screenshotsMissing: true })}
@@ -239,14 +248,12 @@ export function RunResultsScreen({ run }: { run: Run }) {
       {dialog?.kind === 'bugReport' && <BugReportDialog items={dialog.items} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'knownIssue' && (
         <KnownIssueDialog
-          testIds={dialog.rows.map((r) => r.testId)}
-          labels={dialog.rows.map((r) => r.displayId)}
-          results={dialog.rows.flatMap((r) => (r.result ? [r.result] : []))}
+          results={dialog.rows.flatMap((r) => (r.result ? [{ result: r.result, label: r.displayId }] : []))}
           onClose={() => setDialog(null)}
-          onDone={(tests) => {
+          onDone={(marked) => {
             setDialog(null);
             data.retry();
-            showToast(`${tests.length === 1 ? tests[0]!.testId : plural(tests.length, 'test')} marked as a known issue`);
+            showToast(`${marked.length === 1 ? dialog.rows[0]!.displayId : plural(marked.length, 'result')} marked as a known issue`);
           }}
         />
       )}

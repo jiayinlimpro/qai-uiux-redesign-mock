@@ -23,7 +23,7 @@ const env = (name: string) => ({ name, platforms: [] });
 const tests: DashTest[] = [
   { id: 't1', testId: 'A-01', title: 'One', version: 1, suiteId: 's1' },
   { id: 't2', testId: 'A-02', title: 'Two', version: 3, suiteId: 's1' },
-  { id: 't3', testId: 'B-01', title: 'Three', version: 1, suiteId: 's2', knownIssue: { markedAt: daysAgo(1) } },
+  { id: 't3', testId: 'B-01', title: 'Three', version: 1, suiteId: 's2' },
   { id: 't4', testId: 'B-02', title: 'Four', version: 1, suiteId: 's2' },
 ];
 const runs: DashRun[] = [
@@ -37,7 +37,7 @@ const results: DashResult[] = [
   res('old', 't2', 'passed'),
   res('prod', 't1', 'failed', { reason: 'product_bug' }),
   res('new', 't1', 'passed', { overrides: [{ status: 'passed', reason: 'ok', proofName: 'p.png', by: 'Ali Rahman', at: daysAgo(1) }] }),
-  res('new', 't3', 'failed'),
+  res('new', 't3', 'failed', { knownIssue: { markedAt: daysAgo(1) } }), // D116: the latest result carries the mark
 ];
 
 describe('dashboard rows and counts (BR-DASH-02, BR-DASH-04, BR-DASH-05)', () => {

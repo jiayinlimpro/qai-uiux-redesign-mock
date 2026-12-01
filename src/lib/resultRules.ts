@@ -43,9 +43,45 @@ export const resultKnownIssue = (r: Pick<Result, 'knownIssue' | 'status'> | null
 /** BR-STATUS-06 (D112): only failed and couldn't-complete results carry a Known issue; a pass never does. */
 export const canCarryKnownIssue = (status: Status) => status === 'failed' || status === 'couldnt_complete';
 
-/** BR-STATUS-06 (D109): what a new result saves of its test's Known issue mark (who and when included). */
-export function knownIssueToRecord(status: Status, test: Pick<TestCase, 'knownIssue'>): Result['knownIssue'] {
-  return canCarryKnownIssue(status) && test.knownIssue ? { ...test.knownIssue } : undefined;
+/**
+ * BR-STATUS-06 (D116): a new failed or couldn't-complete result carries the Known issue mark of the test's previous result,
+ * so a known issue follows the test until a run passes (a pass carries nothing) or someone removes it.
+ */
+export function carriedKnownIssue(status: Status, previous: Pick<Result, 'id' | 'status' | 'knownIssue'> | undefined): Result['knownIssue'] {
+  const mark = resultKnownIssue(previous);
+  if (!canCarryKnownIssue(status) || !mark || !previous) return undefined;
+  return { ...mark, carriedFrom: previous.id };
+}
+
+/** BR-STATUS-06 (D116): the test's previous result, before a run that started at `startedAt` (any person's; Not run skipped). */
+export function latestResultBefore<R extends Pick<Result, 'testId' | 'runId' | 'status'>>(results: R[], runs: Pick<Run, 'id' | 'startedAt'>[], testId: ID, runId: ID, startedAt: string): R | undefined {
+  const start = new Map(runs.map((r) => [r.id, r.startedAt]));
+  return results
+    .filter((r) => r.testId === testId && r.runId !== runId && r.status !== 'not_run' && (start.get(r.runId) ?? '') <= startedAt)
+    .sort((a, b) => (start.get(b.runId) ?? '').localeCompare(start.get(a.runId) ?? ''))[0];
+}
+
+/** When a result's Known issue last changed (its newest history entry, or the carried mark's time); undefined = never. */
+export function knownIssueChangedAt(r: Pick<Result, 'knownIssue' | 'knownIssueHistory'>): string | undefined {
+  const last = r.knownIssueHistory?.[r.knownIssueHistory.length - 1]?.at;
+  const mark = r.knownIssue?.markedAt;
+  return [last, mark].filter(Boolean).sort().pop();
+}
+
+/** BR-ACTION-02 (D116): mark or update a result's Known issue; only a failed or couldn't-complete result takes one. */
+export function markResult(r: Result, input: { note?: string; ticketRef?: string }, by: string, at: string): Result {
+  if (!canCarryKnownIssue(r.status)) return r;
+  const note = input.note?.trim();
+  const ticketRef = input.ticketRef?.trim();
+  const mark = { ...(note ? { note } : {}), ...(ticketRef ? { ticketRef } : {}) };
+  return { ...r, knownIssue: { ...mark, markedAt: at, by }, knownIssueHistory: [...(r.knownIssueHistory ?? []), { ...mark, at, by }] };
+}
+
+/** BR-ACTION-02 (D116): remove a result's Known issue; kept in its history with who and when. */
+export function unmarkResult(r: Result, by: string, at: string): Result {
+  if (!r.knownIssue) return r;
+  const { knownIssue: _k, ...rest } = r;
+  return { ...rest, knownIssueHistory: [...(r.knownIssueHistory ?? []), { at, by, removed: true }] };
 }
 export const notRunKey = (testId: ID) => `not-run:${testId}`;
 
@@ -346,7 +382,9 @@ export function decisionKeys(r: Result): string[] {
   add('lead', r.steps);
   for (const b of r.perBrowser) if (b.browser !== lead) add(b.browser, b.steps);
   // D112: a Known issue saved on the result; one slot per result, the newest saved mark wins (same shape as a visual key).
-  if (r.knownIssue && canCarryKnownIssue(r.aiVerdict.status)) keys.push(`known|result|-|saved|${r.knownIssue.markedAt}`);
+  // D116/D117: the result's Known issue (shared triage): its newest change, a mark or a removal, is one decision slot.
+  const known = knownIssueChangedAt(r);
+  if (known) keys.push(`known|result|-|${r.knownIssue ? 'on' : 'off'}|${known}`);
   return keys;
 }
 
@@ -400,10 +438,23 @@ export function mergeResultDecisions(here: Result, other: Result): Result {
   const steps = mergeVisual(here.steps, other.steps);
   const perBrowser = here.perBrowser.map((b) => (b.steps ? { ...b, steps: mergeVisual(b.steps, other.perBrowser.find((x) => x.browser === b.browser)?.steps) } : b));
   const merged = withOverrides(withVisualCount(here, steps, perBrowser), overrides);
-  // D112: the newer saved Known issue mark wins, and only a failed or couldn't-complete result carries one (BR-STATUS-06).
-  const theirs = other.knownIssue;
-  const takes = theirs && canCarryKnownIssue(here.aiVerdict.status) && (!here.knownIssue || here.knownIssue.markedAt < theirs.markedAt);
-  return takes ? { ...merged, knownIssue: { ...theirs } } : merged;
+  // D116/D117: Known issue is shared triage: both copies' histories are kept, and the newer change (a mark or a removal) wins.
+  // Only a failed or couldn't-complete result carries a mark (BR-STATUS-06).
+  const seen = new Set<string>();
+  const history = [...(here.knownIssueHistory ?? []), ...(other.knownIssueHistory ?? [])]
+    .filter((h) => {
+      const k = `${h.at}|${h.by}|${h.removed ? 1 : 0}|${h.ticketRef ?? ''}`;
+      return seen.has(k) ? false : (seen.add(k), true);
+    })
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const theirsNewer = (knownIssueChangedAt(other) ?? '') > (knownIssueChangedAt(here) ?? '');
+  const mark = theirsNewer ? other.knownIssue : here.knownIssue;
+  const { knownIssue: _k, knownIssueHistory: _h, ...rest } = merged;
+  return {
+    ...rest,
+    ...(mark && canCarryKnownIssue(here.aiVerdict.status) ? { knownIssue: { ...mark } } : {}),
+    ...(history.length ? { knownIssueHistory: history } : {}),
+  };
 }
 
 // ---------- evidence per browser (D86, BR-STATUS-03, BR-RUN-03) ----------

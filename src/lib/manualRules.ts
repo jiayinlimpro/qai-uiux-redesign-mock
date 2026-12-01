@@ -1,5 +1,5 @@
 import type { CcReason, FailReason, ID, Result, ResultStep, Run, Status, TestCase } from '@/data/types';
-import { knownIssueToRecord } from './resultRules';
+import { carriedKnownIssue } from './resultRules';
 
 /**
  * Manual testing (D113, BR-MANUAL): a person tests each test of a manual run and records its result. Pure rules; the
@@ -62,11 +62,13 @@ export function suggestedStatus(current: ManualStatus | null, steps: ManualResul
  */
 export function buildManualResult(
   run: Pick<Run, 'id' | 'number'>,
-  test: Pick<TestCase, 'id' | 'testId' | 'title' | 'version' | 'steps' | 'expectedResult' | 'knownIssue'>,
+  test: Pick<TestCase, 'id' | 'testId' | 'title' | 'version' | 'steps' | 'expectedResult'>,
   input: ManualResultInput,
   by: string,
   at: string,
   id?: ID,
+  /** The test's previous result (D116: its Known issue mark carries to a failure). */
+  previous?: Pick<Result, 'id' | 'status' | 'knownIssue'>,
 ): Result {
   const status: Status = input.status;
   const reason = status === 'passed' ? undefined : input.reason;
@@ -84,7 +86,7 @@ export function buildManualResult(
       ...(mark === 'failed' && i + 1 === failedStep && found ? { check: { expected: test.expectedResult?.trim() || 'Not recorded', found, ok: false } } : {}),
     };
   });
-  const known = knownIssueToRecord(status, test); // D109: a failure while the test is marked keeps the mark
+  const known = carriedKnownIssue(status, previous); // D116: a failure keeps the previous result's Known issue
   const note = input.note?.trim();
   return {
     id: id ?? `res-${run.number}-${test.testId.toLowerCase()}-${Math.random().toString(36).slice(2, 6)}`,

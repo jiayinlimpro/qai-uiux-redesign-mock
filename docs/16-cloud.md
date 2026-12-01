@@ -33,7 +33,7 @@ Every piece of data is one of four kinds; each kind has one rule. A new case is 
 |---|---|---|
 | Written by people, to be edited | Tests, suites, environments, platforms, accounts (no password), knowledge, shared settings | Manual, reviewed Sync; the same item changed on both sides is a conflict a person decides (BR-SYNC-13); items can be held back (D114) |
 | Records of what happened | Runs, results | Never edited (a manual result only until Finish); upload by themselves (D101); never conflict |
-| Decisions on records | Override, Looks fine and its Undo, Known issue saved on a result | Added with who and when; upload by themselves; never conflict (all kept, or the newest wins) (BR-SYNC-19) |
+| Decisions on records | Override (the runner only), Known issue and Looks fine (shared triage) | Added with who and when; upload by themselves; never conflict (all kept, or the newest wins) (BR-SYNC-19, D117) |
 | This person's or this computer's | Passwords, AI provider keys, AI explore chats, Ready for Suites, model, headless, workers | Never leave the computer |
 
 Scripts sit between the first two kinds: runs make them, but each belongs to a test; the newest wins while it still fits the
@@ -60,7 +60,7 @@ Allure TestOps / TestRail (a global role beside project access); finer options a
 | Workspace | **Member** | See only the projects they are in (the default for new users) |
 | Project | **Admin** | Add and remove members, change roles; change the library; Sync (including Keep mine); view |
 | Project | **Editor** (D106, was QA) | Change suites, tests, environments, knowledge and shared settings; Sync (including Keep mine); view |
-| Project | **Tester** (D106) | Run tests, review results, override, Looks fine, mark known issues, enter own passwords; Sync (results, decisions, scripts, known issue marks); **no library changes** |
+| Project | **Tester** (D106) | Run tests, review results, override their own results, Looks fine and Known issue on any result (D117), enter own passwords; Sync (results, decisions, scripts); **no library changes** |
 | Project | **Viewer** | View the project in QAI Cloud only (no desktop sync) |
 
 | Action | Workspace admin | Workspace viewer | Project Admin | Editor | Tester | Viewer |
@@ -72,7 +72,7 @@ Allure TestOps / TestRail (a global role beside project access); finer options a
 | Add members, change roles, remove members | yes | | yes | | | |
 | Sync in QAI Desktop | if a project member who syncs | | yes | yes | yes | |
 | Change suites, tests, environments, knowledge, shared settings | if project Admin or Editor | | yes | yes | | |
-| Override, Looks fine, mark known issues, enter own passwords | if a project member who syncs | | yes | yes | yes | |
+| Override your own results; Looks fine and Known issue on any result (D117); enter own passwords | if a project member who syncs | | yes | yes | yes | |
 
 **Tester on the desktop** (D106): in a connected project the library is locked: a note above Suites, Knowledge, Environments
 and Edit test ("You're a Tester in this project. You can run tests, review results, override and mark known issues. Changing
@@ -80,8 +80,8 @@ suites, tests, environments and knowledge is locked; ask a project Admin."); New
 to Suites are disabled with that reason; Project settings shows the shared settings read-only ("Shared with your team ·
 read-only for your role"); Environments shows platforms and environments read-only and opens each account as **Set password**
 (only the password field, for this computer); the data layer refuses any other library change (the real product's server
-refuses it). The desktop learns the role when it checks the cloud. A Tester's Sync sends results, result decisions, scripts and
-Known issue marks; library changes made before the role changed show in Sync review unticked and locked ("Stays on this
+refuses it). The desktop learns the role when it checks the cloud. A Tester's Sync sends results, result decisions (Known issue marks live on results, D116) and
+scripts; library changes made before the role changed show in Sync review unticked and locked ("Stays on this
 computer: your role is Tester", D114), so the Tester can still sync to get the team's changes; for a conflict Keep mine is
 unavailable (Take cloud).
 
@@ -176,13 +176,14 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
   teammate's run is there: Everyone · You · each person, with counts). The Run column shows "ST-12" / "AR-3" (D105).
   Subtitle adds "Teammates' runs arrive when you sync." on a connected project.
 - **Run results** of a teammate's run: title "Run AR-3 · 29 tests", a "Ran by Ali Rahman · synced"
-  fact; every action works (BR-SYNC-11; for a Tester, not Edit test). D99: Override and Looks fine too; they go up at once (D101).
+  fact; every action works (BR-SYNC-11; for a Tester, not Edit test). D117: not Override (only its runner overrides; re-run instead); Known issue and Looks fine work and go up at once (D101).
 
 ### Result decisions (D99, BR-SYNC-19)
-- An override, Looks fine or its Undo, or a Known issue saved on the result (D112), follows its result. Made before the result was sent: it travels inside the result.
+- **Who decides** (D117): only the person who ran a result overrides it; a teammate re-runs the test instead (Run results says "<name>'s result. To change it, re-run the test."). Known issue and Looks fine are shared triage: anyone who can sync, on any result.
+- An override, Looks fine or its Undo, or a Known issue mark (D116), follows its result. Made before the result was sent: it travels inside the result.
   Made after: it goes up at once (D101; offline, when back online), from any computer that can sync (Admin, Editor, Tester).
 - Never a conflict: two copies of a result merge; every override is kept and the newest applies (D62); each step keeps the
-  newer of Looks fine / Undo; the newer saved Known issue mark wins. Evidence never changes.
+  newer of Looks fine / Undo; the Known issue keeps both copies' history and the newer change (mark or removal) wins. Evidence never changes.
 - A newer run does not drop an older result's override: the newer result decides the test's status (BR-SYNC-10); the old
   run keeps its decision on every computer, so it shows the same status everywhere.
 - Sync review: "+ n result decisions" under You'll send / You'll get, with a line saying what they are; the module lists say

@@ -65,7 +65,6 @@ describe('library only: tray and discarded tests never appear in Suites, runs or
     await notLibrary();
     await expect(api.cloneTests(['t-ai-c1-1'])).rejects.toBeInstanceOf(api.NotFoundError);
     await expect(api.moveTests(['t-ai-c1-1'], null)).rejects.toBeInstanceOf(api.NotFoundError);
-    await expect(api.markKnownIssue(['t-ai-c1-3'], {})).rejects.toBeInstanceOf(api.NotFoundError);
   });
 
   it('test IDs: the next T- ID ignores AI cases without one', async () => {

@@ -243,6 +243,7 @@ export function CloudRunScreen() {
             <div className="h-full overflow-auto bg-bg">
               {selected ? (
                 <ResultDetail
+                  onRemoveKnownIssue={() => undefined}
                   key={selected.key}
                   row={selected}
                   run={run}

@@ -47,7 +47,6 @@ interface TestCase { id: ID; projectId: ID; suiteId: ID | null;                 
     version?: number; at?: string; by?: string };   // D98: written when recorded (test version, when, who); absent on older scripts
   visual: { excluded: boolean; ignoreAreas: { id: ID; stepIndex: number; label: string;
     rect?: { x: number; y: number; width: number; height: number } }[] };   // rect: share of the screenshot (0–1); absent = "Not drawn yet" (D45)
-  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // by: who marked it (CLAUDE.md rule 10)
   createdAt: string; updatedAt: string }
 interface TestData { fields: { name: string; type: 'text'|'select'|'checkbox'|'date'; options?: string[] }[];
   rows: { id: ID; index: number; values: Record<string, string>; expected: 'accepted'|'rejected'; pageShows?: string; note?: string;
@@ -90,7 +89,8 @@ interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mod
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // D109, D112: the Known issue mark saved on this failed / couldn't-complete result, when it was created or marked from it; absent → no label
+  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string; carriedFrom?: ID };   // D116: the result's Known issue (failed / couldn't complete only), marked in Run results or carried from the test's previous result (carriedFrom); a test is a known issue while its latest result has one
+  knownIssueHistory?: { note?: string; ticketRef?: string; at: string; by: string; removed?: boolean; carriedFrom?: ID }[];   // D116: every change of the mark, oldest first
   overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62); a result decision (BR-SYNC-19, D99)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
@@ -195,7 +195,8 @@ listRuns / getRun / listResults(runId, filters?) / getResult     // filters: sta
                                                                      // tests of the run without a result are Not run (the screen adds them, D55)
 overrideResult(resultId, { status, reason, proofName?, proofFile?, proofLink? }) → Result   // proof: a file, a link, or both (D99); adds to Result.overrides
                                                                      // with by + at; the newest applies; AI verdict kept (BR-ACTION-01, BR-STATUS-05, D62)
-markKnownIssue(testIds, { note?, ticketRef? }, { resultIds? }) → TestCase[]   // stores by + markedAt; no new version (BR-ACTION-02); D112: also saved on the given failed / couldn't-complete results
+markKnownIssue(resultIds, { note?, ticketRef? }) → Result[]   // D116: on failed / couldn't-complete results only; by + at; history kept (BR-ACTION-02)
+removeKnownIssue(resultIds) → Result[]                       // D116: removal kept in the result's history
 startManualRun({ projectId, testIds, environmentId, testedOn }) → Run   // D113: a manual run, In progress until finishManualRun
 saveManualResult(runId, testId, { status, reason?, found?, steps?, dataRows?, evidence?, note?, durationMs }) → Result   // D113: replaces the tester's result until Finish
 finishManualRun(runId) → Run                                            // D113: Completed; tests without a result are Not run
