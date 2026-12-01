@@ -8,6 +8,7 @@ import { PlatformsEnvironmentsGrid, type GridValue } from '@/components/Platform
 import { ProjectModelSelect } from '@/components/ProjectModelSelect';
 import { useAsync } from '@/app/hooks/useAsync';
 import { to } from '@/app/routes';
+import { useGlobalSettings } from '@/app/settings';
 import { hasErrors, isProjectNameTaken, toProjectPlatforms, validateNewProject } from '@/lib/projectRules';
 
 const newKey = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -22,6 +23,7 @@ export function NewProjectDialog() {
     platforms: [{ id: newKey('platform'), name: '', urls: {} }],
   }));
   const [model, setModel] = useState('');
+  const noProvider = useGlobalSettings().settings.providers.length === 0;
   const [submitted, setSubmitted] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -37,7 +39,7 @@ export function NewProjectDialog() {
 
   async function create() {
     setSubmitted(true);
-    if (hasErrors(errors) || !model) return;
+    if (hasErrors(errors) || (!model && !noProvider)) return;
     setSaving(true);
     setSaveError(null);
     try {
@@ -90,12 +92,19 @@ export function NewProjectDialog() {
           </p>
         </section>
 
-        <ProjectModelSelect
-          label="Default AI model"
-          hint="From your AI providers in Global settings. You can choose another model for each run."
-          value={model}
-          onChange={setModel}
-        />
+        {noProvider ? (
+          // D113: without an AI provider the project has no default model yet; the first provider added sets it.
+          <p className="rounded-control border border-border bg-surface-muted px-3 py-2.5 text-text-muted">
+            <span className="font-semibold text-text">Default AI model:</span> none yet. Add an AI provider in Global settings to run with AI; you can test manually now.
+          </p>
+        ) : (
+          <ProjectModelSelect
+            label="Default AI model"
+            hint="From your AI providers in Global settings. You can choose another model for each run."
+            value={model}
+            onChange={setModel}
+          />
+        )}
 
         {submitted && hasErrors(errors) && (
           <p role="alert" className="text-failed-text">

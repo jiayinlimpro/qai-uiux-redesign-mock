@@ -9,7 +9,8 @@ export type ID = string;
 export interface AiProvider { id: ID; kind: 'openai'|'anthropic'|'gemini'|'deepseek'|'kimi'|'siraya'|'openai_compatible'|'aws_bedrock';
   label: string; defaultModel: string; baseUrl?: string; region?: string; hasSecret: boolean } // secrets never exposed to UI
 export interface CostSaving { enabled: boolean; typeSafeModel: string; reasoning: 'none'|'low'|'medium'|'high'; hasKey: boolean } // Browser Use + Jev
-export interface GlobalSettings { providers: AiProvider[]; costSaving: CostSaving; theme: 'system'|'light'|'dark'; developerMode: boolean }
+export interface GlobalSettings { providers: AiProvider[]; costSaving: CostSaving; theme: 'system'|'light'|'dark'; developerMode: boolean;
+  setupSkipped?: boolean }   // D113: Welcome › "Skip for now": QAI opens without an AI provider (manual testing only until one is added)
 
 export interface Project { id: ID; name: string; createdAt: string; defaultModel: string;
   environments: Environment[];            // ordered, user-named
@@ -57,7 +58,7 @@ export type FailReason = 'product_bug'|'needs_confirmation'|'test_data_problem'|
 export type CcReason = 'environment_down'|'service_problem'|'ai_couldnt_finish';
 /** BR-VISUAL-01/02 (D88): why a step's screenshot was not compared with an earlier replay. */
 export type NotComparedReason = 'ai_run'|'no_previous'|'test_excluded'|'comparison_off';
-export type Mode = 'ai'|'script'|'data_rows';
+export type Mode = 'ai'|'script'|'data_rows'|'manual';   // 'manual': a person tested it in a manual run (D113)
 
 export interface Viewport { width: number; height: number }
 /** What the run's environment was when the run started (BR-ENV-04). */
@@ -71,6 +72,8 @@ export interface Run { id: ID; projectId: ID; number: number; environmentId: ID;
   pauseReason?: 'app_closed'|'provider_unavailable'|'environment_unresponsive'|'preflight_blocked';
   advanced?: { headless: boolean; parallel: boolean; workers: number; maxAiSteps: number; maxActionsPerStep: number }; // run dialog › Advanced
   stoppedAt?: { done: number; total: number; at: string };   // Stop: state Completed, shown "Stopped at done/total"; cannot resume (D55)
+  manual?: { testedOn: string };        // D113: a manual run (a person tests and records each result); absent = a run with AI.
+                                        // A manual run has model '' and browsers []; it is 'running' ("In progress") until Finish, never paused or interrupted
   startedAt: string; finishedAt?: string; durationMs?: number; cost: number }   // durationMs: active time (pauses excluded)
 export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mode;
   testSnapshot: { testId: string; title: string };   // display ID + title when it ran; shown if the test is deleted (D46)
@@ -94,7 +97,11 @@ export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mo
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
   usage?: { inputTokens: number; outputTokens: number };
   knowledgeUsed?: ID[];                 // knowledge items the run gave the AI for this test
-  logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[] }
+  logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[];
+  // D113: a manual result. aiVerdict then holds the tester's verdict (confidence 'high'), perBrowser is [], cost 0, steps carry
+  // the step marks (not_run = not marked), failure.stepIndex 0 = no step marked.
+  recordedBy?: { by: string; at: string };   // who recorded the verdict and when
+  evidence?: { name: string; type: string; size: number; data?: string }[] }   // screenshots or files the tester added (optional)
 /**
  * BR-ACTION-01 (D62, D99): one override of a result, with its proof: a file, a link, or both (at least one).
  * `proofName`: the file's name. `proofFile`: written when saved (D99); absent on older overrides → "Not stored".

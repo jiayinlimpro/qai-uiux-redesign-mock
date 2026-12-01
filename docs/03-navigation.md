@@ -77,13 +77,14 @@ Replaces the whole window: header `≡ · ← Back to project · AI explore · <
 | 5.1 | Run dialog | modal, opened from many places | screens/06-runs.md |
 | 5.2 | Live run | `/p/:projectId/runs/:runId` (state Running) | screens/06-runs.md |
 | 5.3 | Paused / interrupted run | same route (state Paused/Interrupted) | screens/06-runs.md |
+| 5.5 | Manual testing | same route (a manual run, state Running = In progress; D113) | screens/06-runs.md |
 | 5.4 | Runs list | `/p/:projectId/runs` | screens/06-runs.md |
 | 6.1 | Run results + result detail | `/p/:projectId/runs/:runId` (Completed), `?result=:resultId` | screens/07-results.md |
 | 6.2 | Visual compare (overlay) | modal | screens/07-results.md |
 | 6.3 | Override (dialog) | modal | screens/07-results.md |
 | 6.4 | Bug report (dialog) | modal | screens/07-results.md |
 
-**First launch**: if no AI provider is configured → `/welcome`, then `/projects`.
+**First launch**: if no AI provider is configured → `/welcome`, then `/projects`. D113: Skip for now on Welcome also goes to `/projects` and Welcome is not shown again.
 **Startup with an interrupted run**: Overview shows the resume banner (no forced dialog).
 
 ## Key cross-links (must work)

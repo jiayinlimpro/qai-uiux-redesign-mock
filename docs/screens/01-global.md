@@ -8,7 +8,7 @@
 - AI provider (select). Provider-specific fields: API key (all); Base URL (OpenAI-compatible); Region + Access key ID + Secret access key (AWS Bedrock, no key field).
 - Default model (select, list from provider; for AWS Bedrock a text input for model id). The list is **disabled until the API key is entered** ("Enter the API key to load models"), then loads from the provider (prototype: simulated delay). AWS Bedrock keeps the typed model id.
 - Collapsible, closed by default: **"Optional: save AI cost with Browser Use + Jev"** → checkbox "Use Browser Use + Jev"; when ticked show, indented: TypeSafe API key (password), TypeSafe model (default `jev-latest`), Text model reasoning (None/Low/Medium/High). When ticked, the TypeSafe key and model are required.
-- Primary button "Continue to projects".
+- Primary button "Continue to projects". D113: **Skip for now** (ghost, left) with the line "Only testing manually for now? Skip this; you can add a provider any time." opens Projects without a provider (BR-MANUAL-08).
 **Not included** Test connection button or connection status. [DECIDED]
 **States** Validation: Continue disabled until required fields filled.
 

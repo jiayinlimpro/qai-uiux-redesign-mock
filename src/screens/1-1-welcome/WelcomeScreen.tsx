@@ -23,6 +23,18 @@ export function WelcomeScreen() {
 
   const complete = isProviderFormComplete(provider) && isCostSavingComplete(cost);
 
+  // D113: QAI also works without AI, for manual testing; a provider can be added later in Global settings.
+  async function onSkip() {
+    setState({ kind: 'saving' });
+    try {
+      await saveGlobalSettings({ ...settings, setupSkipped: true });
+      await reload();
+      navigate(to.projects(), { replace: true });
+    } catch (e) {
+      setState({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
   async function onContinue() {
     if (!complete || !provider.kind) return;
     setState({ kind: 'saving' });
@@ -59,6 +71,7 @@ export function WelcomeScreen() {
         <QaiMark className="mb-4 size-10" />
         <h1 className="text-h1">Welcome to QAI</h1>
         <p className="mt-1 text-text-muted">Connect an AI provider so QAI can run and create tests. You can change this later in Global settings.</p>
+        <p className="mt-1 text-text-muted">Only testing manually for now? Skip this; you can add a provider any time.</p>
 
         <div className="mt-6">
           <ProviderFields form={provider} onChange={setProvider} />
@@ -80,13 +93,16 @@ export function WelcomeScreen() {
           </p>
         )}
 
-        <div className="mt-6 flex items-center justify-end gap-3">
-          {!complete && <p className="text-label font-normal text-text-muted">Fill in the required fields to continue.</p>}
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <Button variant="ghost" disabled={state.kind === 'saving'} onClick={() => void onSkip()}>
+            Skip for now
+          </Button>
           <Button type="submit" variant="primary" disabled={!complete || state.kind === 'saving'}>
             {state.kind === 'saving' ? 'Saving…' : 'Continue to projects'}
             {state.kind !== 'saving' && <ArrowRight aria-hidden="true" />}
           </Button>
         </div>
+        {!complete && <p className="mt-2 text-right text-label font-normal text-text-muted">Fill in the required fields to continue.</p>}
       </form>
     </main>
   );

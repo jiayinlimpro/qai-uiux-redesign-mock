@@ -12,6 +12,7 @@ import { canOverride, failureHeadline, hasBugReport, latestOverride, resultKnown
 import { Menu } from '@/components/ui/menu';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
+import { ManualEvidence } from './ManualEvidence';
 import { TechnicalTab } from './TechnicalTab';
 
 type DetailTab = 'steps' | 'technical';
@@ -66,6 +67,7 @@ export function ResultDetail({
   const latest = r ? latestOverride(r) : undefined;
   // D79: Copy bug report sits in the failure card, next to the recommendation; the header keeps it only without a card.
   const bugReport = Boolean(r && hasBugReport(r));
+  // D113: a manual result's card carries Copy bug report too.
   const failureCard = Boolean(r && r.failure && failureHeadline(r));
 
   return (
@@ -133,7 +135,7 @@ export function ResultDetail({
           })()}
         </p>
         <p className="text-dense text-text-muted">
-          {r ? versionLine(r.testVersion, test?.version ?? null) : `Not run in Run #${run.number}`}
+          {r ? versionLine(r.testVersion, test?.version ?? null) : `${run.manual ? "Not tested" : "Not run"} in Run #${run.number}`}
           {test && (
             <>
               {' · '}
@@ -176,8 +178,10 @@ export function ResultDetail({
 
       {!r ? (
         <p className="rounded-card border border-border bg-surface p-4 text-text-muted">
-          This test did not run in Run #{run.number}, so there is no evidence. Select it and use Re-run to run it.
+          {run.manual ? `This test was not tested in Run #${run.number}. Select it and use Re-run to test it.` : `This test did not run in Run #${run.number}, so there is no evidence. Select it and use Re-run to run it.`}
         </p>
+      ) : r.mode === 'manual' ? (
+        <ManualEvidence result={r} run={run} test={test} onCopyBugReport={bugReport ? onCopyBugReport : undefined} />
       ) : (
         <div>
           <Tabs

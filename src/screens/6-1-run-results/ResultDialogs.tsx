@@ -9,7 +9,7 @@ import { ReasonChip, StatusChip } from '@/components/StatusViews';
 import { errorText } from '@/components/StatusLine';
 import { formatFileSize, plural } from '@/lib/format';
 import { statusLabels } from '@/lib/labels';
-import { canCarryKnownIssue, validateOverride } from '@/lib/resultRules';
+import { canCarryKnownIssue, validateOverride, verdictLabel } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
 import { readProofFile } from './proofFile';
 
@@ -84,7 +84,7 @@ export function OverrideDialog({
     >
       <div className="flex flex-col gap-4">
         <div>
-          <h3 className="text-label text-text-muted">AI verdict (kept for audit)</h3>
+          <h3 className="text-label text-text-muted">{verdictLabel(result)} (kept for audit)</h3>
           <p className="mt-1 flex flex-wrap gap-1.5">
             <StatusChip status={result.aiVerdict.status} />
             {result.aiVerdict.reason && <ReasonChip reason={result.aiVerdict.reason} />}

@@ -10,7 +10,8 @@ type ID = string;
 interface AiProvider { id: ID; kind: 'openai'|'anthropic'|'gemini'|'deepseek'|'kimi'|'siraya'|'openai_compatible'|'aws_bedrock';
   label: string; defaultModel: string; baseUrl?: string; region?: string; hasSecret: boolean } // secrets never exposed to UI
 interface CostSaving { enabled: boolean; typeSafeModel: string; reasoning: 'none'|'low'|'medium'|'high'; hasKey: boolean } // Browser Use + Jev
-interface GlobalSettings { providers: AiProvider[]; costSaving: CostSaving; theme: 'system'|'light'|'dark'; developerMode: boolean }
+interface GlobalSettings { providers: AiProvider[]; costSaving: CostSaving; theme: 'system'|'light'|'dark'; developerMode: boolean;
+  setupSkipped?: boolean }   // D113: Welcome › Skip for now (QAI without an AI provider)
 
 interface Project { id: ID; name: string; createdAt: string; defaultModel: string;
   environments: Environment[];            // ordered, user-named
@@ -58,7 +59,7 @@ type FailReason = 'product_bug'|'needs_confirmation'|'test_data_problem'|'test_c
 type CcReason = 'environment_down'|'service_problem'|'ai_couldnt_finish';
 /** BR-VISUAL-01/02 (D88): why a step's screenshot was not compared with an earlier replay. */
 type NotComparedReason = 'ai_run'|'no_previous'|'test_excluded'|'comparison_off';
-type Mode = 'ai'|'script'|'data_rows';
+type Mode = 'ai'|'script'|'data_rows'|'manual';   // 'manual': a person tested it in a manual run (D113)
 
 interface Viewport { width: number; height: number }
 interface EnvironmentSnapshot { name: string; platforms: { platformId: ID; name: string; url: string | null }[] }   // BR-ENV-04
@@ -71,6 +72,7 @@ interface Run { id: ID; projectId: ID; number: number; environmentId: ID; browse
   pauseReason?: 'app_closed'|'provider_unavailable'|'environment_unresponsive'|'preflight_blocked';
   advanced?: { headless: boolean; parallel: boolean; workers: number; maxAiSteps: number; maxActionsPerStep: number }; // run dialog › Advanced
   stoppedAt?: { done: number; total: number; at: string };   // Stop: state Completed, shown "Stopped at done/total"; cannot resume (D55)
+  manual?: { testedOn: string };        // D113: a manual run; model '' and browsers []; 'running' ("In progress") until Finish
   startedAt: string; finishedAt?: string; durationMs?: number; cost: number }   // durationMs: active time (pauses excluded)
 interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mode;
   testSnapshot: { testId: string; title: string };   // display ID + title when it ran; shown if the test is deleted (D46)
@@ -93,7 +95,11 @@ interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mod
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph
   usage?: { inputTokens: number; outputTokens: number };
   knowledgeUsed?: ID[];                 // knowledge items the run gave the AI for this test
-  logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[] }
+  logs?: { at: string; level: 'info'|'warn'|'error'; text: string }[];
+  // D113: a manual result: aiVerdict holds the tester's verdict; perBrowser []; cost 0; step status not_run = "Not marked";
+  // failure.stepIndex 0 = no step marked
+  recordedBy?: { by: string; at: string };
+  evidence?: { name: string; type: string; size: number; data?: string }[] }
 // BR-ACTION-01 (D99): proof is a file, a link, or both. proofFile is written when saved; absent on older overrides → "Not stored".
 // proofFile.data: the file as a data URL (an image scaled down); absent when too large for the prototype (the real product stores every file).
 interface ResultOverride { status: 'passed'|'failed'; reason: string;

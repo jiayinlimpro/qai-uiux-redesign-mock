@@ -74,12 +74,12 @@ export function SettingsRoot({ children }: { children?: ReactNode }) {
 
 /**
  * First launch (03): with no AI provider configured every screen goes to Welcome,
- * and Welcome is only shown while no provider exists.
+ * and Welcome is only shown while no provider exists. D113: "Skip for now" opens QAI without one (manual testing).
  */
 export function FirstLaunchGate() {
   const { settings } = useGlobalSettings();
   const onWelcome = useLocation().pathname === paths.welcome;
-  const firstLaunch = settings.providers.length === 0;
+  const firstLaunch = settings.providers.length === 0 && !settings.setupSkipped;
   if (firstLaunch && !onWelcome) return <Navigate to={to.welcome()} replace />;
   if (!firstLaunch && onWelcome) return <Navigate to={to.projects()} replace />;
   return <Outlet />;

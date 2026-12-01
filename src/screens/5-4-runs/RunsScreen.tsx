@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, History, ListChecks, Play } from 'lucide-react';
+import { ArrowRight, Eye, Hand, History, ListChecks, Play } from 'lucide-react';
 import { listResults, listRuns, listLibraryTests, resumeRun, subscribeRun } from '@/data/api';
 import type { ID, Result, Run } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
@@ -124,6 +124,13 @@ export function RunsScreen() {
                     <Td className="whitespace-nowrap text-text-muted">{formatStarted(run.startedAt)}</Td>
                     <Td>
                       {scopeWithCount(run.scopeLabel, run.progress.total)}
+                      {run.manual && (
+                        // D113: which runs a person tested.
+                        <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-label font-normal text-text-muted">
+                          <Hand aria-hidden="true" className="size-3.5" />
+                          Manual
+                        </span>
+                      )}
                     </Td>
                     <Td>{run.environment.name}</Td>
                     <Td className="whitespace-nowrap tabular-nums">{formatDuration(run.durationMs ?? 0)}</Td>
@@ -131,9 +138,15 @@ export function RunsScreen() {
                     <Td className="whitespace-nowrap">
                       <StatusCountsCompact counts={{ ...c, not_run: 0 }} />
                     </Td>
-                    <Td className="whitespace-nowrap text-right tabular-nums">{formatCost(run.cost)}</Td>
+                    <Td className="whitespace-nowrap text-right tabular-nums">{run.manual ? <span aria-label="No cost: manual run">–</span> : formatCost(run.cost)}</Td>
                     <Td className="text-right">
-                      {run.state === 'running' ? (
+                      {run.state === 'running' && run.manual ? (
+                        // D113: a manual run in progress: the tester carries on where they left off.
+                        <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
+                          <Hand aria-hidden="true" />
+                          Continue<span className="sr-only"> testing run #{run.number}</span>
+                        </Link>
+                      ) : run.state === 'running' ? (
                         <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
                           <Eye aria-hidden="true" />
                           Watch<span className="sr-only"> run #{run.number}</span>

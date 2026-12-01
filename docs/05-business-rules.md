@@ -14,7 +14,7 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 ## Failure reason (BR-REASON)
 - **BR-REASON-01** Reasons for `failed`: Product bug · Needs confirmation · Test data problem · Test case unclear · Blocked.
 - **BR-REASON-02** Reasons for `couldnt_complete`: Environment down · QAI or AI service · AI couldn't finish.
-- **BR-REASON-03** Every failed/couldnt_complete result has exactly one reason, set by the system; users cannot edit it (they can override the status).
+- **BR-REASON-03** Every failed/couldnt_complete result has exactly one reason, set by the system; users cannot edit it (they can override the status). Exception (D113): in a manual run the tester picks the reason when recording the result (BR-MANUAL-04).
 - **BR-REASON-04** Each reason has one recommended action (see 04 · F5) shown in the result detail.
 - **BR-REASON-05** Product bug vs Needs confirmation (changed: D28):
   - **Product bug**: the platform is clearly broken (error, crash, missing element, wrong data), **or** a linked document confirms the expectation.
@@ -23,7 +23,7 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-REASON-06** A low-confidence verdict gets a "Low confidence" note and counts as Worth a look [PROPOSAL].
 
 ## Runs (BR-RUN)
-- **BR-RUN-01** A run has exactly one environment, ≥1 browser, one model, a frozen list of tests (with their versions) and creates a new run number. Re-runs always create a new run.
+- **BR-RUN-01** A run has exactly one environment, ≥1 browser, one model, a frozen list of tests (with their versions) and creates a new run number. Re-runs always create a new run. A manual run (D113) has no model or browsers; it has "Tested on" instead (BR-MANUAL-01).
 - **BR-RUN-02** Mode per test: if the test has a valid script and Force AI is off → **Script replay**; otherwise → **AI run** (a test with test data → **Data rows**, BR-DATA). The run dialog shows the mode and the reason for every test before starting ("Valid script from run #9", "No script yet", "Edited after last run (v3), script reset", "Last AI run failed, so no valid script", "Force AI is on"); Force AI for all updates the table at once. Implemented in `src/lib/runPlan.ts` (`planTest`).
 - **BR-RUN-03** AI runs always use Chrome (product behaviour, not configurable). Selected other browsers replay the script once one exists. If the AI run fails, the other browsers are `not_run` for that result. [DEV-CONFIRM same-run replay]
 - **BR-RUN-04** Parallel: if enabled (project default / advanced), tests run in parallel automatically; otherwise they queue.
@@ -38,6 +38,16 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-RUN-13** Browsers per test (D53): a test replays in the run's browsers that it allows (browser preference; none = all). If none is allowed, the test is Not run in this run with the note "No allowed browser selected (test allows …)"; Start run is disabled when no test can run. AI runs still use Chrome (BR-RUN-03).
 - **BR-RUN-14** Skip test (D54): the current test ends at once as Not run with the note "Skipped by user"; the run continues with the next test. There is no Stop test.
 - **BR-RUN-15** Stop run (D55; also from the Overview banner, D67): with confirmation; the run becomes Completed with `stoppedAt` ("Stopped at done/total"), cannot be resumed, and the tests not run yet are Not run (re-run them from the results).
+
+## Manual testing (BR-MANUAL, D113)
+- **BR-MANUAL-01** The run dialog offers **Run with AI | Test manually** (default Run with AI; Test manually when no AI provider exists; a Re-run keeps its run's type). A manual run takes the selection, the environment and **Tested on** (required, free text up to 80 characters: browser, and device if any; the last value is suggested). No model, browsers, visual comparison, Force AI, Advanced or pre-flight check. It gets a run number, a frozen test list and an environment snapshot like any run. One person per run: teammates test their own scope in their own run.
+- **BR-MANUAL-02** A manual run is **In progress** (state running) until **Finish run**; the engine never drives it, and closing QAI never pauses or interrupts it. Finish asks to confirm when tests have no result; those show as Not run ("Not tested").
+- **BR-MANUAL-03** For each test the tester records **Passed · Failed · Couldn't complete** (no other statuses). Failed and Couldn't complete need **Found** (what actually happened) and a reason. The result is stored as a normal result with mode **Manual**: the tester's verdict where an AI result keeps the AI's, who and when (`recordedBy`), no browsers, no cost, the time spent on the test. Until Finish the tester can save a test again (it replaces their result); after Finish results are frozen and change only by override (BR-ACTION-01).
+- **BR-MANUAL-04** Reasons the tester picks: Failed → Product bug, Needs confirmation, Test data problem, Test case unclear, Blocked; Couldn't complete → Environment down. QAI-only reasons (QAI or AI service, AI couldn't finish) are never offered.
+- **BR-MANUAL-05** Marking steps (and test data rows) Passed or Failed is optional. A step marked Failed sets the status to Failed unless Couldn't complete was chosen; Found sits next to that step's Expected. Unmarked steps show "Not marked". Evidence (screenshots or files) and a note are optional.
+- **BR-MANUAL-06** Save and next goes to the next test without a result (wrapping round). The left list shows each test's result so far or "Not tested yet".
+- **BR-MANUAL-07** A manual result counts like any result: latest result, Suites status, pass rate, test history, Known issue (D109). It never records or resets a script, never decides how the next AI run goes (BR-RUN-02), and is never a previous replay for visual comparison. Its bug report uses Tested on instead of browser and viewport, and all steps when no step was marked.
+- **BR-MANUAL-08** QAI works without an AI provider: Welcome › **Skip for now** opens Projects; a new project then has no default model (the first provider added sets it); Run with AI asks for a provider in Global settings.
 
 ## Scripts and versions (BR-SCRIPT, BR-VERSION)
 - **BR-SCRIPT-01** A script is only created from a passing AI run.

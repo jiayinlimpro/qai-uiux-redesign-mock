@@ -85,7 +85,7 @@ function emit(runId: ID, e: EngineEvent): void {
 /** Start the timer while any run is running (also after a reload: the run continues). */
 export function ensureEngine(): void {
   if (timer || typeof setInterval === 'undefined') return;
-  if (!getDb().runs.some((r) => r.state === 'running')) return;
+  if (!getDb().runs.some((r) => r.state === 'running' && !r.manual)) return; // D113: a person drives a manual run
   timer = setInterval(tick, tickMs);
 }
 
@@ -112,7 +112,7 @@ function startTest(run: Run, testId: ID): Active | null {
 }
 
 function tick(): void {
-  const running = getDb().runs.filter((r) => r.state === 'running');
+  const running = getDb().runs.filter((r) => r.state === 'running' && !r.manual);
   if (running.length === 0) {
     if (timer) clearInterval(timer);
     timer = null;
@@ -123,7 +123,7 @@ function tick(): void {
 
 function tickRun(runId: ID): void {
   const run = getDb().runs.find((r) => r.id === runId);
-  if (!run || run.state !== 'running') return;
+  if (!run || run.state !== 'running' || run.manual) return;
   const mem = memory.get(runId) ?? { active: [], beat: 0 };
   memory.set(runId, mem);
   const workers = run.advanced?.parallel ? Math.max(1, run.advanced.workers) : 1; // BR-RUN-04
@@ -220,7 +220,7 @@ function previousResult(testId: ID, runNumber: number): Result | undefined {
   const db = getDb();
   const number = new Map(db.runs.map((r) => [r.id, r.number]));
   return db.results
-    .filter((r) => r.testId === testId && (number.get(r.runId) ?? 0) < runNumber && r.status !== 'not_run')
+    .filter((r) => r.testId === testId && (number.get(r.runId) ?? 0) < runNumber && r.status !== 'not_run' && r.mode !== 'manual')
     .sort((x, y) => (number.get(y.runId) ?? 0) - (number.get(x.runId) ?? 0))[0];
 }
 

@@ -385,7 +385,7 @@ function EditorForm({ test, data, onSuiteCreated }: { test?: TestCase; data: Dat
       )}
       {confirmDialog}
       {/* Save and re-run: the run dialog with this test (5.1). Closing without starting goes to the test. */}
-      {rerun && <RunDialog testIds={[rerun.id]} presetModel={fromRun?.run.model} presetEnvironmentId={fromRun?.run.environmentId} onClose={() => navigate(to.suiteTest(project.id, rerun.id), { state: { flash: `Saved as v${rerun.version}` } })} />}
+      {rerun && <RunDialog testIds={[rerun.id]} presetModel={fromRun?.run.model} presetEnvironmentId={fromRun?.run.environmentId} {...(fromRun?.run.manual ? { presetType: 'manual' as const, presetTestedOn: fromRun.run.manual.testedOn } : {})} onClose={() => navigate(to.suiteTest(project.id, rerun.id), { state: { flash: `Saved as v${rerun.version}` } })} />}
     </form>
     {/* Outside the test form: the dialog has its own form, and its submit must not save the test. */}
     {creatingSuite && (

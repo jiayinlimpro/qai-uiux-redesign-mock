@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CircleAlert, CircleCheck, CircleX, FileCode, LoaderCircle, Play, Sparkles, Table2 } from 'lucide-react';
-import { listSuites, listLibraryTests, planRun, runPreflight, startRun, type PlannedTest } from '@/data/api';
+import { CircleAlert, CircleCheck, CircleX, FileCode, Hand, LoaderCircle, Play, Sparkles, Table2 } from 'lucide-react';
+import { listSuites, listLibraryTests, planRun, runPreflight, startManualRun, startRun, type PlannedTest } from '@/data/api';
 import type { Browser, ID } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Dialog } from '@/components/ui/dialog';
 import { Checkbox, Field, Input, Select } from '@/components/ui/field';
+import { SegmentedControl } from '@/components/ui/segmented';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { errorText } from '@/components/StatusLine';
 import { modelOptions } from '@/components/ProjectModelSelect';
@@ -18,16 +19,41 @@ import { aiStepsWarning, parseRunDefaults, type RunDefaultsForm } from '@/lib/kn
 import { browserLabels, modeLabels } from '@/lib/labels';
 import { scopeLabel, scopeTitle, visualSummary, type PreflightCheck } from '@/lib/runPlan';
 import { plural } from '@/lib/format';
+import { validateTestedOn } from '@/lib/manualRules';
 
 const BROWSERS: Browser[] = ['chrome', 'firefox', 'webkit'];
+export type RunType = 'ai' | 'manual';
+const TESTED_ON_KEY = 'qai.manual.testedOn';
+function lastTestedOn(): string {
+  try {
+    return globalThis.localStorage?.getItem(TESTED_ON_KEY) ?? 'Chrome';
+  } catch {
+    return 'Chrome';
+  }
+}
 const modeChip = { ai: { tone: 'info' as const, label: 'AI run', icon: Sparkles }, script: { tone: 'passed' as const, label: 'Script replay', icon: FileCode }, data_rows: { tone: 'neutral' as const, label: modeLabels.data_rows, icon: Table2 } };
 
 /**
  * 5.1 Run dialog (screens/06-runs.md). Opened from Suites (selection, test Run), Edit test "Save and re-run",
  * Runs "New run" (all tests). Shows how each test will run (BR-RUN-02) before starting. No cost or time estimates (BR-RUN-05).
+ * D113: "Run with AI | Test manually" at the top; a manual run asks only for the environment and what the tester tests on.
  */
-/** presetModel / presetEnvironmentId: prefilled from a result's run (Save and re-run, Re-run with model). */
-export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }: { testIds: ID[]; onClose: () => void; presetModel?: string; presetEnvironmentId?: ID }) {
+/** presetModel / presetEnvironmentId / presetType / presetTestedOn: prefilled from a result's run (Save and re-run, Re-run). */
+export function RunDialog({
+  testIds,
+  onClose,
+  presetModel,
+  presetEnvironmentId,
+  presetType,
+  presetTestedOn,
+}: {
+  testIds: ID[];
+  onClose: () => void;
+  presetModel?: string;
+  presetEnvironmentId?: ID;
+  presetType?: RunType;
+  presetTestedOn?: string;
+}) {
   const project = useProject();
   const { settings } = useGlobalSettings();
   const navigate = useNavigate();
@@ -38,7 +64,12 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
 
   const defaultEnv = project.environments.find((e) => project.platforms.some((a) => a.urls[e.id])) ?? project.environments[0];
   const [environmentId, setEnvironmentId] = useState(presetEnvironmentId && project.environments.some((e) => e.id === presetEnvironmentId) ? presetEnvironmentId : (defaultEnv?.id ?? ''));
-  const [model, setModel] = useState(presetModel ?? project.defaultModel);
+  const noProvider = settings.providers.length === 0;
+  // D113: the same type as the run it came from; without an AI provider, manual.
+  const [type, setType] = useState<RunType>(presetType ?? (noProvider ? 'manual' : 'ai'));
+  const [testedOn, setTestedOn] = useState(presetTestedOn ?? lastTestedOn);
+  const [testedOnTouched, setTestedOnTouched] = useState(false);
+  const [model, setModel] = useState(presetModel || project.defaultModel);
   const [browsers, setBrowsers] = useState<Browser[]>(['chrome']);
   const [forceAi, setForceAi] = useState(false);
   const d = project.settings.runDefaults;
@@ -55,6 +86,12 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
     const label = scopeLabel(testIds, data.data.tests, data.data.suites);
     return scopeTitle(label, testIds.length, data.data.suites.some((s) => s.name === label));
   }, [data, testIds]);
+
+  // A project made without an AI provider has no default model (D113): offer the first model there is.
+  const firstOffered = data.status === 'ready' ? data.data.models[0]?.models[0] : undefined;
+  useEffect(() => {
+    if (!model && firstOffered) setModel(firstOffered);
+  }, [model, firstOffered]);
 
   // Pre-flight results are about the options they ran with; any change asks again.
   useEffect(() => setChecks(null), [environmentId, model, browsers, forceAi]);
@@ -75,7 +112,28 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
   const offered = data.data.models.flatMap((g) => g.models);
   const blocked = checks?.some((c) => c.status === 'block') ?? false;
   const warned = checks?.some((c) => c.status === 'warn') ?? false;
-  const canStart = browsers.length > 0 && runnable > 0 && parsed.ok && Boolean(model) && phase === 'idle';
+  const canStart = browsers.length > 0 && runnable > 0 && parsed.ok && Boolean(model) && !noProvider && phase === 'idle';
+  const testedOnError = validateTestedOn(testedOn);
+
+  async function startManual() {
+    setTestedOnTouched(true);
+    if (testedOnError) return;
+    setError(null);
+    setPhase('starting');
+    try {
+      const run = await startManualRun({ projectId: project.id, testIds, environmentId, testedOn });
+      try {
+        globalThis.localStorage?.setItem(TESTED_ON_KEY, testedOn.trim()); // the next manual run suggests the same
+      } catch {
+        // storage unavailable: the field starts from Chrome next time
+      }
+      onClose();
+      navigate(to.run(project.id, run.id));
+    } catch (e) {
+      setError(errorText(e));
+      setPhase('idle');
+    }
+  }
 
   async function start(skipChecks: boolean) {
     setError(null);
@@ -109,7 +167,11 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          {warned && !blocked ? (
+          {type === 'manual' ? (
+            <Button icon={Hand} variant="primary" disabled={phase !== 'idle'} onClick={() => void startManual()}>
+              {phase === 'starting' ? 'Starting…' : 'Start testing'}
+            </Button>
+          ) : warned && !blocked ? (
             <Button icon={Play} variant="primary" disabled={!canStart} onClick={() => void start(true)}>
               Start anyway
             </Button>
@@ -123,6 +185,16 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
       }
     >
       <div className="flex flex-col gap-4">
+        <SegmentedControl
+          label="How to test"
+          fill
+          value={type}
+          onChange={setType}
+          options={[
+            { value: 'ai', label: 'Run with AI', icon: Sparkles },
+            { value: 'manual', label: 'Test manually', icon: Hand },
+          ]}
+        />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-label text-text-muted">Scope</p>
@@ -151,6 +223,11 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
               </Select>
             )}
           </Field>
+          {type === 'manual' ? (
+            <Field label="Tested on" hint="Browser, and device if any" error={testedOnTouched ? testedOnError : undefined}>
+              {(p) => <Input {...p} value={testedOn} placeholder="Chrome on Windows" onChange={(e) => setTestedOn(e.target.value)} onBlur={() => setTestedOnTouched(true)} />}
+            </Field>
+          ) : (
           <Field label="AI model">
             {(p) => (
               <Select {...p} value={model} onChange={(e) => setModel(e.target.value)}>
@@ -165,8 +242,22 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
               </Select>
             )}
           </Field>
+          )}
         </div>
 
+        {type === 'manual' ? (
+          <ManualPlan testIds={testIds} tests={tests} />
+        ) : (
+          <>
+        {noProvider && (
+          <p className="rounded-card border border-cc-border bg-cc-fill px-4 py-3 text-cc-text">
+            To run with AI, add an AI provider in{' '}
+            <Link to={to.globalSettings()} className="underline underline-offset-2" onClick={onClose}>
+              Global settings
+            </Link>
+            . You can test manually without one.
+          </p>
+        )}
         <fieldset>
           <legend className="mb-2 text-label text-text-muted">Browsers (replays)</legend>
           <div className="flex flex-wrap gap-5">
@@ -302,6 +393,8 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
             </p>
           )}
         </section>
+          </>
+        )}
         {error && (
           <p role="alert" className="text-failed-text">
             Couldn't start the run: {error}
@@ -309,5 +402,29 @@ export function RunDialog({ testIds, onClose, presetModel, presetEnvironmentId }
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** D113: a manual run lists its tests; the tester records each result on the next screen. */
+function ManualPlan({ testIds, tests }: { testIds: ID[]; tests: Map<ID, { testId: string; title: string }> }) {
+  return (
+    <section aria-labelledby="manual-heading" className="rounded-card border border-border">
+      <div className="px-4 py-3">
+        <h3 id="manual-heading" className="font-semibold">
+          {plural(testIds.length, 'test')} to test
+        </h3>
+        <p className="text-label font-normal text-text-muted">You record each result. The next screen shows each test's steps and the environment's addresses and accounts.</p>
+      </div>
+      <ul className="max-h-72 overflow-auto border-t border-border">
+        {testIds.map((id) => {
+          const t = tests.get(id);
+          return (
+            <li key={id} className="border-t border-border px-4 py-2 first:border-t-0">
+              <span className="font-mono text-label">{t?.testId}</span> {t?.title}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

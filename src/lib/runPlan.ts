@@ -8,7 +8,7 @@ import { modeFor } from './runRules';
 
 export interface TestPlan {
   testId: ID;
-  mode: Mode;
+  mode: Exclude<Mode, 'manual'>;
   /** Why this mode, in plain words (BR-RUN-02). */
   reason: string;
   /** Browsers this test runs in: the dialog's browsers that the test allows (D53). Empty → Not run. */
