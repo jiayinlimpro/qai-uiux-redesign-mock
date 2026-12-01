@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, CircleStop, Coins, Globe, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CircleStop, Coins, Globe, Hand, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
 import { fetchRunScreenshots, listKnowledge, listLatestResults, listResults, listRunUploads, listRuns, listSuites, listLibraryTests } from '@/data/api';
 import { RunUploadState } from '@/components/RunUploadState';
 import type { Browser, ID, Run } from '@/data/types';
@@ -152,11 +152,18 @@ export function RunResultsScreen({ run }: { run: Run }) {
             <Meta icon={Layers}>{run.scopeLabel}</Meta>
             <Meta icon={Server}>{run.environment.name}</Meta>
             {/* D85: the run's browsers; result rows mark browsers only where they disagree. */}
-            <Meta icon={Globe}>{run.browsers.map((b) => browserLabels[b]).join(' · ')}</Meta>
+            {run.manual ? (
+              // D113: a manual run: what the tester used; no AI cost.
+              <Meta icon={Hand}>Tested manually on {run.manual.testedOn}</Meta>
+            ) : (
+              <Meta icon={Globe}>{run.browsers.map((b) => browserLabels[b]).join(' · ')}</Meta>
+            )}
             <Meta icon={CalendarDays}>{formatStarted(run.startedAt)}</Meta>
-            <Meta icon={Coins}>
-              <span className="tabular-nums">{formatCost(run.cost)}</span>
-            </Meta>
+            {!run.manual && (
+              <Meta icon={Coins}>
+                <span className="tabular-nums">{formatCost(run.cost)}</span>
+              </Meta>
+            )}
             {run.stoppedAt && (
               <Meta icon={CircleStop}>
                 Stopped at {run.stoppedAt.done}/{run.stoppedAt.total}
@@ -182,6 +189,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
               selectedKey={selectedKey}
               rowLink={(key) => to.run(project.id, run.id, key)}
               models={d.models}
+              manual={Boolean(run.manual)}
               actions={{
                 rerun: (picked) => rerun(picked),
                 rerunWithModel: (picked, model) => rerun(picked, model),
@@ -227,7 +235,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
         />
       </div>
 
-      {dialog?.kind === 'rerun' && <RunDialog testIds={dialog.testIds} presetEnvironmentId={run.environmentId} presetModel={dialog.model ?? run.model} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'rerun' && <RunDialog testIds={dialog.testIds} presetEnvironmentId={run.environmentId} presetModel={dialog.model ?? run.model} presetType={run.manual && !dialog.model ? 'manual' : 'ai'} {...(run.manual ? { presetTestedOn: run.manual.testedOn } : {})} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'bugReport' && <BugReportDialog items={dialog.items} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'knownIssue' && (
         <KnownIssueDialog

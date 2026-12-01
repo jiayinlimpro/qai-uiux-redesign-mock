@@ -42,6 +42,7 @@ export function ResultsList({
   rowLink,
   models,
   actions,
+  manual,
 }: {
   rows: ResultRow[];
   shown: ResultRow[];
@@ -53,6 +54,8 @@ export function ResultsList({
   rowLink: (key: string) => string;
   models: string[];
   actions?: BulkActions;
+  /** D113: a manual run: every result is Manual, so the Mode filter and Worth a look (AI only) are left out. */
+  manual?: boolean;
 }) {
   const groups = reasonGroups(filters.status);
   const counts = reasonCounts(rows, filters);
@@ -101,12 +104,15 @@ export function ResultsList({
               <option value="none">None for {statusLabels[filters.status as 'passed' | 'not_run']}</option>
             </FilterSelect>
           )}
+          {!manual && (
           <SegmentedControl
             label="Mode"
             value={filters.mode}
             onChange={(mode) => setFilters({ ...filters, mode })}
             options={MODES.map((m) => ({ value: m, label: m === 'all' ? 'All' : modeLabels[m] }))}
           />
+          )}
+          {!manual && (
           <button
             type="button"
             aria-pressed={filters.worthALook}
@@ -120,6 +126,7 @@ export function ResultsList({
             Worth a look
             <Chip className="h-[18px] px-1.5 text-[11px]">Proposal</Chip>
           </button>
+          )}
           {hasActiveResultFilters(filters) && (
             <Button size="sm" variant="ghost" icon={X} onClick={() => setFilters(NO_RESULT_FILTERS)}>
               Clear filters

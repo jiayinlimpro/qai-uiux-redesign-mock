@@ -27,7 +27,7 @@ import type {
   TestData,
 } from './types';
 import { currentUserName, currentUserRunCode, delay, getDb, mutate, mutateWorld, replaceDb } from './mock/store';
-import { pushDecisions } from './mock/syncEngine';
+import { pushDecisions, uploadRun } from './mock/syncEngine';
 import { createSeed, type MockDb } from './mock/seed';
 import { copyName, isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
 import { canRemoveProvider, projectsToSwitch } from '@/lib/providers';
@@ -45,6 +45,7 @@ import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canCarryKnownIssue, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
 import { latestResultsByStart, runName, toSettingsContent } from '@/lib/syncRules';
 import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
+import { buildManualResult, nextUntested, validateManualResult, validateTestedOn, type ManualResultInput } from '@/lib/manualRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
 export type { BugReport };
 export * from './cloud';
@@ -150,6 +151,7 @@ export interface ResultFilters {
   worthALook?: boolean;
 }
 export type { OverrideInput } from '@/lib/resultRules';
+export type { ManualResultInput, ManualStatus } from '@/lib/manualRules';
 export interface KnownIssueInput { note?: string; ticketRef?: string }
 /** Live run events: progress (the run), narration (what the AI is doing now, 5.2), result (a test finished). */
 export type RunEvent = EngineEvent;
@@ -177,6 +179,7 @@ export async function saveGlobalSettings(settings: GlobalSettings, secrets: { ty
         costSaving: { ...settings.costSaving, hasKey },
         theme: settings.theme,
         developerMode: settings.developerMode,
+        ...(settings.setupSkipped || db.globalSettings.setupSkipped ? { setupSkipped: true } : {}), // D113
       };
       return db.globalSettings;
     }),
@@ -197,6 +200,8 @@ export async function saveProvider(input: ProviderInput, secrets: ProviderSecret
       db.globalSettings.providers = existing
         ? db.globalSettings.providers.map((p) => (p.id === provider.id ? provider : p))
         : [...db.globalSettings.providers, provider];
+      // D113: a project made without an AI provider has no default model yet; it takes this provider's.
+      for (const p of db.projects) if (!p.defaultModel) p.defaultModel = provider.defaultModel;
       return provider;
     }),
   );
@@ -1069,6 +1074,102 @@ export async function startRun(options: RunOptions): Promise<Run> {
   });
   engine.ensureEngine();
   return structuredClone(run);
+}
+/**
+ * D113 (BR-MANUAL-01/02): starts a manual run: a new run number, frozen test list and environment snapshot like any run,
+ * no model or browsers; "Tested on" is what the tester uses. In progress ('running') until finishManualRun; the engine never
+ * drives it, and closing QAI never interrupts it.
+ */
+/** D101: send a manual run's progress to QAI Cloud (a project that is not connected does nothing). */
+function uploadManual(runId: ID): void {
+  mutateWorld((w) => uploadRun(w, w.currentUserId, runId, new Date().toISOString()));
+}
+export async function startManualRun(options: { projectId: ID; testIds: ID[]; environmentId: ID; testedOn: string }): Promise<Run> {
+  await delay();
+  const started = structuredClone(
+    mutate((db) => {
+      const project = find(db.projects, options.projectId, 'Project');
+      if (options.testIds.length === 0) throw new Error('Select at least one test.');
+      const testedOnError = validateTestedOn(options.testedOn);
+      if (testedOnError) throw new Error(testedOnError);
+      const tests = libraryOf(db, options.projectId);
+      for (const id of options.testIds) if (!tests.some((t) => t.id === id)) throw new NotFoundError('Test', id);
+      const suites = db.suites.filter((x) => x.projectId === options.projectId);
+      const r: Run = {
+        id: newId('run'),
+        projectId: options.projectId,
+        number: db.runs.filter((x) => x.projectId === options.projectId).reduce((n, x) => Math.max(n, x.number), 0) + 1,
+        environmentId: options.environmentId,
+        browsers: [],
+        viewport: { width: 1920, height: 1080 },
+        environment: snapshotEnvironment(project, options.environmentId),
+        model: '',
+        forceAi: false,
+        state: 'running',
+        scopeLabel: scopeLabel(options.testIds, tests, suites),
+        testIds: [...options.testIds],
+        progress: { done: 0, total: options.testIds.length, currentTestId: options.testIds[0]! },
+        manual: { testedOn: options.testedOn.trim() },
+        ranBy: currentUserName(),
+        ...(project.cloud ? { runCode: currentUserRunCode() } : {}), // D105
+        startedAt: new Date().toISOString(),
+        durationMs: 0,
+        cost: 0,
+      };
+      db.runs.push(r);
+      return r;
+    }),
+  );
+  uploadManual(started.id); // D101: a manual run uploads as it goes, like any run
+  return started;
+}
+/**
+ * D113 (BR-MANUAL-03..05): records the tester's result for one test of a manual run that is in progress. Saving again
+ * before Finish replaces it (the tester is still testing); after Finish results are frozen and change only by override.
+ */
+export async function saveManualResult(runId: ID, testId: ID, input: ManualResultInput): Promise<Result> {
+  await delay();
+  const saved = structuredClone(
+    mutate((db) => {
+      const run = find(db.runs, runId, 'Run');
+      if (!run.manual) throw new Error('This run is not a manual run.');
+      if (run.state !== 'running') throw new Error('This run is finished. Results can only be overridden now.');
+      if (!run.testIds.includes(testId)) throw new NotFoundError('Test', testId);
+      const errors = validateManualResult(input);
+      if (errors.found || errors.reason) throw new Error(errors.found ?? errors.reason);
+      const test = findLibraryTest(db, testId);
+      const existing = db.results.find((r) => r.runId === runId && r.testId === testId);
+      const result = buildManualResult(run, test, input, currentUserName(), new Date().toISOString(), existing?.id);
+      db.results = existing ? db.results.map((r) => (r === existing ? result : r)) : [...db.results, result];
+      const tested = new Set(db.results.filter((r) => r.runId === runId).map((r) => r.testId));
+      run.progress.done = tested.size;
+      const next = nextUntested(run.testIds, tested, testId);
+      if (next) run.progress.currentTestId = next;
+      else delete run.progress.currentTestId;
+      run.durationMs = db.results.filter((r) => r.runId === runId).reduce((n, r) => n + r.durationMs, 0);
+      return result;
+    }),
+  );
+  uploadManual(saved.runId); // D101: a manual run uploads as it goes, like any run
+  return saved;
+}
+/** D113 (BR-MANUAL-06): Finish: the run is Completed; tests without a result are Not run ("Not tested"). */
+export async function finishManualRun(runId: ID): Promise<Run> {
+  await delay();
+  const finished = structuredClone(
+    mutate((db) => {
+      const run = find(db.runs, runId, 'Run');
+      if (!run.manual) throw new Error('This run is not a manual run.');
+      if (run.state === 'running') {
+        run.state = 'completed';
+        run.finishedAt = new Date().toISOString();
+        delete run.progress.currentTestId;
+      }
+      return run;
+    }),
+  );
+  uploadManual(finished.id); // D101: a manual run uploads as it goes, like any run
+  return finished;
 }
 export async function pauseRun(runId: ID): Promise<Run> {
   await delay();

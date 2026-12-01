@@ -59,6 +59,9 @@ export function ProjectModelSelect({ label, hint, value, onChange, disabled }: P
           </Select>
         )}
       </Field>
+      {groups.status === 'ready' && groups.data.length === 0 && (
+        <p className="text-label font-normal text-text-muted">No AI provider yet: add one in Global settings to choose a model. Manual testing works without one.</p>
+      )}
       {groups.status === 'error' && (
         <Button size="sm" className="self-start" onClick={groups.retry}>
           Retry<span className="sr-only"> loading the model list</span>

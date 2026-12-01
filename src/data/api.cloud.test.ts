@@ -198,6 +198,20 @@ describe('project settings: shared or this computer only (D104)', () => {
   });
 });
 
+describe('manual runs in a connected project (D113, D101, D105)', () => {
+  it('a manual run has the run code, uploads as results are saved, and reaches QAI Cloud finished', async () => {
+    const run = await api.startManualRun({ projectId: QC, testIds: ['t-cnt-01', 't-cnt-02'], environmentId: 'env-uat', testedOn: 'Safari on iPhone 15' });
+    expect(run).toMatchObject({ ranBy: 'Sam Tan', runCode: 'ST' });
+    const inCloud = () => getWorld().cloud.runs.find((r) => r.id === run.id);
+    expect(inCloud()).toMatchObject({ state: 'running', manual: { testedOn: 'Safari on iPhone 15' } });
+    await api.saveManualResult(run.id, 't-cnt-01', { status: 'failed', reason: 'product_bug', found: 'No error shown', durationMs: 1 });
+    expect(getWorld().cloud.results.find((r) => r.runId === run.id)).toMatchObject({ mode: 'manual', recordedBy: { by: 'Sam Tan' } });
+    expect(inCloud()!.progress.done).toBe(1);
+    await api.finishManualRun(run.id);
+    expect(inCloud()!.state).toBe('completed');
+  });
+});
+
 describe('result decisions follow their result (BR-SYNC-19, D99, D101)', () => {
   const failedTeammateResult = async () => {
     const runs = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt && r.state === 'completed');

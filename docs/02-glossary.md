@@ -19,11 +19,14 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **AI run** | A test execution performed by the AI agent (always in Chrome). Records a script if it passes. | Mode label: "AI". |
 | **Script replay** | A test execution that replays the recorded script, no AI. Any selected browser. | Mode label: "Script". |
 | **Data rows** | Execution of a test once per test-data row (row 1 by AI if no script, others replayed). | Mode label: "Data rows". |
+| **Manual run** | A run in which a person tests each test and records its result (Test manually in the run dialog). In progress until Finish run. | Mode label of its results: "Manual". D113, BR-MANUAL. |
+| **Tested on** | What the tester used in a manual run: browser, and device if any (free text). | Shown instead of browsers. |
+| **Tester's verdict** | The status a tester recorded in a manual run, with who and when. Shown where an AI result shows the **AI verdict**. | An override keeps it, like the AI verdict. |
 | **Run** | One execution of a selection of test cases, in one environment, with chosen browsers and model. Numbered (#12); in a connected project named with the person's **run code** ("Run ST-12", D105). | States: Running, Paused, Interrupted, Completed. |
 | **Run code** | A person's short prefix for run names in connected projects (their initials: ST, AR; ST2 when taken). Shown in QAI Cloud › Users (D105). | |
 | **Result** | The outcome of one test case in one run. Has a status, optional failure reason, evidence, cost. | Multi-browser and data rows roll up into one result. |
 | **Status** | Passed · Failed · Couldn't complete · Not run. | See BR-STATUS. |
-| **Failure reason** | Why a result failed or couldn't complete. Set by the system. | See BR-REASON. Users cannot edit it. |
+| **Failure reason** | Why a result failed or couldn't complete. Set by the system; in a manual run, by the tester (D113). | See BR-REASON. Users cannot edit it afterwards. |
 | **Override** | A user's manual change of a result's status, with a mandatory reason and proof (a file, a link, or both, D99). The AI verdict is kept. | Shown as "Overridden" with an override card. |
 | **Result decision** | A person's decision on a result: an **Override**, **Looks fine** (and its Undo) on a visual change, or a **Known issue** saved on the result when marked from it (D112). Stored with who and when; follows its result to every computer and QAI Cloud (BR-SYNC-19, D99). | Never changes the evidence. |
 | **Known issue** | A user mark on a test: failing for a known, reported reason (note, ticket). A failed or couldn't-complete result shows it only when the mark is saved on that result: it failed while the test was marked (D109), or someone marked it from that result (D112). A pass never shows it. | Still runs and is recorded; status unchanged. Not the same as *mute* (Allure TestOps: failures not counted), *flaky* (Cypress Cloud: passes and fails on the same code) or *mask* (visual tools; ours is **Ignore area**). |

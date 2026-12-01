@@ -52,7 +52,7 @@ export const notRunKey = (testId: ID) => `not-run:${testId}`;
  * is Not run. Names follow BR-TEST-06 / D46 (current ID + title; the snapshot once the test is deleted).
  */
 export function buildResultRows(
-  run: Pick<Run, 'testIds' | 'stoppedAt'>,
+  run: Pick<Run, 'testIds' | 'stoppedAt' | 'manual'>,
   results: Result[],
   tests: Pick<TestCase, 'id' | 'testId' | 'title' | 'suiteId'>[],
   suites: Pick<Suite, 'id' | 'name'>[],
@@ -73,11 +73,11 @@ export function buildResultRows(
       ...(r?.reason ? { reason: r.reason } : {}),
       ...(r ? { mode: r.mode } : {}),
       suiteName: t ? suiteName(t) : '',
-      cost: r ? r.cost : null,
+      cost: r && r.mode !== 'manual' ? r.cost : null, // D113: a manual result has no AI cost
       ...(r?.flags.worthALook ? { worthALook: r.flags.worthALook } : {}),
       knownIssue: Boolean(resultKnownIssue(r)),
       overridden: Boolean(r?.overrides?.length),
-      ...(r?.note ? { note: r.note } : !r && run.stoppedAt ? { note: 'The run was stopped before this test' } : {}),
+      ...(r?.note ? { note: r.note } : !r && run.manual ? { note: 'Not tested' } : !r && run.stoppedAt ? { note: 'The run was stopped before this test' } : {}),
     };
   });
 }
@@ -172,7 +172,10 @@ export const reasonGuidance: Record<Reason, { explanation: string; action: strin
   ai_couldnt_finish: { explanation: 'The AI ran out of steps or could not reach a verdict.', action: 'Filter this reason, select all shown and use Re-run with model….' },
 };
 
-/** "Failed at step 2 of 3: <step>" for the failure summary card; null when there is no failure evidence. */
+/**
+ * "Failed at step 2 of 3: <step>" for the failure summary card; null when there is no failure evidence. D113: a manual
+ * result with no step marked (stepIndex 0) reads "Failed" alone.
+ */
 export function failureHeadline(result: Pick<Result, 'aiVerdict' | 'failure' | 'steps'>): string | null {
   const point = failurePoint(result);
   if (!point) return null;
@@ -184,8 +187,12 @@ export function failureHeadline(result: Pick<Result, 'aiVerdict' | 'failure' | '
 export function failurePoint(result: Pick<Result, 'aiVerdict' | 'failure' | 'steps'>): string | null {
   if (!result.failure || (result.aiVerdict.status !== 'failed' && result.aiVerdict.status !== 'couldnt_complete')) return null;
   const verb = result.aiVerdict.status === 'failed' ? 'Failed' : "Couldn't complete";
+  if (!result.failure.stepIndex) return verb; // D113: a manual result with no step marked
   return `${verb} at step ${result.failure.stepIndex} of ${result.steps.length}`;
 }
+
+/** D113: whose verdict a result carries: the AI's, or for a manual result the tester's. */
+export const verdictLabel = (r: Pick<Result, 'recordedBy'>) => (r.recordedBy ? "Tester's verdict" : 'AI verdict');
 
 /** The step to expand by default: the failed (or couldn't-complete) step (07-results 6.1). */
 export function defaultExpandedStep(steps: Pick<ResultStep, 'index' | 'status'>[]): number | null {
@@ -631,7 +638,7 @@ export function buildBugReportFor(opts: {
   result: Result;
   test: { testId: string; title: string; expectedResult?: string } ;
   platformName?: string;
-  run: Pick<Run, 'number' | 'environment' | 'viewport' | 'startedAt'>;
+  run: Pick<Run, 'number' | 'environment' | 'viewport' | 'startedAt' | 'manual'>;
   visualStep?: { index: number; previousRunName?: string };
   /** D86: whose evidence the report describes (default: the lead browser, the one the status comes from). */
   browser?: Browser;
@@ -639,11 +646,13 @@ export function buildBugReportFor(opts: {
   const { test, run } = opts;
   const ev = browserEvidence(opts.result, opts.browser);
   const result = { ...opts.result, steps: ev.steps ?? opts.result.steps, failure: ev.failure, reason: ev.reason };
-  const failing = opts.visualStep?.index ?? result.failure?.stepIndex ?? [...result.steps].reverse().find((s) => s.status !== 'not_run')?.index ?? result.steps.length;
+  // A manual failure with no step marked (stepIndex 0, D113) reproduces every step.
+  const failing = opts.visualStep?.index ?? (result.failure?.stepIndex || ([...result.steps].reverse().find((s) => s.status !== 'not_run')?.index ?? result.steps.length));
   const upTo = result.steps.filter((s) => s.index <= failing);
   const step = result.steps.find((s) => s.index === failing);
   const browser = ev.browser;
-  const environment = [run.environment.name, opts.platformName, `${browserLabels[browser]} ${run.viewport.width}×${run.viewport.height}`, `${runName(run)}, ${formatDate(run.startedAt)}`]
+  const target = run.manual ? run.manual.testedOn : `${browserLabels[browser]} ${run.viewport.width}×${run.viewport.height}`; // D113: what the tester used
+  const environment = [run.environment.name, opts.platformName, target, `${runName(run)}, ${formatDate(run.startedAt)}`]
     .filter(Boolean)
     .join(' · ');
   if (opts.visualStep) {

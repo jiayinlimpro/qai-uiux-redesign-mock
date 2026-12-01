@@ -97,7 +97,9 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   runs in a connected project (Uploaded · Uploading screenshots · Waiting to upload), the run's header shows the same, and a
   **"3 to send"** chip in the project's top bar counts library changes not synced yet (opens the Sync review). QAI Cloud ›
   Runs shows a run in progress ("Running 34/83", "Paused at 34/83") and one whose computer stopped reporting for 2 minutes as
-  "Interrupted · last seen 10:42"; the dashboard counts the results that have arrived.
+  "Interrupted · last seen 10:42"; the dashboard counts the results that have arrived. A manual run (D113) uploads the same
+  way but shows "In progress 2/4" until its tester finishes it, never "last seen" (a person testing for hours is normal);
+  QAI Cloud › Runs shows "Manual · <tested on>" instead of browsers and "–" for cost.
 - **Test versions travel with the test**: getting a test sets its version to the cloud's. Keep mine gives it the next number
   above both sides (BR-SYNC-08). Keep mine on a test whose suite the cloud removed brings the suite back too.
 - **After a sync the desktop matches the cloud**: teammates' results come down too, so History, the latest result, statuses and

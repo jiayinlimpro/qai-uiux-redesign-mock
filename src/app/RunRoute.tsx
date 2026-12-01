@@ -5,6 +5,7 @@ import type { Result, Run } from '@/data/types';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { LiveRunScreen } from '@/screens/5-2-live-run/LiveRunScreen';
 import { PausedRunScreen } from '@/screens/5-3-paused-run/PausedRunScreen';
+import { ManualRunScreen } from '@/screens/5-5-manual-run/ManualRunScreen';
 import { RunResultsScreen } from '@/screens/6-1-run-results/RunResultsScreen';
 import { useAsync } from './hooks/useAsync';
 import { useItemCrumb, useProject } from './projectContext';
@@ -19,7 +20,7 @@ export interface LiveState {
 
 /**
  * `/p/:projectId/runs/:runId` shows a different screen by run state (docs/03-navigation.md), and follows live events:
- * Running → 5.2 Live run · Paused/Interrupted → 5.3 · Completed → 6.1 Run results.
+ * Running → 5.2 Live run (a manual run: 5.5 Manual testing, D113) · Paused/Interrupted → 5.3 · Completed → 6.1 Run results.
  */
 export function RunRoute() {
   const project = useProject();
@@ -53,7 +54,7 @@ export function RunRoute() {
   if (!run) return null;
   switch (run.state) {
     case 'running':
-      return <LiveRunScreen run={run} live={state} />;
+      return run.manual ? <ManualRunScreen run={run} onFinished={loaded.retry} /> : <LiveRunScreen run={run} live={state} />;
     case 'paused':
     case 'interrupted':
       return <PausedRunScreen run={run} />;

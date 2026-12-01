@@ -14,6 +14,7 @@ import { LibraryLink } from '@/components/LibraryLockedNote';
 import { runName } from '@/lib/syncRules';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
+import { ManualEvidence } from './ManualEvidence';
 import { TechnicalTab } from './TechnicalTab';
 
 type DetailTab = 'steps' | 'technical';
@@ -82,6 +83,7 @@ export function ResultDetail({
   const runLabel = runName(run);
   const bugReport = !all && Boolean(r && hasBugReport(r));
   const testLink = testHref ?? ((id: string, tab?: 'history') => to.suiteTest(projectId, id, tab));
+  // D113: a manual result's card carries Copy bug report too.
   const failureCard = Boolean(r && r.failure && failureHeadline(r));
 
   return (
@@ -151,7 +153,7 @@ export function ResultDetail({
           })()}
         </p>
         <p className="text-dense text-text-muted">
-          {r ? versionLine(r.testVersion, test?.version ?? null) : `Not run in ${runLabel}`}
+          {r ? versionLine(r.testVersion, test?.version ?? null) : `${run.manual ? 'Not tested' : 'Not run'} in ${runLabel}`}
           {test && (
             <>
               {' · '}
@@ -194,8 +196,10 @@ export function ResultDetail({
 
       {!r ? (
         <p className="rounded-card border border-border bg-surface p-4 text-text-muted">
-          This test did not run in {runLabel}, so there is no evidence.{all ? '' : ' Select it and use Re-run to run it.'}
+          {run.manual ? `This test was not tested in ${runLabel}.${all ? '' : ' Select it and use Re-run to test it.'}` : `This test did not run in ${runLabel}, so there is no evidence.${all ? '' : ' Select it and use Re-run to run it.'}`}
         </p>
+      ) : r.mode === 'manual' ? (
+        <ManualEvidence result={r} run={run} test={test} onCopyBugReport={bugReport ? onCopyBugReport : undefined} />
       ) : (
         <div>
           <Tabs

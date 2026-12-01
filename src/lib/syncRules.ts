@@ -457,9 +457,11 @@ export const LAST_SEEN_LIMIT_MS = 2 * 60_000;
  * "Running 34/83", "Paused at 34/83", "Interrupted at 34/83"; a running or paused run whose computer stopped reporting
  * reads "Interrupted · last seen 10:42". A completed run has no state text (null).
  */
-export function cloudRunState(run: Pick<Run, 'state' | 'progress' | 'lastSeenAt'>, nowMs: number): { text: string; tone: 'running' | 'paused' | 'interrupted' } | null {
+export function cloudRunState(run: Pick<Run, 'state' | 'progress' | 'lastSeenAt' | 'manual'>, nowMs: number): { text: string; tone: 'running' | 'paused' | 'interrupted' } | null {
   if (run.state === 'completed') return null;
   const at = `${run.progress.done}/${run.progress.total}`;
+  // D113: a manual run is In progress until its tester finishes it; a person testing for hours is not "last seen".
+  if (run.manual) return { text: `In progress ${at}`, tone: 'running' };
   if ((run.state === 'running' || run.state === 'paused') && run.lastSeenAt && nowMs - Date.parse(run.lastSeenAt) > LAST_SEEN_LIMIT_MS) {
     return { text: `Interrupted · last seen ${formatClock(run.lastSeenAt)}`, tone: 'interrupted' };
   }

@@ -9,7 +9,7 @@ import { ScreenshotPlaceholder } from '@/components/Screenshot';
 import { ReasonChip, StatusChip } from '@/components/StatusViews';
 import { formatDate, formatFileSize } from '@/lib/format';
 import { statusLabels } from '@/lib/labels';
-import { latestOverride } from '@/lib/resultRules';
+import { latestOverride, verdictLabel } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
 
 const isImage = (o: ResultOverride) => Boolean(o.proofFile?.data && o.proofFile.type.startsWith('image/'));
@@ -41,7 +41,7 @@ export function OverrideCard({
       <div className="flex flex-col gap-3 px-4 py-3">
         <OverrideHeader o={latest} id={`${idPrefix}-override`} aside={newer && <Chip tone="outline">Not the latest result</Chip>} />
         <p className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 text-label text-text-muted">AI verdict</span>
+          <span className="mr-0.5 text-label text-text-muted">{verdictLabel(result)}</span>
           <StatusChip status={result.aiVerdict.status} />
           {result.aiVerdict.reason && <ReasonChip reason={result.aiVerdict.reason} />}
         </p>
@@ -202,15 +202,29 @@ export function ProofViewer({ result, run, runLabel, displayId, override: o, onC
   return (
     <Dialog title={`Proof · ${displayId}`} size="lg" onClose={onClose}>
       <p className="text-label font-normal text-text-muted">
-        Overridden to {statusLabels[o.status]} · {o.by} · {formatDate(o.at)} · AI verdict: {statusLabels[result.aiVerdict.status]}
+        Overridden to {statusLabels[o.status]} · {o.by} · {formatDate(o.at)} · {verdictLabel(result)}: {statusLabels[result.aiVerdict.status]}
       </p>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <figure className="min-w-0">
           <figcaption className="mb-1 text-label">
-            AI saw{step ? ` · step ${step.index}` : ''} · {runLabel}
+            {result.recordedBy ? `Tester's evidence · ${runLabel}` : `AI saw${step ? ` · step ${step.index}` : ''} · ${runLabel}`}
           </figcaption>
-          <ScreenshotPlaceholder caption={`Screenshot · ${runLabel} · ${run.environment.name}${step ? ` · step ${step.index}` : ''}`} />
-          {step && <p className="mt-2 text-dense">{step.text}</p>}
+          {result.recordedBy ? (
+            // D113: a manual result shows the tester's first image, if any.
+            (() => {
+              const img = result.evidence?.find((e) => e.data && e.type.startsWith('image/'));
+              return img ? (
+                <div className="flex aspect-video items-center justify-center overflow-hidden rounded-control border border-border bg-bg">
+                  <img src={img.data} alt={`Tester's evidence: ${img.name}`} className="max-h-full max-w-full object-contain" />
+                </div>
+              ) : (
+                <p className="flex aspect-video items-center justify-center rounded-control border border-dashed border-border text-text-muted">No screenshot added</p>
+              );
+            })()
+          ) : (
+            <ScreenshotPlaceholder caption={`Screenshot · ${runLabel} · ${run.environment.name}${step ? ` · step ${step.index}` : ''}`} />
+          )}
+          {step && (!result.recordedBy || step.index === result.failure?.stepIndex) && <p className="mt-2 text-dense">{step.text}</p>}
           {result.failure && (
             <dl className="mt-2 grid gap-1 text-dense">
               <div>

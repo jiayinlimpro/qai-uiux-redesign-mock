@@ -8,6 +8,7 @@ Kept for later, after the core is stable. Do not add UI for these unless marked 
 | AI explore improvements | Environment selector; working state with Stop and progress; plan checklist before creating tests, with "View plan" on the plan card (Sprint 3 item 3-03); guided next-step buttons; header cleanup; top-bar background progress |
 | Contextual AI entry points | "Explore this suite", "Plan tests from this document", "Draft steps with AI", side panel assistant, Ctrl+K |
 | First-run review mode | Dedicated review beyond the Worth-a-look filter |
+| Manual testing extras (D113) | Assigning a run's tests to people; pasting a screenshot from the clipboard into evidence; a per-test "manual only" setting. Mixed runs (AI and manual in one run) were rejected, not parked |
 | More filters | Suite, source, overridden, known issue, browser; multi-select |
 | Overview metrics | On the desktop Overview: pass-rate trend per run, coverage per suite, slowest tests. (The latest-status pass-rate donut and status-by-suite bars are built, D77. A weekly pass-rate trend is built in QAI Cloud's Dashboard, D93.) |
 | More on the QAI Cloud Dashboard | A cross-project dashboard (built in D93, removed in D94), AI cost and AI vs script share, export / PDF, scheduled email summaries, custom widgets, a period filter. Not planned: per-person statistics or rankings (BR-DASH-09) |

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Ban, Bot, Bug, CircleHelp, CloudOff, Database, FileCode, FileQuestion, Globe, ServerCrash, Sparkles, Table2, type LucideIcon } from 'lucide-react';
+import { Ban, Bot, Bug, CircleHelp, CloudOff, Database, FileCode, FileQuestion, Globe, Hand, ServerCrash, Sparkles, Table2, type LucideIcon } from 'lucide-react';
 import type { Browser, CcReason, FailReason, Mode, Status } from '@/data/types';
 import { Chip, type ChipTone } from '@/components/ui/chip';
 import { browserLabels, modeLabels, reasonLabels, statusLabels } from '@/lib/labels';
@@ -50,7 +50,7 @@ export function ReasonChip({ reason }: { reason: FailReason | CcReason }) {
   return <Chip icon={reasonIcons[reason]}>{reasonLabels[reason]}</Chip>;
 }
 
-const modeIcons: Record<Mode, LucideIcon> = { ai: Sparkles, script: FileCode, data_rows: Table2 };
+const modeIcons: Record<Mode, LucideIcon> = { ai: Sparkles, script: FileCode, data_rows: Table2, manual: Hand };
 
 export function ModeChip({ mode }: { mode: Mode }) {
   return <Chip icon={modeIcons[mode]}>{modeLabels[mode]}</Chip>;

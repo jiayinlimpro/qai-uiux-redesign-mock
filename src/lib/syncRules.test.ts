@@ -201,6 +201,8 @@ describe('results and runs (BR-SYNC-08…11)', () => {
     expect(cloudRunState({ state: 'paused', progress: p, lastSeenAt: '2026-11-30T09:59:30Z' }, now)).toEqual({ text: 'Paused at 34/83', tone: 'paused' });
     expect(cloudRunState({ state: 'running', progress: p, lastSeenAt: '2026-11-30T09:50:00Z' }, now)!.text).toMatch(/^Interrupted · last seen /);
     expect(cloudRunState({ state: 'interrupted', progress: p }, now)).toEqual({ text: 'Interrupted at 34/83', tone: 'interrupted' });
+    // D113: a manual run is In progress until finished, even hours after its last report.
+    expect(cloudRunState({ state: 'running', progress: p, lastSeenAt: '2026-11-30T06:00:00Z', manual: { testedOn: 'Chrome' } }, now)).toEqual({ text: 'In progress 34/83', tone: 'running' });
   });
   it('a new person gets their initials as run code, numbered when taken (D105)', () => {
     expect(runCodeFor('Sam Tan', [])).toBe('ST');

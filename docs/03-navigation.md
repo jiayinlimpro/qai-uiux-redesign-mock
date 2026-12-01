@@ -80,6 +80,7 @@ A website in the real product; here routes under `/cloud` in the same app, reach
 | 5.1 | Run dialog | modal, opened from many places | screens/06-runs.md |
 | 5.2 | Live run | `/p/:projectId/runs/:runId` (state Running) | screens/06-runs.md |
 | 5.3 | Paused / interrupted run | same route (state Paused/Interrupted) | screens/06-runs.md |
+| 5.5 | Manual testing | same route (a manual run, state Running = In progress; D113) | screens/06-runs.md |
 | 5.4 | Runs list | `/p/:projectId/runs` | screens/06-runs.md |
 | 6.1 | Run results + result detail | `/p/:projectId/runs/:runId` (Completed), `?result=:resultId` | screens/07-results.md |
 | 6.2 | Visual compare (overlay) | modal | screens/07-results.md |
@@ -97,7 +98,7 @@ A website in the real product; here routes under `/cloud` in the same app, reach
 | C.3 | QAI Cloud › Members | `/cloud/p/:cloudProjectId/members` | 16-cloud.md |
 | C.4 | QAI Cloud › Users (Workspace admins) | `/cloud/users` | 16-cloud.md |
 
-**First launch**: if no AI provider is configured → `/welcome`, then `/projects`.
+**First launch**: if no AI provider is configured → `/welcome`, then `/projects`. D113: Skip for now on Welcome also goes to `/projects` and Welcome is not shown again.
 **Startup with an interrupted run**: Overview shows the resume banner (no forced dialog).
 
 ## Key cross-links (must work)

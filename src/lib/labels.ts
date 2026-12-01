@@ -28,8 +28,8 @@ export const reasonLabels: Record<FailReason | CcReason, string> = {
   ai_couldnt_finish: "AI couldn't finish",
 };
 
-/** Mode labels (glossary): AI · Script · Data rows. */
-export const modeLabels: Record<Mode, string> = { ai: 'AI', script: 'Script', data_rows: 'Data rows' };
+/** Mode labels (glossary): AI · Script · Data rows · Manual (D113). */
+export const modeLabels: Record<Mode, string> = { ai: 'AI', script: 'Script', data_rows: 'Data rows', manual: 'Manual' };
 
 /** BR-STATUS-03: WebKit is labelled "Safari (WebKit)". */
 export const browserLabels: Record<Browser, string> = { chrome: 'Chrome', firefox: 'Firefox', webkit: 'Safari (WebKit)' };

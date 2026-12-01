@@ -101,7 +101,7 @@ export function CloudRunsScreen() {
                       <Td className="whitespace-nowrap">{run.ranBy ?? 'Someone'}</Td>
                       <Td className="min-w-[11rem]">{scopeWithCount(run.scopeLabel, run.progress.total)}</Td>
                       <Td>{run.environment.name}</Td>
-                      <Td className="whitespace-nowrap">{run.browsers.map((b) => browserLabels[b]).join(', ')}</Td>
+                      <Td className="whitespace-nowrap">{run.manual ? `Manual · ${run.manual.testedOn}` : run.browsers.map((b) => browserLabels[b]).join(', ')}</Td>
                       <Td className="whitespace-nowrap tabular-nums">{formatDuration(run.durationMs ?? 0)}</Td>
                       <Td className="whitespace-nowrap">
                         <StatusCountsCompact counts={{ ...counts, not_run: 0 }} />
@@ -111,7 +111,7 @@ export function CloudRunsScreen() {
                           return st ? <span className={`block text-label font-normal ${st.tone === 'running' ? 'text-accent' : 'text-cc-text'}`}>{st.text}</span> : null;
                         })()}
                       </Td>
-                      <Td className="whitespace-nowrap text-right tabular-nums">{formatCost(run.cost)}</Td>
+                      <Td className="whitespace-nowrap text-right tabular-nums">{run.manual ? '–' : formatCost(run.cost)}</Td>
                       <Td className="text-right">
                         <Link to={to.cloudRun(view.project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
                           Open<span className="sr-only"> {runName(run)}</span>
@@ -204,11 +204,13 @@ export function CloudRunScreen() {
             <Meta icon={UserRound}>Ran by {run.ranBy ?? 'someone'}</Meta>
             <Meta icon={Layers}>{run.scopeLabel}</Meta>
             <Meta icon={Server}>{run.environment.name}</Meta>
-            <Meta icon={Globe}>{run.browsers.map((b) => browserLabels[b]).join(' · ')}</Meta>
+            <Meta icon={Globe}>{run.manual ? `Tested manually on ${run.manual.testedOn}` : run.browsers.map((b) => browserLabels[b]).join(' · ')}</Meta>
             <Meta icon={CalendarDays}>{formatStarted(run.startedAt)}</Meta>
-            <Meta icon={Coins}>
-              <span className="tabular-nums">{formatCost(run.cost)}</span>
-            </Meta>
+            {!run.manual && (
+              <Meta icon={Coins}>
+                <span className="tabular-nums">{formatCost(run.cost)}</span>
+              </Meta>
+            )}
             {run.stoppedAt && (
               <Meta icon={CircleStop}>
                 Stopped at {run.stoppedAt.done}/{run.stoppedAt.total}
