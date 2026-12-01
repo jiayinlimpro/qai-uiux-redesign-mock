@@ -128,7 +128,7 @@ type ChatMessage =
 
 ### QAI Cloud and project sync (D91, D95, `16-cloud.md`)
 Additions to the entities above (all optional, so older data stays valid):
-- `Project.cloud?: { cloudProjectId; name; connectedAt }`: connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
+- `Project.cloud?: { cloudProjectId; name; connectedAt; role? }` (role: your project role from the last check, D106): connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
 - `Run.screenshotsAt?: string` (D108, this computer: when a teammate's run's screenshots were downloaded) · `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
 ```ts
 type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
@@ -136,10 +136,10 @@ interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRo
 type ProjectRole = 'admin'|'editor'|'tester'|'viewer';   // D106 (was 'qa' = Editor)
 interface CloudProject { id: ID; name: string; createdAt: string; createdBy: ID; members: { userId: ID; role: ProjectRole }[] }
 type SyncedTest = /* TestCase's synced fields, linkedKnowledge by id */;   // never script (its own item, D98), badges, location
-interface SuiteContent { name: string; idPrefix: string; tests: SyncedTest[] }               // tests sorted by internal id
+interface SuiteContent { name: string; idPrefix: string; tests: SyncedTest[] }               // a suite with its tests as QAI Cloud assembles it for display (D102: not what travels)
 // D95: what a sync carries, item by item
-type SyncKind = 'suite'|'environment'|'platform'|'account'|'knowledge'|'script';   // D98: + script; Not in a suite = suite item 'not-in-a-suite'
-type SyncModule = 'suites'|'environments'|'knowledge'|'scripts';
+type SyncKind = 'suite'|'test'|'environment'|'platform'|'account'|'knowledge'|'script'|'settings';   // D98 script, D102 test (Not in a suite = a test with no suite), D104 settings
+type SyncModule = 'suites'|'environments'|'knowledge'|'scripts'|'settings';
 interface EnvironmentContent { name; order }
 interface PlatformContent { name; urls: Record<environmentId, string | null>; order }
 interface AccountContent { role; platformId; environmentId; username }          // D103: no password; passwords stay on each computer
@@ -150,9 +150,9 @@ type KnowledgeContent = Omit<KnowledgeItem, 'id'|'projectId'>;
 interface ScriptContent { testId; version?; basis /* fingerprint of the BR-SCRIPT-02 fields */; at; by?; fromRunId? }   // D98, BR-SYNC-18
 interface ItemRevision { id; cloudProjectId; kind: SyncKind; itemId; number; sync: number; by: ID; at; deleted?: boolean; content? }
 interface SyncChange { kind; itemId; name; change: 'added'|'changed'|'removed'; revision }
-interface SyncRecord { id; cloudProjectId; number; by: ID; at; note?; changes: SyncChange[]; results: number; decisions?: number }   // "Sync #n"; decisions: result decisions sent (D99)
+interface SyncRecord { id; cloudProjectId; number; by: ID; at; note?; changes: SyncChange[]; results: number; decisions?: number }   // "Sync #n"; results always 0 since D101; decisions: result decisions sent (D99)
 interface SyncItem { key /* "<kind>:<itemId>" */; kind; module; itemId; name; direction: 'send'|'get'|'conflict';
-  change; cloudChange?; cloud?: { by; at; sync } }
+  change; cloudChange?; cloud?: { by; at; sync }; blocked?: boolean }   // blocked: your role can't send it (D106)
 interface ProjectSyncStatus { projectId; cloudProjectId; cloudProjectName; offline; lastCheckedAt?; lastSyncedAt?; canSync;
   items: SyncItem[]; resultsToSend: number; resultsToGet: number;
   decisionsToSend: number; decisionsToGet: number }   // D99: result decisions on results both sides have (BR-SYNC-19)
@@ -220,8 +220,8 @@ fetchRunScreenshots(runId) → boolean   // D108: a teammate's run downloads its
 listRunUploads(projectId) → { runId: 'uploaded'|'uploading'|'waiting' }   // D101: this computer's runs in a connected project
 listSyncStatuses({ refresh? }) → ProjectSyncStatus[]                 // D95: every connected project (Projects); refresh checks the cloud (not offline)
 getSyncStatus(projectId, { refresh? }) → ProjectSyncStatus | null    // BR-SYNC-02/03; null = not connected
-getSyncReview(projectId) → { status, items: SyncReviewItem[], token } // BR-SYNC-06: every item to send / get / in conflict, with its comparison (ItemDiff)
-syncProject(projectId, { resolutions?, note?, token? }) → SyncOutcome  // { sent, got, resultsSent, resultsGot, decisionsSent, decisionsGot, sync? } (D99); BR-SYNC-04/05: one Sync; every conflict needs a resolution; a stale token → SyncChangedError; OfflineError offline
+getSyncReview(projectId) → { status, items: SyncReviewItem[], token } // BR-SYNC-06: every item to send / get / in conflict, with its comparison (ItemDiff); needs: what an item to send can't go without (D114)
+syncProject(projectId, { resolutions?, note?, token?, hold? }) → SyncOutcome  // { sent, got, resultsSent, resultsGot, decisionsSent, decisionsGot, sync?, kept? } (D99); hold: keys of items to send kept here (D114); BR-SYNC-04/05: one Sync; every conflict needs a resolution; a stale token → SyncChangedError; OfflineError offline
 getSyncHistory(cloudProjectId) → SyncHistoryEntry[] · getSyncChange(cloudProjectId, syncNumber, key) → ItemDiff · bringBackVersion(projectId, syncNumber, key)   // BR-SYNC-16
 getCurrentUser() → User                                              // who is using this machine
 listCloudProjects() · getCloudProjectView(cloudProjectId) · getCloudTestHistory(cloudProjectId, testId)   // QAI Cloud, read-only
@@ -229,7 +229,8 @@ getCloudEnvironments(cloudProjectId) · getCloudKnowledge(cloudProjectId)      /
 getProjectDashboard(cloudProjectId, { environment? }) → ProjectDashboard     // D93, BR-DASH: rows per test, tiles, trend, status by suite, stale, activity
 findLocalProject(cloudProjectId) → { projectId, name } | null                 // D92: Open in QAI Desktop
 listWorkspaceUsers · addWorkspaceUser · removeWorkspaceUser · setWorkspaceRole(userId, role)               // Workspace admins (BR-SYNC-15/16, D97)
-createCloudProject · addProjectMember · setProjectMemberRole · removeProjectMember                         // project Admin or Workspace admin
+createCloudProject (as the workspace setting allows, D110) · addProjectMember · setProjectMemberRole · removeProjectMember   // members: project Admin or Workspace admin
+getProjectCreation · setProjectCreation('everyone'|'admins') · createCloudProjectFrom(projectId)             // D110: workspace setting; create from a local project (you become Admin, Sync #1)
 listConnectableCloudProjects · connectProjectToCloud(projectId, cloudProjectId) · getProjectFromCloud(cloudProjectId) · disconnectProject(projectId)   // BR-SYNC-17
 // Prototype only (go with the mock): getPrototypeState · switchUser(userId) · setOffline(on) · applyDemoScenario(n)
 ```

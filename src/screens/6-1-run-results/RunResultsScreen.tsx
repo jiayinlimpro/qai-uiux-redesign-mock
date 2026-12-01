@@ -263,7 +263,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
           onSaved={(r) => {
             setDialog(null);
             data.retry();
-            showToast(`${dialog.row.displayId} overridden to ${statusLabels[r.status]}${project.cloud ? '. Sync to share it with your team.' : ''}`);
+            showToast(`${dialog.row.displayId} overridden to ${statusLabels[r.status]}${project.cloud ? '. Shared with your team.' : ''}`);
           }}
         />
       )}

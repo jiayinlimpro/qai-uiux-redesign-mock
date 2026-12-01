@@ -1254,7 +1254,7 @@ export async function getResult(resultId: ID): Promise<Result> {
 // ---------- result actions ----------
 /**
  * BR-ACTION-01 / BR-STATUS-05: new status with reason + proof (a file, a link, or both, D99); the AI verdict is kept; who
- * and when are stored. Any result on this computer, a teammate's too; it reaches the team with the next sync (BR-SYNC-19).
+ * and when are stored. Any result on this computer, a teammate's too; it goes to the team at once (D101, BR-SYNC-19).
  */
 export async function overrideResult(resultId: ID, input: OverrideInput): Promise<Result> {
   await delay();
