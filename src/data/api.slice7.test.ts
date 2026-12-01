@@ -63,17 +63,21 @@ describe('Known issue on results (BR-ACTION-02, BR-STATUS-06, D116)', () => {
     expect(removed!.knownIssueHistory).toHaveLength(2); // marked, then removed: both kept
   });
   it('the next failure of the test keeps the mark; a pass ends it', async () => {
-    await api.markKnownIssue(['res-12-cnt-04'], { ticketRef: 'BUG-9' });
-    const run = await api.startManualRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-04'], environmentId: 'env-uat', testedOn: 'Chrome' });
-    const fail = await api.saveManualResult(run.id, 't-cnt-04', { status: 'failed', reason: 'product_bug', found: 'Still WhatsApp', durationMs: 1 });
-    expect(fail.knownIssue).toMatchObject({ ticketRef: 'BUG-9', carriedFrom: expect.any(String) });
+    const manual = () => api.startManualRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-04'], environmentId: 'env-uat', testedOn: 'Chrome' });
+    const failOnce = async () => {
+      const run = await manual();
+      const r = await api.saveManualResult(run.id, 't-cnt-04', { status: 'failed', reason: 'product_bug', found: 'WhatsApp link', durationMs: 1 });
+      await api.finishManualRun(run.id);
+      return r;
+    };
+    const first = await failOnce();
+    await api.markKnownIssue([first.id], { ticketRef: 'BUG-9' });
+    const second = await failOnce();
+    expect(second.knownIssue).toMatchObject({ ticketRef: 'BUG-9', carriedFrom: first.id });
+    const run = await manual();
+    await api.saveManualResult(run.id, 't-cnt-04', { status: 'passed', durationMs: 1 });
     await api.finishManualRun(run.id);
-    const run2 = await api.startManualRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-04'], environmentId: 'env-uat', testedOn: 'Chrome' });
-    await api.saveManualResult(run2.id, 't-cnt-04', { status: 'passed', durationMs: 1 });
-    await api.finishManualRun(run2.id);
-    const run3 = await api.startManualRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-04'], environmentId: 'env-uat', testedOn: 'Chrome' });
-    const again = await api.saveManualResult(run3.id, 't-cnt-04', { status: 'failed', reason: 'product_bug', found: 'Broken again', durationMs: 1 });
-    expect(again.knownIssue).toBeUndefined(); // the pass ended it: a new failure until someone marks it
+    expect((await failOnce()).knownIssue).toBeUndefined(); // the pass ended it: a new failure until someone marks it
   });
 });
 
