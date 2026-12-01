@@ -6,7 +6,7 @@ import {
   freshnessText,
   isStale,
   mixedEnvironmentsNote,
-  recentResultCount,
+  recentlyTested,
   staleBySuite,
   summarize,
   testRows,
@@ -100,9 +100,11 @@ describe('trend and recent results (BR-DASH-07)', () => {
     expect(t[6]!.rate).toBeNull();
     expect(t[5]!.counts).toMatchObject({ passed: 1, failed: 1 }); // 20 days ago: the third week back
   });
-  it('results from runs in the last 7 days', () => {
-    expect(recentResultCount(results, runs, null, NOW)).toBe(3);
-    expect(recentResultCount(results, runs, 'UAT', NOW)).toBe(2);
+  it('tests run in the last 7 days: each test once, however often it ran; only library tests', () => {
+    const ids = tests.map((t) => t.id);
+    expect(recentlyTested(ids, results, runs, null, NOW)).toEqual({ tests: 2, runs: 2 }); // t1 ran twice
+    expect(recentlyTested(ids, results, runs, 'UAT', NOW)).toEqual({ tests: 2, runs: 1 });
+    expect(recentlyTested(['t3'], results, runs, null, NOW)).toEqual({ tests: 1, runs: 1 }); // t1 no longer in the library
   });
 });
 

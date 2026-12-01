@@ -212,8 +212,9 @@ unchanged and local. There is **no cross-project dashboard** (D94: removed; QAI 
   environment name (any case). With All environments and results from more than one environment, a note says a pass in one can
   hide a failure in another (BR-DASH-03).
 - **Five tiles**: Pass rate (BR-STATUS-02, with passed · failed) · Failed (not known issues; "+ 1 known issue") · Couldn't
-  complete ("Not a product failure") · Stale or not run (no result in 14 days, or never run) · Results in the last 7 days.
-  Failed, Couldn't complete and Stale or not run jump to the list behind the number.
+  complete ("Not a product failure") · Not tested in 14 days (no result in 14 days, or never run) · Tests run in the last 7 days (each test once, with the number of
+  runs; D111).
+  Failed, Couldn't complete and Not tested in 14 days jump to the list behind the number.
 - **Pass rate by week**: the last 8 rolling weeks; each test counts once a week (its newest result that week); a week without
   results has no point (gap). Hover a week for its numbers; a table carries them for screen readers (BR-DASH-07).
 - **Status by suite**: the desktop Overview's bars (D77), from the cloud's latest statuses.

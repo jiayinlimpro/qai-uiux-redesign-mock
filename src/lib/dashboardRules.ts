@@ -238,10 +238,22 @@ export function weeklyTrend(testIds: ID[], results: DashResult[], runs: DashRun[
   return out;
 }
 
-/** BR-DASH-07: results whose run started in the last `days` days (in the environment). */
-export function recentResultCount(results: Pick<Result, 'runId'>[], runs: DashRun[], environment: string | null, now: Date, days = 7): number {
+/**
+ * BR-DASH-07: library tests with a result from a run that started in the last `days` days (in the environment), each test
+ * counted once however often it ran, and how many runs those results came from.
+ */
+export function recentlyTested(
+  testIds: ID[],
+  results: Pick<Result, 'runId' | 'testId'>[],
+  runs: DashRun[],
+  environment: string | null,
+  now: Date,
+  days = 7,
+): { tests: number; runs: number } {
+  const library = new Set(testIds);
   const recent = new Set(runsInEnvironment(runs, environment).filter((r) => now.getTime() - new Date(r.startedAt).getTime() <= days * DAY).map((r) => r.id));
-  return results.filter((r) => recent.has(r.runId)).length;
+  const counted = results.filter((r) => recent.has(r.runId) && library.has(r.testId));
+  return { tests: new Set(counted.map((r) => r.testId)).size, runs: new Set(counted.map((r) => r.runId)).size };
 }
 
 // ---------- BR-DASH-09 activity ----------

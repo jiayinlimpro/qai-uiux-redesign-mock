@@ -101,13 +101,18 @@ export function ProjectDashboardScreen() {
         />
         <KpiTile label="Couldn't complete" icon={TriangleAlert} tone="cc" value={s.counts.couldnt_complete} sub="Not a product failure" onClick={() => jump('couldnt_complete')} />
         <KpiTile
-          label="Stale or not run"
+          label="Not tested in 14 days"
           icon={Clock}
           value={s.stale + s.notRun}
           sub={`of ${s.tests} · ${s.stale} stale · ${s.notRun} never run`}
           onClick={() => document.getElementById('not-tested')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
         />
-        <KpiTile label="Results in the last 7 days" icon={History} value={d.recentResults} sub={s.latest ? `Latest ${formatStarted(s.latest.at, now)}` : 'None yet'} />
+        <KpiTile
+          label="Tests run in the last 7 days"
+          icon={History}
+          value={d.recent.tests}
+          sub={d.recent.runs ? `of ${s.tests} · ${plural(d.recent.runs, 'run')}` : `of ${s.tests} · no runs`}
+        />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -498,7 +498,7 @@ describe('dashboards (D93, BR-DASH)', () => {
     expect(d.rows.find((r) => r.test.testId === 'HOME-08')).toMatchObject({ status: 'passed', overridden: true });
     expect(d.rows.find((r) => r.test.testId === 'ABT-03')).toMatchObject({ status: 'failed', stale: true, ranBy: 'Sam Tan' });
     expect(d.trend).toHaveLength(8);
-    expect(d.recentResults).toBe(29 + 15); // Ali's runs 2 and 5 days ago
+    expect(d.recent).toEqual({ tests: 29, runs: 2 }); // Ali's runs 2 and 5 days ago: 29 + 15 results, the 15 Navigation tests in both (BR-DASH-07)
     expect(d.activity[0]).toMatchObject({ kind: 'results', by: 'Ali Rahman', tests: 29 });
     const prod = await api.getProjectDashboard('cp-qcfixer', { environment: 'prod' });
     expect(prod.environment).toBe('Prod');

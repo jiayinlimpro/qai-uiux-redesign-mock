@@ -62,7 +62,7 @@ import { NO_SUITE_ID, NO_SUITE_NAME, itemDiff, itemFields, itemKey, latestResult
 import {
   activityFeed,
   environmentOptions,
-  recentResultCount,
+  recentlyTested,
   staleBySuite,
   summarize,
   testRows,
@@ -579,8 +579,8 @@ export interface ProjectDashboard {
   suites: DashboardSuite[];
   trend: TrendWeek[];
   stale: StaleSuite[];
-  /** Results from runs in the last 7 days. */
-  recentResults: number;
+  /** BR-DASH-07: library tests run in the last 7 days (each once) and the runs they came from. */
+  recent: { tests: number; runs: number };
   activity: ActivityItem[];
   /** When it was computed (Stale and "Today" are relative to it). */
   at: string;
@@ -633,7 +633,13 @@ export async function getProjectDashboard(cloudProjectId: ID, opts: { environmen
       at,
     ),
     stale: staleBySuite(rows, d.suites),
-    recentResults: recentResultCount(d.results, d.runs, environment, at),
+    recent: recentlyTested(
+      d.tests.map((t) => t.id),
+      d.results,
+      d.runs,
+      environment,
+      at,
+    ),
     activity: activityFeed(d.syncs, d.runs, d.results),
     at: at.toISOString(),
   });

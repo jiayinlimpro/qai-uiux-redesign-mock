@@ -39,7 +39,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **Clone** | Copy test case(s): template fields + test data only. | See BR-CLONE. |
 | **QAI Cloud** | The website for creating cloud projects, members and oversight: dashboard and read-only suites, environments, knowledge and Sync history. QAs work in QAI Desktop. | D91, D95, `16-cloud.md`. "QAI Desktop" = the installed app. |
 | **Dashboard** | A cloud project's overview in QAI Cloud for team leads and management (the project's first tab). Computed from what the team synced. | D93, D94, BR-DASH. Not the desktop **Overview**, which stays local. No cross-project dashboard. |
-| **Stale** | A test whose latest result is more than 14 days old. It keeps its status. "Stale or not run" adds the tests that never ran. | BR-DASH-04. |
+| **Stale** | A test whose latest result is more than 14 days old. It keeps its status. "Not tested in 14 days" (dashboard tile) adds the tests that never ran. | BR-DASH-04. |
 | **Cloud project** | A project in QAI Cloud. A local project is **connected** to at most one cloud project. | Created by a Workspace admin, starts empty. |
 | **Sync** | One action per connected project (QAI Desktop › Projects): get the team's changes and send yours, for suites (and Not in a suite), environments, knowledge and scripts, plus runs with their full results (D98). Always reviewed first (**sync review**). Manual. | D95, BR-SYNC-04..06. Not "Pull" / "Push" (retired). |
 | **Sync #n** | One sync that sent something, numbered per project, with who, when and an optional note. | BR-SYNC-05. Not "revision" (retired); test cases keep versions (v3). |
