@@ -70,6 +70,7 @@ describe('manual runs (D113, BR-MANUAL)', () => {
   it("QAI works without an AI provider: Skip for now is kept; a project starts without a model and takes the first provider's", async () => {
     const settings = await api.getGlobalSettings();
     for (const p of settings.providers) await api.removeProvider(p.id);
+    await expect(api.createChat(QC, 'Explore the contact page')).rejects.toThrow('Add an AI provider in Global settings to use AI explore.');
     const skipped = await api.saveGlobalSettings({ ...(await api.getGlobalSettings()), setupSkipped: true });
     expect(skipped.setupSkipped).toBe(true);
     expect((await api.saveGlobalSettings({ ...skipped, theme: 'dark' })).setupSkipped).toBe(true); // a later save keeps it
