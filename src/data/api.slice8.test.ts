@@ -14,7 +14,10 @@ beforeAll(() => {
   api.setRunSpeedForTests(5);
   api.setAiTurnDelayForTests(30);
 });
-beforeEach(() => resetMockDb());
+beforeEach(async () => {
+  resetMockDb();
+  await api.saveProvider({ kind: 'anthropic', label: 'Anthropic', defaultModel: 'claude-sonnet-5-5' }, { apiKey: 'k' }); // AI explore needs a provider (BR-MANUAL-08)
+});
 afterEach(async () => {
   for (const r of getDb().runs) if (r.state === 'running') await api.stopRun(r.id);
 });

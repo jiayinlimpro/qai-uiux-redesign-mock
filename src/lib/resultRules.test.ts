@@ -197,9 +197,10 @@ describe('known issue on a result (BR-STATUS-06, D109)', () => {
     expect([canCarryKnownIssue('failed'), canCarryKnownIssue('couldnt_complete'), canCarryKnownIssue('passed'), canCarryKnownIssue('not_run')]).toEqual([true, true, false, false]);
   });
   it("D112: a result shows only its saved mark, never the test's current one", () => {
-    expect(resultKnownIssue({ knownIssue: mark })).toEqual(mark);
-    expect(resultKnownIssue({})).toBeUndefined();
+    expect(resultKnownIssue({ knownIssue: mark, status: 'failed' })).toEqual(mark);
+    expect(resultKnownIssue({ status: 'failed' })).toBeUndefined();
     expect(resultKnownIssue(null)).toBeUndefined();
+    expect(resultKnownIssue({ knownIssue: mark, status: 'passed' })).toBeUndefined(); // overridden to Passed: kept, not shown
   });
 });
 

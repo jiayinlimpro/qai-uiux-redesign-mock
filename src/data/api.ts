@@ -1288,7 +1288,12 @@ export class AiTurnRunningError extends Error {
   }
 }
 /** New chat with its first message; the AI turn starts at once (prototype: simulated, D66). Shape to confirm. */
+/** BR-MANUAL-08 (D113): AI explore needs an AI provider (QAI itself works without one, for manual testing). */
+function assertAiProvider(): void {
+  if (getDb().globalSettings.providers.length === 0) throw new Error('Add an AI provider in Global settings to use AI explore.');
+}
 export async function createChat(projectId: ID, text: string): Promise<Chat> {
+  assertAiProvider();
   await delay();
   const chat = mutate((db) => {
     find(db.projects, projectId, 'Project');
@@ -1305,6 +1310,7 @@ export async function createChat(projectId: ID, text: string): Promise<Chat> {
  * in Ready for Suites (Not checked with steps · Needs fixing without steps · a possible duplicate of a library test).
  */
 export async function sendChatMessage(chatId: ID, text: string): Promise<Chat> {
+  assertAiProvider();
   await delay();
   if (!text.trim()) throw new Error('Write a message first.');
   const chat = mutate((db) => {

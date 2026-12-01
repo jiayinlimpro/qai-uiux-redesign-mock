@@ -35,7 +35,9 @@ export const NOT_IN_A_SUITE = 'Not in a suite';
  * BR-STATUS-06 (D109, D112): the Known issue a result shows is only the mark saved on that result, never the test's current
  * mark, so marking, changing or removing a test's mark later never changes what an earlier result shows.
  */
-export const resultKnownIssue = (r: Pick<Result, 'knownIssue'> | null | undefined): Result['knownIssue'] => r?.knownIssue;
+export const resultKnownIssue = (r: Pick<Result, 'knownIssue' | 'status'> | null | undefined): Result['knownIssue'] =>
+  // The saved record stays (rule 10); a result whose status is Passed (e.g. overridden to Passed) just doesn't show it.
+  r && canCarryKnownIssue(r.status) ? r.knownIssue : undefined;
 
 /** BR-STATUS-06 (D112): only failed and couldn't-complete results carry a Known issue; a pass never does. */
 export const canCarryKnownIssue = (status: Status) => status === 'failed' || status === 'couldnt_complete';

@@ -10,6 +10,7 @@ import { ErrorState, LoadingState } from '@/components/StateViews';
 import { errorText } from '@/components/StatusLine';
 import { useAsync } from '@/app/hooks/useAsync';
 import { useProject } from '@/app/projectContext';
+import { useGlobalSettings } from '@/app/settings';
 import { to } from '@/app/routes';
 import { plural } from '@/lib/format';
 import { validationLabels } from '@/lib/labels';
@@ -280,7 +281,9 @@ function Composer({ text, setText, disabled, knowledgeCount, onSend }: { text: s
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const canSend = !disabled && !sending && Boolean(text.trim());
+  // D113 (BR-MANUAL-08): AI explore needs an AI provider; QAI can be used without one for manual testing.
+  const noProvider = useGlobalSettings().settings.providers.length === 0;
+  const canSend = !disabled && !noProvider && !sending && Boolean(text.trim());
 
   async function send() {
     if (!canSend) return;
@@ -360,7 +363,19 @@ function Composer({ text, setText, disabled, knowledgeCount, onSend }: { text: s
           </div>
         </div>
         <p id={`${MESSAGE_ID}-hint`} className="text-center text-label font-normal text-text-muted">
-          {disabled ? 'The AI is working on this chat. You can send the next message when it replies.' : 'Enter to send, Shift+Enter for a new line.'}
+          {noProvider ? (
+            <>
+              Add an AI provider in{' '}
+              <Link to={to.globalSettings()} className="text-accent underline underline-offset-2">
+                Global settings
+              </Link>{' '}
+              to use AI explore.
+            </>
+          ) : disabled ? (
+            'The AI is working on this chat. You can send the next message when it replies.'
+          ) : (
+            'Enter to send, Shift+Enter for a new line.'
+          )}
         </p>
         {error && (
           <p role="alert" className="text-center text-failed-text">
