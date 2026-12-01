@@ -71,15 +71,13 @@ export function CloudRunsScreen() {
             </FilterSelect>
           </div>
           <div className="overflow-x-auto">
-            <Table dense>
+            <Table dense className="[&_td]:px-3 [&_th]:px-3">
               <thead>
                 <tr>
                   <Th>Run</Th>
                   <Th>Ran by</Th>
                   <Th>Scope</Th>
-                  <Th>Environment</Th>
                   <Th>Browsers</Th>
-                  <Th>Duration</Th>
                   <Th>Results</Th>
                   <Th className="text-right">Cost</Th>
                   <Th>
@@ -99,10 +97,14 @@ export function CloudRunsScreen() {
                         <span className="block text-label font-normal text-text-muted">{formatStarted(run.startedAt)}</span>
                       </Td>
                       <Td className="whitespace-nowrap">{run.ranBy ?? 'Someone'}</Td>
-                      <Td className="min-w-[11rem]">{scopeWithCount(run.scopeLabel, run.progress.total)}</Td>
-                      <Td>{run.environment.name}</Td>
+                      {/* What ran, then where and how long (as in QAI Desktop › Runs), so the table fits without scrolling. */}
+                      <Td className="min-w-[11rem]">
+                        {scopeWithCount(run.scopeLabel, run.progress.total)}
+                        <span className="mt-0.5 block whitespace-nowrap text-label font-normal text-text-muted">
+                          {run.environment.name} · <span className="tabular-nums">{formatDuration(run.durationMs ?? 0)}</span>
+                        </span>
+                      </Td>
                       <Td className="whitespace-nowrap">{run.manual ? `Manual · ${run.manual.testedOn}` : run.browsers.map((b) => browserLabels[b]).join(', ')}</Td>
-                      <Td className="whitespace-nowrap tabular-nums">{formatDuration(run.durationMs ?? 0)}</Td>
                       <Td className="whitespace-nowrap">
                         <StatusCountsCompact counts={{ ...counts, not_run: 0 }} />
                         {(() => {

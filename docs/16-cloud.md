@@ -258,8 +258,9 @@ email summaries, custom widgets. D94: the cross-project dashboard.
 - **C.7 Knowledge** (read-only, D95): a card per item: name, Type, Applies to, Used by, File (uploaded date), "Changed in Sync #n · who ·
   when". No download in the prototype.
 - **C.8 History** (read-only, D95): the project's Sync history (§ Sync history), without Bring this version back.
-- **C.9 Runs** (read-only, D98): every synced run, newest first: Started (link) · Ran by · Scope · Environment · Browsers ·
-  Duration · Results · Cost · Open; a Ran by filter; empty state "No runs synced yet". A run opens as Run results
+- **C.9 Runs** (read-only, D98): every synced run, newest first: Run (name, start time underneath) · Ran by · Scope (environment
+  and duration underneath, so the table fits without scrolling) · Browsers ("Manual · <tested on>" for a manual run) · Results
+  (with "Running 2/4" / "In progress 2/4" / "Interrupted · last seen" underneath) · Cost · Open; a Ran by filter; empty state "No runs synced yet". A run opens as Run results
   (`Runs › <date, time · person>`, status tiles, results list and detail, Steps and evidence, Technical, screenshot viewer)
   with no actions: no selection, Re-run, Override, Known issue, Edit test or bug report; Open test and View test history
   go to C.2. C.2 History's When opens the run.
