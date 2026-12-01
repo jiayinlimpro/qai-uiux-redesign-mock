@@ -120,17 +120,17 @@ export function RunsScreen() {
                       <Link to={to.run(project.id, run.id)} className="font-semibold tabular-nums text-accent hover:underline">
                         #{run.number}
                       </Link>
-                    </Td>
-                    <Td className="whitespace-nowrap text-text-muted">{formatStarted(run.startedAt)}</Td>
-                    <Td>
-                      {scopeWithCount(run.scopeLabel, run.progress.total)}
                       {run.manual && (
-                        // D113: which runs a person tested.
-                        <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-label font-normal text-text-muted">
+                        // D113: which runs a person tested (under the run, so the Scope column keeps its width).
+                        <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-label font-normal text-text-muted">
                           <Hand aria-hidden="true" className="size-3.5" />
                           Manual
                         </span>
                       )}
+                    </Td>
+                    <Td className="whitespace-nowrap text-text-muted">{formatStarted(run.startedAt)}</Td>
+                    <Td>
+                      {scopeWithCount(run.scopeLabel, run.progress.total)}
                     </Td>
                     <Td>{run.environment.name}</Td>
                     <Td className="whitespace-nowrap tabular-nums">{formatDuration(run.durationMs ?? 0)}</Td>
