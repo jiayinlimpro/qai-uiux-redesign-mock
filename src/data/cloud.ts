@@ -182,7 +182,7 @@ export async function getSyncReview(projectId: ID): Promise<SyncReview> {
       const states = itemStates(w, w.currentUserId, projectId);
       const ctx = bothNames(localNames(desktopOf(w, w.currentUserId), projectId), cloudNames(w, status.cloudProjectId));
       const kn = knowledgeNameMap(w, projectId, status.cloudProjectId);
-      const needs = sendNeeds(status.items, (k) => states.get(k)?.here);
+      const needs = sendNeeds(status.items, (k) => states.get(k)?.here, (k) => states.get(k)?.base);
       const items = status.items.map((i): SyncReviewItem => {
         const st = states.get(i.key)!;
         const diff =

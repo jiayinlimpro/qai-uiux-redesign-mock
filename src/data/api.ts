@@ -1098,7 +1098,7 @@ export async function startManualRun(options: { projectId: ID; testIds: ID[]; en
       const r: Run = {
         id: newId('run'),
         projectId: options.projectId,
-        number: db.runs.filter((x) => x.projectId === options.projectId).reduce((n, x) => Math.max(n, x.number), 0) + 1,
+        number: db.runs.filter((x) => x.projectId === options.projectId && !x.pulledAt).reduce((n, x) => Math.max(n, x.number), 0) + 1, // BR-SYNC-11: per computer and person
         environmentId: options.environmentId,
         browsers: [],
         viewport: { width: 1920, height: 1080 },
@@ -1133,6 +1133,7 @@ export async function saveManualResult(runId: ID, testId: ID, input: ManualResul
     mutate((db) => {
       const run = find(db.runs, runId, 'Run');
       if (!run.manual) throw new Error('This run is not a manual run.');
+      if (run.pulledAt) throw new Error("This is a teammate's run. Only the person who started it can change it.");
       if (run.state !== 'running') throw new Error('This run is finished. Results can only be overridden now.');
       if (!run.testIds.includes(testId)) throw new NotFoundError('Test', testId);
       const errors = validateManualResult(input);
@@ -1160,6 +1161,7 @@ export async function finishManualRun(runId: ID): Promise<Run> {
     mutate((db) => {
       const run = find(db.runs, runId, 'Run');
       if (!run.manual) throw new Error('This run is not a manual run.');
+      if (run.pulledAt) throw new Error("This is a teammate's run. Only the person who started it can change it.");
       if (run.state === 'running') {
         run.state = 'completed';
         run.finishedAt = new Date().toISOString();
@@ -1171,26 +1173,34 @@ export async function finishManualRun(runId: ID): Promise<Run> {
   uploadManual(finished.id); // D101: a manual run uploads as it goes, like any run
   return finished;
 }
+/** BR-SYNC-11 (D98): a teammate's run is read-only here: it can't be paused, resumed, stopped, skipped or tested on. */
+function assertOwnRun(runId: ID): void {
+  if (find(getDb().runs, runId, 'Run').pulledAt) throw new Error("This is a teammate's run. Only the person who started it can change it.");
+}
 export async function pauseRun(runId: ID): Promise<Run> {
   await delay();
+  assertOwnRun(runId);
   engine.pause(runId);
   return structuredClone(find(getDb().runs, runId, 'Run'));
 }
 /** Resume a paused or interrupted run from the next test (BR-RUN-10). A stopped run cannot be resumed (D55). */
 export async function resumeRun(runId: ID): Promise<Run> {
   await delay();
+  assertOwnRun(runId);
   engine.resume(runId);
   return structuredClone(find(getDb().runs, runId, 'Run'));
 }
 /** Stop: Completed with stoppedAt; remaining tests Not run (D55). */
 export async function stopRun(runId: ID): Promise<Run> {
   await delay();
+  assertOwnRun(runId);
   engine.stop(runId);
   return structuredClone(find(getDb().runs, runId, 'Run'));
 }
 /** Skip the running test: Not run, "Skipped by user"; the run continues (D54). */
 export async function skipTest(runId: ID, testId: ID): Promise<Run> {
   await delay();
+  assertOwnRun(runId);
   engine.skip(runId, testId);
   return structuredClone(find(getDb().runs, runId, 'Run'));
 }

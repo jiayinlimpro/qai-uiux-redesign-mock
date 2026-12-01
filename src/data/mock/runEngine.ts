@@ -88,10 +88,13 @@ function emit(runId: ID, e: EngineEvent): void {
   for (const cb of listeners.get(runId) ?? []) cb(structuredClone(e));
 }
 
+/** A run this computer's engine drives: running, with AI or scripts (not manual, D113), and its own (not a teammate's, BR-SYNC-11). */
+const isDriven = (r: Run) => r.state === 'running' && !r.manual && !r.pulledAt;
+
 /** Start the timer while any run is running (also after a reload: the run continues). */
 export function ensureEngine(): void {
   if (timer || typeof setInterval === 'undefined') return;
-  if (!getDb().runs.some((r) => r.state === 'running' && !r.manual)) return; // D113: a person drives a manual run
+  if (!getDb().runs.some(isDriven)) return; // D113: a person drives a manual run; BR-SYNC-11: a teammate's run is theirs
   timer = setInterval(tick, tickMs);
 }
 
@@ -118,7 +121,7 @@ function startTest(run: Run, testId: ID): Active | null {
 }
 
 function tick(): void {
-  const running = getDb().runs.filter((r) => r.state === 'running' && !r.manual);
+  const running = getDb().runs.filter(isDriven);
   if (running.length === 0) {
     if (timer) clearInterval(timer);
     timer = null;
@@ -129,7 +132,7 @@ function tick(): void {
 
 function tickRun(runId: ID): void {
   const run = getDb().runs.find((r) => r.id === runId);
-  if (!run || run.state !== 'running' || run.manual) return;
+  if (!run || !isDriven(run)) return;
   const mem = memory.get(runId) ?? { active: [], beat: 0 };
   memory.set(runId, mem);
   const workers = run.advanced?.parallel ? Math.max(1, run.advanced.workers) : 1; // BR-RUN-04

@@ -222,7 +222,8 @@ export function checkCloud(w: MockWorld, userId: ID, projectId: ID, now: string)
   const cp = connection(db, projectId);
   if (db.offline) throw new OfflineError();
   const ctx = cloudNames(w, cp.cloudProjectId);
-  const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === cp.cloudProjectId).map((r) => r.id));
+  // BR-SYNC-11 (decision A, 2026-12-01): a teammate's run comes to other desktops once it has finished; QAI Cloud shows it live.
+  const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === cp.cloudProjectId && r.state === 'completed').map((r) => r.id));
   // D106: the desktop keeps your role from the last check (it locks library editing for a Tester).
   const project = db.projects.find((p) => p.id === projectId);
   const role = roleIn(w, cp.cloudProjectId, userId);
@@ -290,6 +291,13 @@ export function uploadRun(w: MockWorld, userId: ID, runId: ID, now: string): voi
   for (const r of fresh) {
     w.cloud.results.push(resultForCloud(r));
     sync.pushedResultIds.push(r.id);
+  }
+  // D113 (BR-MANUAL-03): a tester may save a test again until Finish; the cloud copy follows (results are frozen only after).
+  if (run.manual) {
+    for (const r of db.results.filter((x) => x.runId === runId && sent.has(x.id))) {
+      const i = w.cloud.results.findIndex((c) => c.id === r.id);
+      if (i >= 0) w.cloud.results[i] = resultForCloud(r);
+    }
   }
   const prev = sync.uploads[runId]?.screenshotsUntil;
   const start = Math.max(Date.parse(now), prev ? Date.parse(prev) : 0);
@@ -366,7 +374,10 @@ export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSync
     if (direction === 'conflict' && kind === 'script') direction = scriptDirection(here as ScriptContent | undefined, { removed: Boolean(head?.deleted), ...(head?.recordedAt ? { recordedAt: head.recordedAt } : {}) });
     if (kind === 'script' && direction === 'send' && !here) return []; // a computer never sends a script removal
     // D106: a Tester sends scripts and Known issue marks, never other library changes.
-    const blocked = tester && (direction === 'send' || direction === 'conflict') && kind !== 'script' && !(kind === 'test' && onlyKnownIssueChanged(entry?.base as TestContent | undefined, here as TestContent | undefined));
+    // D106: a Tester's library changes can't go up, except a test whose only change is its Known issue mark; Keep mine on a
+    // conflict would send the whole local copy over a teammate's edit, so it is never available to a Tester.
+    const blocked =
+      tester && kind !== 'script' && (direction === 'conflict' || (direction === 'send' && !(kind === 'test' && onlyKnownIssueChanged(entry?.base as TestContent | undefined, here as TestContent | undefined))));
     const cloudChange: SyncItem['change'] = head?.deleted ? 'removed' : entry ? 'changed' : 'added';
     const change = direction === 'get' ? cloudChange : (changeOf(kind, entry?.base, here) ?? 'changed');
     // A get reads by what is coming (the cloud's name); a send or conflict by this computer's.
@@ -544,13 +555,13 @@ function cloudBases(w: MockWorld, cloudProjectId: ID): Map<ID, string> {
  * BR-SYNC-18 (D98): scripts on this computer that the cloud has none of, and that fit the cloud's tests after this sync
  * (e.g. Keep mine brought this computer's steps back), go up in the same Sync #n.
  */
-function sendFittingScripts(w: MockWorld, cloudProjectId: ID, syncNumber: number, userId: ID, now: string, sync: LocalSync, local: Map<string, LocalItem>): SyncChange[] {
+function sendFittingScripts(w: MockWorld, cloudProjectId: ID, syncNumber: number, userId: ID, now: string, sync: LocalSync, local: Map<string, LocalItem>, held: Set<string>): SyncChange[] {
   const heads = cloudHeads(w, cloudProjectId);
   const bases = cloudBases(w, cloudProjectId);
   const ctx = cloudNames(w, cloudProjectId);
   const out: SyncChange[] = [];
   for (const [key, item] of local) {
-    if (item.kind !== 'script') continue;
+    if (item.kind !== 'script' || held.has(key)) continue; // D114: a script held back stays on this computer
     const head = heads.get(key);
     const sc = item.content as ScriptContent;
     if (head?.content || bases.get(sc.testId) !== sc.basis) continue;
@@ -586,7 +597,8 @@ function dropStaleScripts(w: MockWorld, cloudProjectId: ID, syncNumber: number, 
 /** Add the cloud's results this computer doesn't have, whole, with their runs as teammates' runs (BR-SYNC-09, BR-SYNC-11). */
 function addCloudResults(w: MockWorld, db: MockDb, projectId: ID, cloudProjectId: ID, now: string): number {
   const have = new Set(db.results.map((r) => r.id));
-  const cloudRuns = new Map(w.cloud.runs.filter((r) => r.projectId === cloudProjectId).map((r) => [r.id, r]));
+  // Decision A (BR-SYNC-11): only finished runs come down; a teammate's run never arrives half done.
+  const cloudRuns = new Map(w.cloud.runs.filter((r) => r.projectId === cloudProjectId && r.state === 'completed').map((r) => [r.id, r]));
   let added = 0;
   for (const r of w.cloud.results) {
     const run = cloudRuns.get(r.runId);
@@ -666,7 +678,7 @@ export function syncProject(
   const sendKeys = new Set(status.items.filter((i) => i.direction === 'send').map((i) => i.key));
   const held = heldWithDependents(
     (opts.hold ?? []).filter((k) => sendKeys.has(k)),
-    sendNeeds(status.items, (k) => localNow.get(k)?.content),
+    sendNeeds(status.items, (k) => localNow.get(k)?.content, (k) => sync.items[k]?.base),
   );
   const outgoing = status.items.filter((i) => (i.direction === 'send' && !held.has(i.key)) || (i.direction === 'conflict' && resolutions[i.key] === 'keep_mine'));
   // D102: a test kept or sent into a suite the cloud removed keeps that suite: the suite goes back up instead of going away here.
@@ -726,7 +738,7 @@ export function syncProject(
     changes.push({ kind: i.kind, itemId: i.itemId, name: i.name, change: i.change, revision });
   }
   if (number && outgoing.some((i) => i.kind === 'test')) {
-    changes.push(...sendFittingScripts(w, cp.cloudProjectId, number, userId, now, sync, local));
+    changes.push(...sendFittingScripts(w, cp.cloudProjectId, number, userId, now, sync, local, held));
     changes.push(...dropStaleScripts(w, cp.cloudProjectId, number, userId, now, sync));
   }
 

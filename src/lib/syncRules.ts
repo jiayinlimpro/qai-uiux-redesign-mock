@@ -379,12 +379,40 @@ export function projectSyncCounts(s: SyncCounts): { send: number; get: number; c
 /**
  * BR-SYNC-22 (D114): for each item to send, the other items to send it can't go without: a test needs its new suite; an
  * account its new platform and environment; a platform the new environments it has addresses for; a knowledge item the
- * new suite or test it applies to; a script the test it was recorded for, whenever that test is being sent.
+ * new suite or test it applies to; a script the test it was recorded for, whenever that test is being sent. A removal
+ * needs the changes of what pointed at the removed item (`baseOf`: as last synced): a removed suite the tests that left it,
+ * a removed platform or environment the accounts and platforms that used it, a removed suite or test the knowledge
+ * scoped to it; otherwise the cloud would keep items pointing at something gone.
  */
-export function sendNeeds(items: Pick<SyncItem, 'key' | 'kind' | 'direction' | 'change'>[], contentOf: (key: string) => SyncContent | undefined): Record<string, string[]> {
+export function sendNeeds(
+  items: Pick<SyncItem, 'key' | 'kind' | 'direction' | 'change'>[],
+  contentOf: (key: string) => SyncContent | undefined,
+  baseOf: (key: string) => SyncContent | undefined = () => undefined,
+): Record<string, string[]> {
   const sends = new Map(items.filter((i) => i.direction === 'send').map((i) => [i.key, i]));
   const added = (key: string) => sends.get(key)?.change === 'added';
   const out: Record<string, string[]> = {};
+  const need = (key: string, wants: string) => {
+    if (key === wants || !sends.has(wants)) return;
+    (out[key] ??= []).includes(wants) || out[key]!.push(wants);
+  };
+  // Removals first: what pointed at the removed item, as last synced.
+  for (const r of sends.values()) {
+    if (r.change !== 'removed') continue;
+    const [kind, id] = [r.kind, r.key.slice(r.key.indexOf(':') + 1)];
+    for (const i of sends.values()) {
+      const b = baseOf(i.key);
+      if (!b || i.key === r.key) continue;
+      if (kind === 'suite' && i.kind === 'test' && (b as TestContent).suiteId === id) need(r.key, i.key);
+      if (kind === 'platform' && i.kind === 'account' && (b as AccountContent).platformId === id) need(r.key, i.key);
+      if (kind === 'environment' && i.kind === 'account' && (b as AccountContent).environmentId === id) need(r.key, i.key);
+      if (kind === 'environment' && i.kind === 'platform' && id in ((b as PlatformContent).urls ?? {})) need(r.key, i.key);
+      if (i.kind === 'knowledge') {
+        const sc = (b as KnowledgeContent).scope;
+        if ((kind === 'suite' && sc?.kind === 'suite' && sc.suiteId === id) || (kind === 'test' && sc?.kind === 'test' && sc.testId === id)) need(r.key, i.key);
+      }
+    }
+  }
   for (const i of sends.values()) {
     const c = contentOf(i.key);
     if (!c) continue;
@@ -396,9 +424,8 @@ export function sendNeeds(items: Pick<SyncItem, 'key' | 'kind' | 'direction' | '
       const sc = (c as KnowledgeContent).scope;
       wants = [sc.kind === 'suite' ? `suite:${sc.suiteId}` : sc.kind === 'test' ? `test:${sc.testId}` : ''];
     }
-    const needs = wants.filter((k) => k && added(k));
-    if (i.kind === 'script' && sends.has(`test:${(c as ScriptContent).testId}`)) needs.push(`test:${(c as ScriptContent).testId}`);
-    if (needs.length) out[i.key] = needs;
+    for (const k of wants) if (k && added(k)) need(i.key, k);
+    if (i.kind === 'script') need(i.key, `test:${(c as ScriptContent).testId}`);
   }
   return out;
 }

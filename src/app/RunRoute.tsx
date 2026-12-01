@@ -52,6 +52,8 @@ export function RunRoute() {
     );
   }
   if (!run) return null;
+  // BR-SYNC-11: a teammate's run is read-only here, whatever its state (only finished ones come down, decision A).
+  if (run.pulledAt) return <RunResultsScreen run={run} />;
   switch (run.state) {
     case 'running':
       return run.manual ? <ManualRunScreen run={run} onFinished={loaded.retry} /> : <LiveRunScreen run={run} live={state} />;

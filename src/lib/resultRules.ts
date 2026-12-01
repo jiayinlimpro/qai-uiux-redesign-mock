@@ -344,7 +344,7 @@ export function decisionKeys(r: Result): string[] {
   add('lead', r.steps);
   for (const b of r.perBrowser) if (b.browser !== lead) add(b.browser, b.steps);
   // D112: a Known issue saved on the result; one slot per result, the newest saved mark wins (same shape as a visual key).
-  if (r.knownIssue) keys.push(`known|result|-|saved|${r.knownIssue.markedAt}`);
+  if (r.knownIssue && canCarryKnownIssue(r.aiVerdict.status)) keys.push(`known|result|-|saved|${r.knownIssue.markedAt}`);
   return keys;
 }
 
@@ -398,9 +398,10 @@ export function mergeResultDecisions(here: Result, other: Result): Result {
   const steps = mergeVisual(here.steps, other.steps);
   const perBrowser = here.perBrowser.map((b) => (b.steps ? { ...b, steps: mergeVisual(b.steps, other.perBrowser.find((x) => x.browser === b.browser)?.steps) } : b));
   const merged = withOverrides(withVisualCount(here, steps, perBrowser), overrides);
-  // D112: the newer saved Known issue mark wins.
+  // D112: the newer saved Known issue mark wins, and only a failed or couldn't-complete result carries one (BR-STATUS-06).
   const theirs = other.knownIssue;
-  return theirs && (!here.knownIssue || here.knownIssue.markedAt < theirs.markedAt) ? { ...merged, knownIssue: { ...theirs } } : merged;
+  const takes = theirs && canCarryKnownIssue(here.aiVerdict.status) && (!here.knownIssue || here.knownIssue.markedAt < theirs.markedAt);
+  return takes ? { ...merged, knownIssue: { ...theirs } } : merged;
 }
 
 // ---------- evidence per browser (D86, BR-STATUS-03, BR-RUN-03) ----------
