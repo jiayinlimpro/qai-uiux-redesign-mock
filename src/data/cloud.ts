@@ -783,7 +783,7 @@ export interface ConnectableCloudProject {
   connectedHere?: string;
 }
 
-/** Cloud projects this person can sync with (Admin or QA), for Connect and Get project from cloud. */
+/** Cloud projects this person can sync with (Admin, Editor or Tester, D106), for Connect and Get project from cloud. */
 export async function listConnectableCloudProjects(): Promise<ConnectableCloudProject[]> {
   await delay();
   const w = getWorld();

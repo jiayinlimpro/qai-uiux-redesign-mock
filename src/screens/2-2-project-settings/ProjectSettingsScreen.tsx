@@ -16,6 +16,7 @@ import { ExportProjectDialog } from '@/components/ExportProjectDialog';
 import { to } from '@/app/routes';
 import { aiStepsWarning, checkExtensionFolder, parseRunDefaults, type RunDefaultsForm } from '@/lib/knowledge';
 import { projectNameError } from '@/lib/projectRules';
+import { useLibraryLock } from '@/components/LibraryLockedNote';
 
 type Change = (p: Project) => Project;
 
@@ -24,10 +25,12 @@ type Change = (p: Project) => Project;
  * results mean); the others stay on this computer.
  */
 function Scope({ project, shared }: { project: Project; shared: boolean }) {
+  const { locked } = useLibraryLock();
   if (!project.cloud) return null;
+  // D106: a Tester sees the shared settings but can't change them (the team's Admins and Editors do).
   return shared ? (
     <Chip tone="info" icon={Users}>
-      Shared with your team
+      {locked ? 'Shared with your team · read-only for your role' : 'Shared with your team'}
     </Chip>
   ) : (
     <Chip tone="outline" icon={Laptop}>
@@ -41,6 +44,7 @@ function Scope({ project, shared }: { project: Project; shared: boolean }) {
  * typed values (name, run default numbers) use Save / Cancel.
  */
 export function ProjectSettingsScreen() {
+  const sharedLocked = useLibraryLock().locked; // D106
   const project = useProject();
   const reload = useReloadProject();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -72,6 +76,7 @@ export function ProjectSettingsScreen() {
         <BrowserSection project={project} save={save} />
         <SectionCard id="visual" icon={Eye} title="Visual comparison" action={<Scope project={project} shared />}>
           <AutoSaveCheckbox
+            disabled={sharedLocked}
             label="Compare screenshots with the previous run for all tests"
             help="Script replays only. Individual tests can be excluded in their Visual check tab. Changes are flagged, never failed."
             checked={project.settings.visualComparison}
@@ -193,6 +198,7 @@ function BrowserSection({ project, save }: { project: Project; save: (c: Change)
 
 /** Run defaults (advanced): pre-fill the run dialog's Advanced section (BR-RUN-12 defaults 40 / 10, workers 2). */
 function RunDefaultsSection({ project, save }: { project: Project; save: (c: Change) => Promise<SaveStatus> }) {
+  const sharedLocked = useLibraryLock().locked; // D106: max AI steps and actions are shared
   const d = project.settings.runDefaults;
   const fromSaved = (): RunDefaultsForm => ({ ...d, workers: String(d.workers), maxAiSteps: String(d.maxAiSteps), maxActionsPerStep: String(d.maxActionsPerStep) });
   const [form, setForm] = useState<RunDefaultsForm>(fromSaved);
@@ -235,10 +241,10 @@ function RunDefaultsSection({ project, save }: { project: Project; save: (c: Cha
           error={errors.maxAiSteps}
           hint={stepsWarning ? <span className="text-cc-text">{stepsWarning}</span> : '1 to 500'}
         >
-          {(p) => <Input {...p} inputMode="numeric" value={form.maxAiSteps} onChange={(e) => setNum('maxAiSteps', e.target.value)} />}
+          {(p) => <Input {...p} inputMode="numeric" disabled={sharedLocked} value={form.maxAiSteps} onChange={(e) => setNum('maxAiSteps', e.target.value)} />}
         </Field>
         <Field label="Max actions per step" error={errors.maxActionsPerStep} hint="1 to 50">
-          {(p) => <Input {...p} inputMode="numeric" value={form.maxActionsPerStep} onChange={(e) => setNum('maxActionsPerStep', e.target.value)} />}
+          {(p) => <Input {...p} inputMode="numeric" disabled={sharedLocked} value={form.maxActionsPerStep} onChange={(e) => setNum('maxActionsPerStep', e.target.value)} />}
         </Field>
       </div>
       <SaveCancel
@@ -285,11 +291,11 @@ function DataSection({ project }: { project: Project }) {
   );
 }
 
-function AutoSaveCheckbox({ label, help, checked, onSave }: { label: string; help: string; checked: boolean; onSave: (v: boolean) => Promise<SaveStatus> }) {
+function AutoSaveCheckbox({ label, help, checked, onSave, disabled }: { label: string; help: string; checked: boolean; onSave: (v: boolean) => Promise<SaveStatus>; disabled?: boolean }) {
   const [status, setStatus] = useState<SaveStatus>(null);
   return (
     <>
-      <Checkbox label={label} checked={checked} aria-describedby="visual-help" onChange={(e) => void onSave(e.target.checked).then(setStatus)} />
+      <Checkbox label={label} checked={checked} disabled={disabled} aria-describedby="visual-help" onChange={(e) => void onSave(e.target.checked).then(setStatus)} />
       <p id="visual-help" className="ml-6 text-label font-normal text-text-muted">
         {help}
       </p>

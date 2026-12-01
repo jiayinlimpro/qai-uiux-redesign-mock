@@ -7,6 +7,7 @@ import { PlatformsEnvironmentsGrid, type GridValue } from '@/components/Platform
 import { SectionCard } from '@/components/SectionCard';
 import { StatusLine, errorText, type SaveStatus } from '@/components/StatusLine';
 import { useConfirm } from '@/components/useConfirm';
+import { useLibraryLock } from '@/components/LibraryLockedNote';
 import { useProject, useReloadProject } from '@/app/projectContext';
 import { platformAccountCount, environmentUsage } from '@/lib/knowledge';
 import { hasErrors, toProjectPlatforms, validatePlatformsEnvironments } from '@/lib/projectRules';
@@ -26,6 +27,7 @@ function gridOf(project: Project): GridValue {
  * (or a platform that has accounts) asks for confirmation first; on Save its accounts are removed, runs keep their record.
  */
 export function PlatformsEnvironmentsSection({ accounts, runs, onSaved }: { accounts: Account[]; runs: Run[]; onSaved: () => void }) {
+  const { locked } = useLibraryLock();
   const project = useProject();
   const reloadProject = useReloadProject();
   const [draft, setDraft] = useState<GridValue>(() => gridOf(project));
@@ -88,6 +90,8 @@ export function PlatformsEnvironmentsSection({ accounts, runs, onSaved }: { acco
 
   return (
     <SectionCard id="platforms-environments" icon={Server} title="Platforms and environments" description="Name environments the way your company does. Add, rename or remove columns.">
+      {/* D106: read-only for a Tester (the note at the top of the page says why). */}
+      <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
       <PlatformsEnvironmentsGrid
         value={draft}
         onChange={(v) => {
@@ -118,6 +122,7 @@ export function PlatformsEnvironmentsSection({ accounts, runs, onSaved }: { acco
         </Button>
         {dirty && <span className="text-label font-normal text-cc-text">Unsaved changes</span>}
       </div>
+      </fieldset>
       {submitted && hasErrors(errors) && (
         <p role="alert" className="mt-2 text-label text-failed-text">
           Check the highlighted fields.

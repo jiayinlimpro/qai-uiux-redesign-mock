@@ -11,12 +11,14 @@ import { StatusLine, errorText, type SaveStatus } from '@/components/StatusLine'
 import { useConfirm } from '@/components/useConfirm';
 import { useProject } from '@/app/projectContext';
 import { duplicateAccount } from '@/lib/knowledge';
+import { useLibraryLock } from '@/components/LibraryLockedNote';
 
 const platformName = (p: Project, id: string) => p.platforms.find((a) => a.id === id)?.name ?? 'Removed platform';
 const envName = (p: Project, id: string) => p.environments.find((e) => e.id === id)?.name ?? 'Removed environment';
 
 /** Environments › Accounts: Role · Platform · Environment · Username · Password (masked, reveal on click) · Edit. */
 export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; onChanged: () => void }) {
+  const { locked } = useLibraryLock();
   const project = useProject();
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const [status, setStatus] = useState<SaveStatus>(null);
@@ -30,7 +32,7 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
       id="accounts" icon={KeyRound}
       title="Accounts"
       action={
-        <Button icon={Plus} size="sm" disabled={noPlatforms} onClick={() => setEditing('new')}>
+        <Button icon={Plus} size="sm" disabled={noPlatforms || locked} onClick={() => setEditing('new')}>
           Add account
         </Button>
       }
@@ -67,8 +69,10 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
                 <Td>{a.username}</Td>
                 <Td>{a.hasPassword ? <PasswordCell account={a} label={`${a.role}, ${platformName(project, a.platformId)}, ${envName(project, a.environmentId)}`} /> : <span className="text-text-muted">{notSetText}</span>}</Td>
                 <Td className="text-right">
-                  <Button icon={Pencil} size="sm" onClick={() => setEditing(a)}>
-                    Edit<span className="sr-only"> account {a.role}</span>
+                  {/* D106, D103: a Tester can't change the account, only enter its password on this computer. */}
+                  <Button icon={locked ? KeyRound : Pencil} size="sm" onClick={() => setEditing(a)}>
+                    {locked ? 'Set password' : 'Edit'}
+                    <span className="sr-only"> account {a.role}</span>
                   </Button>
                 </Td>
               </Tr>
@@ -131,6 +135,8 @@ function PasswordCell({ account, label }: { account: Account; label: string }) {
 
 /** Add / edit account. Password is write-only: empty keeps the saved one. Delete from here, with confirmation. */
 function AccountDialog({ account, accounts, onClose, onDone }: { account?: Account; accounts: Account[]; onClose: () => void; onDone: (status: string) => void }) {
+  // D106: a Tester only sets this account's password on this computer (D103); the rest is the team's.
+  const passwordOnly = useLibraryLock().locked && Boolean(account);
   const project = useProject();
   const [form, setForm] = useState({
     role: account?.role ?? '',
@@ -178,12 +184,12 @@ function AccountDialog({ account, accounts, onClose, onDone }: { account?: Accou
 
   return (
     <Dialog
-      title={account ? 'Edit account' : 'Add account'}
+      title={passwordOnly ? `Set password · ${account!.role}` : account ? 'Edit account' : 'Add account'}
       onClose={onClose}
       onSubmit={() => void save()}
       footer={
         <>
-          {account && (
+          {account && !passwordOnly && (
             <Button icon={Trash2} variant="danger" className="mr-auto" onClick={() => void remove()}>
               Delete account
             </Button>
@@ -195,13 +201,16 @@ function AccountDialog({ account, accounts, onClose, onDone }: { account?: Accou
         </>
       }
     >
+      {passwordOnly && (
+        <p className="mb-4 text-text-muted">Your role in this project is Tester: you can enter this account's password for this computer. Ask an Editor to change the account itself.</p>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Role" required error={show('role')} hint="How tests refer to this login, e.g. Admin, Registered customer.">
-          {(p) => <Input {...p} value={form.role} onChange={(e) => set({ role: e.target.value })} />}
+          {(p) => <Input {...p} disabled={passwordOnly} value={form.role} onChange={(e) => set({ role: e.target.value })} />}
         </Field>
         <Field label="Platform" required>
           {(p) => (
-            <Select {...p} value={form.platformId} onChange={(e) => set({ platformId: e.target.value })}>
+            <Select {...p} disabled={passwordOnly} value={form.platformId} onChange={(e) => set({ platformId: e.target.value })}>
               {project.platforms.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -212,7 +221,7 @@ function AccountDialog({ account, accounts, onClose, onDone }: { account?: Accou
         </Field>
         <Field label="Environment" required>
           {(p) => (
-            <Select {...p} value={form.environmentId} onChange={(e) => set({ environmentId: e.target.value })}>
+            <Select {...p} disabled={passwordOnly} value={form.environmentId} onChange={(e) => set({ environmentId: e.target.value })}>
               {project.environments.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.name}
@@ -222,7 +231,7 @@ function AccountDialog({ account, accounts, onClose, onDone }: { account?: Accou
           )}
         </Field>
         <Field label="Username" required error={show('username')}>
-          {(p) => <Input {...p} autoComplete="off" value={form.username} onChange={(e) => set({ username: e.target.value })} />}
+          {(p) => <Input {...p} autoComplete="off" disabled={passwordOnly} value={form.username} onChange={(e) => set({ username: e.target.value })} />}
         </Field>
         <Field label="Password" required={!account?.hasPassword} error={show('password')}>
           {(p) => (
