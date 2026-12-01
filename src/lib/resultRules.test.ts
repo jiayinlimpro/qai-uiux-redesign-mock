@@ -206,10 +206,10 @@ describe('known issue on results (BR-STATUS-06, BR-ACTION-02, D116)', () => {
   });
   it('the previous result is the newest earlier run start, anyone\'s, Not run skipped', () => {
     const runs = [
-      { id: 'a', startedAt: '2026-11-01' },
-      { id: 'b', startedAt: '2026-11-05' },
-      { id: 'c', startedAt: '2026-11-07' },
-      { id: 'now', startedAt: '2026-11-08' },
+      { id: 'a', startedAt: '2026-11-01', number: 1 },
+      { id: 'b', startedAt: '2026-11-05', number: 2 },
+      { id: 'c', startedAt: '2026-11-07', number: 3 },
+      { id: 'now', startedAt: '2026-11-08', number: 4 },
     ];
     const rs = [
       { id: '1', testId: 't', runId: 'a', status: 'failed' as const },
@@ -217,7 +217,9 @@ describe('known issue on results (BR-STATUS-06, BR-ACTION-02, D116)', () => {
       { id: '3', testId: 't', runId: 'c', status: 'not_run' as const },
       { id: '4', testId: 'x', runId: 'c', status: 'failed' as const },
     ];
-    expect(latestResultBefore(rs, runs, 't', 'now', '2026-11-08')?.id).toBe('2');
+    expect(latestResultBefore(rs, runs, 't', runs[3]!)?.id).toBe('2');
+    const same = [...runs, { id: 'tie', startedAt: '2026-11-05', number: 9 }];
+    expect(latestResultBefore([...rs, { id: '5', testId: 't', runId: 'tie', status: 'passed' as const }], same, 't', runs[3]!)?.id).toBe('5'); // same instant: the higher number is later
   });
   it('marking keeps a history; removing keeps it too; a pass takes no mark', () => {
     const r = result({ status: 'failed' });

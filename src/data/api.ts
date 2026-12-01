@@ -1140,7 +1140,7 @@ export async function saveManualResult(runId: ID, testId: ID, input: ManualResul
       if (errors.found || errors.reason) throw new Error(errors.found ?? errors.reason);
       const test = findLibraryTest(db, testId);
       const existing = db.results.find((r) => r.runId === runId && r.testId === testId);
-      const previous = latestResultBefore(db.results, db.runs, testId, runId, run.startedAt); // D116: its Known issue carries
+      const previous = latestResultBefore(db.results, db.runs, testId, run); // D116: its Known issue carries
       const result = buildManualResult(run, test, input, currentUserName(), new Date().toISOString(), existing?.id, previous);
       db.results = existing ? db.results.map((r) => (r === existing ? result : r)) : [...db.results, result];
       const tested = new Set(db.results.filter((r) => r.runId === runId).map((r) => r.testId));

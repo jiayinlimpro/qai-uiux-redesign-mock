@@ -316,7 +316,7 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
       ...(a.plan.mode === 'data_rows' && !forced ? { dataRows: usedRows.map((row) => ({ rowId: row.id, status: row.index === 1 ? status : ('passed' as Status) })) } : {}),
       ...(failure && !forced ? { failure } : {}),
       ...(() => {
-        const known = carriedKnownIssue(status, latestResultBefore(db.results, db.runs, test.id, run.id, run.startedAt)); // D116
+        const known = carriedKnownIssue(status, latestResultBefore(db.results, db.runs, test.id, run)); // D116
         return known ? { knownIssue: known } : {};
       })(),
       steps,
