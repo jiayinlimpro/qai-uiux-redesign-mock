@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, CircleCheck, Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, Ellipsis, FolderKanban, Plus, RefreshCw, Upload } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, Ellipsis, FolderKanban, Plus, RefreshCw, Upload } from 'lucide-react';
 import { CloudProjectPicker } from '@/components/CloudProjectPicker';
 import { disconnectProject, importProject, InvalidFileError, listSyncStatuses, ProjectExistsError, type ExistingProjectChoice } from '@/data/api';
 import { useConfirm } from '@/components/useConfirm';
-import { checkedText, hasSomethingToSync, projectSyncText } from '@/lib/syncRules';
-import { formatStarted } from '@/lib/format';
+import { checkedText, hasSomethingToSync, projectSyncCounts, projectSyncText } from '@/lib/syncRules';
+import { formatStarted, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { copyName } from '@/lib/projectRules';
 import { ImportExistingDialog } from './ImportExistingDialog';
@@ -373,6 +373,35 @@ function ProjectTableRow({
  * D95: a connected project's sync line under its name: what a Sync would do ("3 to send · 2 to get · 1 conflict", icon +
  * text) and when it last synced. Viewers only view in QAI Cloud.
  */
+/** D114: "↑ 2 to send · ↓ 1 to get · 1 conflict": the arrow gives the direction at a glance; the words say it. */
+function SyncDirections({ counts }: { counts: { send: number; get: number; conflicts: number } }) {
+  const parts = [
+    counts.send > 0 && (
+      <span key="send" className="inline-flex items-center gap-0.5">
+        <ArrowUp aria-hidden="true" className="size-3.5" />
+        {counts.send} to send
+      </span>
+    ),
+    counts.get > 0 && (
+      <span key="get" className="inline-flex items-center gap-0.5">
+        <ArrowDown aria-hidden="true" className="size-3.5" />
+        {counts.get} to get
+      </span>
+    ),
+    counts.conflicts > 0 && <span key="conflicts">{plural(counts.conflicts, 'conflict')}</span>,
+  ].filter(Boolean);
+  return (
+    <>
+      {parts.map((p, i) => (
+        <span key={i} className="inline-flex items-center whitespace-nowrap">
+          {i > 0 && <span aria-hidden="true" className="mx-1">·</span>}
+          {p}
+        </span>
+      ))}
+    </>
+  );
+}
+
 function CloudLine({ sync, checking }: { sync?: ProjectSyncStatus; checking: boolean }) {
   const line = 'ml-[2.375rem] mt-0.5 flex flex-wrap items-center gap-x-1.5 text-label font-normal';
   if (!sync) return <span className={cn(line, 'text-text-muted')}>{checking ? 'Checking QAI Cloud…' : 'Not checked'}</span>;
@@ -381,9 +410,9 @@ function CloudLine({ sync, checking }: { sync?: ProjectSyncStatus; checking: boo
   const Icon = sync.offline ? CloudOff : conflicts ? CloudAlert : something ? Cloud : CloudCheck;
   return (
     <span className={line}>
-      <span className={cn('inline-flex items-center gap-1 font-medium', conflicts ? 'text-cc-text' : something ? 'text-text' : 'text-passed-text')}>
+      <span className={cn('inline-flex flex-wrap items-center gap-1 font-medium', conflicts ? 'text-cc-text' : something ? 'text-text' : 'text-passed-text')}>
         <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-        {projectSyncText(sync)}
+        {something ? <SyncDirections counts={projectSyncCounts(sync)} /> : projectSyncText(sync)}
       </span>
       <span className="text-text-muted">
         · {sync.canSync ? (sync.offline ? 'offline, last known' : sync.lastSyncedAt ? `synced ${formatStarted(sync.lastSyncedAt)}` : 'not synced yet') : 'Viewer: view in QAI Cloud'}

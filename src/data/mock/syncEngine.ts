@@ -36,6 +36,8 @@ import {
   onlyKnownIssueChanged,
   changeOf,
   contentHash,
+  heldWithDependents,
+  sendNeeds,
   itemKey,
   itemName,
   keepMineVersion,
@@ -629,6 +631,8 @@ export interface SyncOutcome {
   resultsGot: number;
   /** D99: result decisions sent and got (BR-SYNC-19). */
   decisionsSent: number;
+  /** D114: items held back on this computer (BR-SYNC-22). */
+  kept?: number;
   decisionsGot: number;
   /** The new Sync # when something was sent. */
   sync?: number;
@@ -643,7 +647,7 @@ export function syncProject(
   w: MockWorld,
   userId: ID,
   projectId: ID,
-  opts: { resolutions?: Record<string, Resolution>; note?: string; expect?: string },
+  opts: { resolutions?: Record<string, Resolution>; note?: string; expect?: string; hold?: string[] },
   now: string,
 ): SyncOutcome {
   checkCloud(w, userId, projectId, now);
@@ -657,9 +661,15 @@ export function syncProject(
   const sync = localSyncOf(db, projectId);
   const heads = cloudHeads(w, cp.cloudProjectId);
   let incoming = status.items.filter((i) => i.direction === 'get' || (i.direction === 'conflict' && resolutions[i.key] === 'take_cloud'));
-  const outgoing = status.items.filter((i) => i.direction === 'send' || (i.direction === 'conflict' && resolutions[i.key] === 'keep_mine'));
-  // D102: a test kept or sent into a suite the cloud removed keeps that suite: the suite goes back up instead of going away here.
   const localNow = localItems(db, projectId);
+  // D114 (BR-SYNC-22): items held back stay on this computer, with everything that needs them; conflicts can't be held back.
+  const sendKeys = new Set(status.items.filter((i) => i.direction === 'send').map((i) => i.key));
+  const held = heldWithDependents(
+    (opts.hold ?? []).filter((k) => sendKeys.has(k)),
+    sendNeeds(status.items, (k) => localNow.get(k)?.content),
+  );
+  const outgoing = status.items.filter((i) => (i.direction === 'send' && !held.has(i.key)) || (i.direction === 'conflict' && resolutions[i.key] === 'keep_mine'));
+  // D102: a test kept or sent into a suite the cloud removed keeps that suite: the suite goes back up instead of going away here.
   const keptSuites = new Set(outgoing.filter((i) => i.kind === 'test').map((i) => (localNow.get(i.key)?.content as TestContent | undefined)?.suiteId).filter(Boolean));
   const restored = incoming.filter((i) => i.kind === 'suite' && keptSuites.has(i.itemId) && heads.get(i.key)?.deleted && localNow.has(i.key));
   if (restored.length) {
@@ -755,7 +765,16 @@ export function syncProject(
   sync.lastSyncedAt = now;
   checkCloud(w, userId, projectId, now);
   const pick = (i: SyncItem) => ({ kind: i.kind, itemId: i.itemId, name: i.name, change: i.change });
-  return { sent: outgoing.map(pick), got: incoming.map(pick), resultsSent: toSend.length, resultsGot, decisionsSent: decided.sent, decisionsGot: decided.got, ...(number ? { sync: number } : {}) };
+  return {
+    sent: outgoing.map(pick),
+    got: incoming.map(pick),
+    resultsSent: toSend.length,
+    resultsGot,
+    decisionsSent: decided.sent,
+    decisionsGot: decided.got,
+    ...(number ? { sync: number } : {}),
+    ...(held.size ? { kept: held.size } : {}),
+  };
 }
 
 /** What the sync review compares for one item: this computer, the version it is based on, and the cloud's latest. */

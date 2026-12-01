@@ -360,12 +360,69 @@ export type SyncCounts = Pick<ProjectSyncStatus, 'items' | 'resultsToSend' | 're
  * scripts (D98: they are recorded by runs, many at a time) and result decisions (D99).
  */
 export function projectSyncText(s: SyncCounts): string {
+  const c = projectSyncCounts(s);
+  const parts = [c.send && `${c.send} to send`, c.get && `${c.get} to get`, c.conflicts && plural(c.conflicts, 'conflict')].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Up to date';
+}
+
+/** The numbers behind projectSyncText, so the Projects line can put ↑ / ↓ next to the words (D114). */
+export function projectSyncCounts(s: SyncCounts): { send: number; get: number; conflicts: number } {
   const n = (d: SyncItem['direction']) => s.items.filter((i) => i.direction === d && i.kind !== 'script').length;
   const scripts = (d: SyncItem['direction']) => (s.items.some((i) => i.direction === d && i.kind === 'script') ? 1 : 0);
-  const send = n('send') + scripts('send') + (s.resultsToSend > 0 ? 1 : 0) + ((s.decisionsToSend ?? 0) > 0 ? 1 : 0);
-  const get = n('get') + scripts('get') + (s.resultsToGet > 0 ? 1 : 0) + ((s.decisionsToGet ?? 0) > 0 ? 1 : 0);
-  const parts = [send && `${send} to send`, get && `${get} to get`, n('conflict') && plural(n('conflict'), 'conflict')].filter(Boolean);
-  return parts.length ? parts.join(' · ') : 'Up to date';
+  return {
+    send: n('send') + scripts('send') + (s.resultsToSend > 0 ? 1 : 0) + ((s.decisionsToSend ?? 0) > 0 ? 1 : 0),
+    get: n('get') + scripts('get') + (s.resultsToGet > 0 ? 1 : 0) + ((s.decisionsToGet ?? 0) > 0 ? 1 : 0),
+    conflicts: n('conflict'),
+  };
+}
+
+/**
+ * BR-SYNC-22 (D114): for each item to send, the other items to send it can't go without: a test needs its new suite; an
+ * account its new platform and environment; a platform the new environments it has addresses for; a knowledge item the
+ * new suite or test it applies to; a script the test it was recorded for, whenever that test is being sent.
+ */
+export function sendNeeds(items: Pick<SyncItem, 'key' | 'kind' | 'direction' | 'change'>[], contentOf: (key: string) => SyncContent | undefined): Record<string, string[]> {
+  const sends = new Map(items.filter((i) => i.direction === 'send').map((i) => [i.key, i]));
+  const added = (key: string) => sends.get(key)?.change === 'added';
+  const out: Record<string, string[]> = {};
+  for (const i of sends.values()) {
+    const c = contentOf(i.key);
+    if (!c) continue;
+    let wants: string[] = [];
+    if (i.kind === 'test') wants = [(c as TestContent).suiteId ? `suite:${(c as TestContent).suiteId}` : ''];
+    else if (i.kind === 'account') wants = [`platform:${(c as AccountContent).platformId}`, `environment:${(c as AccountContent).environmentId}`];
+    else if (i.kind === 'platform') wants = Object.keys((c as PlatformContent).urls).map((e) => `environment:${e}`);
+    else if (i.kind === 'knowledge') {
+      const sc = (c as KnowledgeContent).scope;
+      wants = [sc.kind === 'suite' ? `suite:${sc.suiteId}` : sc.kind === 'test' ? `test:${sc.testId}` : ''];
+    }
+    const needs = wants.filter((k) => k && added(k));
+    if (i.kind === 'script' && sends.has(`test:${(c as ScriptContent).testId}`)) needs.push(`test:${(c as ScriptContent).testId}`);
+    if (needs.length) out[i.key] = needs;
+  }
+  return out;
+}
+
+/** BR-SYNC-22: what stays on this computer: the items held back, and everything that needs one of them. */
+export function heldWithDependents(held: Iterable<string>, needs: Record<string, string[]>): Set<string> {
+  const out = new Set(held);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [key, wants] of Object.entries(needs)) if (!out.has(key) && wants.some((w) => out.has(w))) (out.add(key), (grew = true));
+  }
+  return out;
+}
+
+/** BR-SYNC-22: ticking an item to send ticks what it needs too. */
+export function releaseWithNeeds(key: string, held: Set<string>, needs: Record<string, string[]>): Set<string> {
+  const out = new Set(held);
+  const visit = (k: string) => {
+    if (!out.delete(k) && k !== key) return;
+    for (const w of needs[k] ?? []) visit(w);
+  };
+  visit(key);
+  return out;
 }
 
 /** D101: library changes waiting to be sent from this computer ("3 to send"): items to send or in conflict; scripts count as one. Results and decisions upload by themselves. */
@@ -387,13 +444,15 @@ function andList(parts: (string | false | 0 | undefined)[]): string {
 }
 
 /** Toast after Sync: "Synced: sent 1 suite and 5 results; got Environments and 12 results." / "Already up to date." */
-export function syncOutcomeText(o: { sent: Pick<SyncItem, 'kind'>[]; got: Pick<SyncItem, 'kind'>[]; resultsSent: number; resultsGot: number; decisionsSent?: number; decisionsGot?: number; sync?: number }): string {
+export function syncOutcomeText(o: { sent: Pick<SyncItem, 'kind'>[]; got: Pick<SyncItem, 'kind'>[]; resultsSent: number; resultsGot: number; decisionsSent?: number; decisionsGot?: number; sync?: number; kept?: number }): string {
   const side = (items: Pick<SyncItem, 'kind'>[], results: number, decisions = 0) =>
     andList([itemsText(items), results && plural(results, 'result'), decisions && decisionsText(decisions)]);
   const sent = side(o.sent, o.resultsSent, o.decisionsSent);
   const got = side(o.got, o.resultsGot, o.decisionsGot);
-  if (!sent && !got) return 'Already up to date.';
-  return `Synced${o.sync ? ` (Sync #${o.sync})` : ''}: ${[sent && `sent ${sent}`, got && `got ${got}`].filter(Boolean).join('; ')}.`;
+  // D114: what was held back stays on this computer and still counts as "to send".
+  const kept = o.kept ? `kept ${plural(o.kept, 'change')} on this computer` : '';
+  if (!sent && !got) return kept ? `Nothing synced; ${kept}.` : 'Already up to date.';
+  return `Synced${o.sync ? ` (Sync #${o.sync})` : ''}: ${[sent && `sent ${sent}`, got && `got ${got}`, kept].filter(Boolean).join('; ')}.`;
 }
 
 // ---------- results and runs (BR-SYNC-09, BR-SYNC-10, BR-SYNC-11) ----------

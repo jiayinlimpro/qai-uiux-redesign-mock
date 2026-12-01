@@ -65,8 +65,9 @@ and Edit test ("You're a Tester in this project. You can run tests, review resul
 suites, tests, environments and knowledge is locked; ask a project Admin."); New test, Import, New suite, Edit, Clone and Move
 to Suites are disabled with that reason; the data layer refuses any other library change (the real product's server refuses
 it). The desktop learns the role when it checks the cloud. A Tester's Sync sends results, result decisions, scripts and
-Known issue marks; library changes made before the role changed show in Sync review as "can't be sent" (Take cloud for a
-conflict; Keep mine is unavailable) and Sync stays disabled until they are resolved.
+Known issue marks; library changes made before the role changed show in Sync review unticked and locked ("Stays on this
+computer: your role is Tester", D114), so the Tester can still sync to get the team's changes; for a conflict Keep mine is
+unavailable (Take cloud).
 
 A workspace role alone never syncs: a Workspace admin or Workspace viewer who is not in a project sees it with their workspace
 role as the chip in the project header ("Workspace viewer"); C.1 cards show a chip only for a project role (the workspace
@@ -108,7 +109,7 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
 
 ## Desktop screens
 ### Projects (1.2) — where QAs sync
-- A connected project shows its sync line under its name: icon + text ("Up to date", or "2 to send · 1 to get · 1 conflict";
+- A connected project shows its sync line under its name: icon + text ("Up to date", or "↑ 2 to send · ↓ 1 to get · 1 conflict", arrows next to the words, D114;
   results count once each way) · "synced Today 10:02" (offline: "offline, last known"; Viewer: "Viewer: view in QAI Cloud").
 - **Sync** button in the row (primary when there is something to sync; unavailable offline; not shown to Viewers) opens the
   sync review.
@@ -131,8 +132,13 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   **On this computer | After sync**. A test compares field by field under its suite's name (D102); a suite compares its name
   and ID prefix; an environment, platform, account or knowledge item compares field by field. Accounts compare without a
   password (D103). A get is named by what is coming (the cloud's test ID and title).
-- Sticky bar: **Note for your team (optional)** (only when something is sent) · "Choose for n conflicts to sync." · Cancel ·
-  **Sync** (disabled until every conflict has a choice).
+- **Hold back** (D114, BR-SYNC-22): each item under You'll send has a tick box, all ticked; "Untick what isn't ready: it stays
+  on this computer and is listed again next time." Title and count read "You'll send (1 of 2)"; **Send all** ticks everything
+  again. An unticked item is muted with "Stays on this computer this time." (or "… with <name>, which it needs."). Items that
+  need each other move together. You'll get has no tick boxes.
+- Sticky bar: **Note for your team (optional)** (only when something is sent) · "Choose for n conflicts to sync." or "Sends n,
+  keeps k on this computer, gets m." · Cancel · **Sync** (**Get only** when nothing is sent; disabled until every conflict has
+  a choice, or when there is nothing to send or get).
 - If the cloud or this computer changed since the review opened, Sync refuses: "Something changed since you opened this review.
   Review the changes again, then sync." and the review reloads.
 - Nothing to sync: "Everything is up to date".

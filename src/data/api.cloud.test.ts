@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as api from './api';
-import { getDb, getWorld, mutate, resetMockDb, setMockLatency } from './mock/store';
+import { getDb, getWorld, mutate, mutateWorld, resetMockDb, setMockLatency } from './mock/store';
+import { syncOutcomeText } from '@/lib/syncRules';
 
 beforeEach(() => resetMockDb());
 setMockLatency(0);
@@ -175,6 +176,63 @@ describe('a Tester (scenario 12, D106)', () => {
     const s = await status();
     expect(s.items.map((i) => [i.kind, i.direction, Boolean(i.blocked)])).toEqual([['test', 'send', false]]); // a known issue mark may go up
     await api.syncProject(QC);
+  });
+});
+
+describe('holding back changes when syncing (D114, BR-SYNC-22)', () => {
+  it('Sam keeps an unfinished test on his computer and still sends the finished one and gets Ali\'s change', async () => {
+    await api.switchUser('u-ali');
+    await editTest('t-nav-01', { title: 'Ali nav' });
+    await api.syncProject(QC);
+    await api.switchUser('u-sam');
+    await editTest('t-cnt-01', { title: 'Sam finished' });
+    await editTest('t-cnt-03', { title: 'Sam half done' });
+    const out = await api.syncProject(QC, { hold: ['test:t-cnt-03'] });
+    expect(out.sent.map((x) => x.itemId)).toEqual(['t-cnt-01']);
+    expect(out.got.map((x) => x.itemId)).toEqual(['t-nav-01']);
+    expect(out.kept).toBe(1);
+    expect(syncOutcomeText(out)).toMatch(/kept 1 change on this computer/);
+    expect((await api.getTest('t-nav-01')).title).toBe('Ali nav');
+    const { send, get } = await byDirection();
+    expect({ send, get }).toEqual({ send: ['CNT-03 · Sam half done'], get: [] }); // still to send, listed again next time
+    await api.switchUser('u-ali');
+    await api.syncProject(QC);
+    expect((await api.getTest('t-cnt-03')).title).not.toBe('Sam half done'); // the team never got it
+    expect((await api.getTest('t-cnt-01')).title).toBe('Sam finished');
+  });
+
+  it('a new test needs its new suite: holding the suite keeps the test too; the review says what each item needs', async () => {
+    const suite = await api.createSuite(QC, '99 Checkout', 'CHK');
+    await api.createTest({ projectId: QC, suiteId: suite.id, testId: 'CHK-01', title: 'Pay by card', steps: ['Pay'], linkedKnowledge: [] });
+    const review = await api.getSyncReview(QC);
+    const test = review.items.find((i) => i.kind === 'test')!;
+    expect(test.needs).toEqual([`suite:${suite.id}`]);
+    const out = await api.syncProject(QC, { hold: [`suite:${suite.id}`] });
+    expect(out.sent).toEqual([]);
+    expect(out.kept).toBe(2);
+    expect(out.sync).toBeUndefined(); // nothing sent: no numbered Sync
+    expect((await byDirection()).send.length).toBe(2);
+  });
+
+  it('a Tester\'s changes stay on the computer while the Tester gets the team\'s changes', async () => {
+    await api.switchUser('u-ali');
+    await editTest('t-nav-01', { title: 'Ali nav' });
+    await api.syncProject(QC);
+    await api.switchUser('u-sam');
+    await editTest('t-cnt-01', { title: 'Sam edit' }); // made while Sam was still an Editor
+    mutateWorld((w) => {
+      const m = w.cloud.projects.find((x) => x.id === 'cp-qcfixer')!.members.find((x) => x.userId === 'u-sam')!;
+      m.role = 'tester';
+    });
+    // Without holding back, a Tester's library change is refused (D106) ...
+    const blocked = (await status()).items.filter((i) => i.blocked).map((i) => i.key);
+    expect(blocked).toEqual(['test:t-cnt-01']);
+    await expect(api.syncProject(QC)).rejects.toThrow();
+    // ... held back (the review starts with it unticked and locked), the Sync gets the team's changes.
+    const out = await api.syncProject(QC, { hold: blocked });
+    expect(out.got.map((x) => x.itemId)).toContain('t-nav-01');
+    expect(out.sent).toEqual([]);
+    expect((await api.getTest('t-cnt-01')).title).toBe('Sam edit'); // still here
   });
 });
 

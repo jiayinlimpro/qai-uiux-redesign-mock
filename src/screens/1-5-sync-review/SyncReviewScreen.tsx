@@ -11,7 +11,7 @@ import { ItemDiffView } from '@/components/ItemDiffView';
 import { useAsync } from '@/app/hooks/useAsync';
 import { to } from '@/app/routes';
 import { formatStarted, plural } from '@/lib/format';
-import { MODULES, decisionsText, hasSomethingToSync, kindLabels, moduleLabels, syncOutcomeText } from '@/lib/syncRules';
+import { MODULES, decisionsText, hasSomethingToSync, heldWithDependents, kindLabels, moduleLabels, releaseWithNeeds, syncOutcomeText } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
 
 const changeLabels = { added: 'Added', changed: 'Changed', removed: 'Removed' } as const;
@@ -20,6 +20,8 @@ const changeLabels = { added: 'Added', changed: 'Changed', removed: 'Removed' } 
  * 1.5 Sync review (D95, BR-SYNC-06, 16-cloud.md § Sync): opened from Projects › Sync. Everything a Sync would do, as
  * comparisons, before anything happens: conflicts first (each needs Keep mine or Take cloud, with both versions side by
  * side, BR-SYNC-13), then what you'll send and what you'll get, by module. Confirm with Sync (optional note).
+ * D114 (BR-SYNC-22): each item to send has a tick box (all ticked); an unticked one stays on this computer this time, with
+ * what needs it. You'll get is always everything.
  */
 export function SyncReviewScreen() {
   const { projectId = '' } = useParams();
@@ -28,6 +30,7 @@ export function SyncReviewScreen() {
   const review = useAsync(() => getSyncReview(projectId), [projectId, tick]);
   const [choices, setChoices] = useState<Record<string, Resolution>>({});
   const [note, setNote] = useState('');
+  const [heldChoice, setHeld] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,9 +49,17 @@ export function SyncReviewScreen() {
   const sends = items.filter((i) => i.direction === 'send');
   const gets = items.filter((i) => i.direction === 'get');
   const unchosen = conflicts.filter((c) => !choices[c.key]).length;
-  // D106: library changes a Tester made here can't go up (a conflict can still Take cloud).
-  const refused = items.filter((i) => i.blocked && (i.direction === 'send' || choices[i.key] === 'keep_mine'));
-  const sendsSomething = sends.length > 0 || status.resultsToSend > 0 || status.decisionsToSend > 0 || conflicts.some((c) => choices[c.key] === 'keep_mine');
+  // D114: what each item to send needs; a Tester's changes (D106) start held back and can't be ticked.
+  const needs = Object.fromEntries(sends.filter((i) => i.needs).map((i) => [i.key, i.needs!]));
+  const lockedKeys = sends.filter((i) => i.blocked).map((i) => i.key);
+  const held = heldChoice ?? heldWithDependents(lockedKeys, needs);
+  const toggle = (key: string, send: boolean) => setHeld(send ? releaseWithNeeds(key, held, needs) : heldWithDependents([...held, key], needs));
+  const sending = sends.filter((i) => !held.has(i.key));
+  const nameOf = (key: string) => sends.find((i) => i.key === key)?.name ?? key;
+  // D106: a Tester's Keep mine on a conflict can't go up (Take cloud can). Their changes to send simply stay here (D114).
+  const refused = items.filter((i) => i.blocked && i.direction === 'conflict' && choices[i.key] === 'keep_mine');
+  const sendsSomething = sending.length > 0 || status.resultsToSend > 0 || status.decisionsToSend > 0 || conflicts.some((c) => choices[c.key] === 'keep_mine');
+  const getsSomething = gets.length > 0 || status.resultsToGet > 0 || status.decisionsToGet > 0 || conflicts.some((c) => choices[c.key] === 'take_cloud');
   // Results and result decisions (D99) ride along with the items: shown as "+ 5 results · 2 result decisions".
   const extras = (results: number, decisions: number) => [results && plural(results, 'result'), decisions && decisionsText(decisions)].filter(Boolean).join(' · ');
   const sendExtra = extras(status.resultsToSend, status.decisionsToSend);
@@ -58,12 +69,13 @@ export function SyncReviewScreen() {
     setBusy(true);
     setError(null);
     try {
-      const out = await syncProject(projectId, { resolutions: choices, note, token });
+      const out = await syncProject(projectId, { resolutions: choices, note, token, hold: [...held] });
       navigate(to.projects(), { state: { flash: `${status.cloudProjectName}: ${syncOutcomeText(out)}` } });
     } catch (e) {
       setBusy(false);
       if (e instanceof Error && e.name === 'SyncChangedError') {
         setChoices({});
+        setHeld(null);
         setTick((n) => n + 1);
       }
       setError(isOfflineError(e) ? "You're offline. Sync works again when you're back online." : e instanceof Error ? e.message : String(e));
@@ -87,11 +99,12 @@ export function SyncReviewScreen() {
         </p>
       )}
 
-      {refused.length > 0 && (
+      {(refused.length > 0 || lockedKeys.length > 0) && (
         <p role="alert" className="flex items-start gap-2 rounded-card border border-cc-border bg-cc-fill px-4 py-2.5 text-cc-text">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Your role in this project is Tester, so changes to the library can't be sent: {refused.map((i) => i.name).join(', ')}. Take cloud for each conflict, or ask a project
-          Admin to make you an Editor.
+          Your role in this project is Tester, so changes to the library can't be sent:{' '}
+          {[...refused, ...sends.filter((i) => i.blocked)].map((i) => i.name).join(', ')}. They stay on this computer; you can still get your team's changes. Take cloud for each
+          conflict, or ask a project Admin to make you an Editor.
         </p>
       )}
 
@@ -103,7 +116,7 @@ export function SyncReviewScreen() {
         <>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
             <Summary label="Conflicts" value={conflicts.length} tone={conflicts.length ? 'cc' : undefined} />
-            <Summary label="You'll send" value={sends.length} sub={sendExtra ? `+ ${sendExtra}` : undefined} />
+            <Summary label="You'll send" value={sending.length} sub={[held.size ? `of ${sends.length}` : '', sendExtra ? `+ ${sendExtra}` : ''].filter(Boolean).join(' ') || undefined} />
             <Summary label="You'll get" value={gets.length} sub={getExtra ? `+ ${getExtra}` : undefined} />
           </dl>
 
@@ -116,8 +129,15 @@ export function SyncReviewScreen() {
           )}
           <Section
             icon={CloudUpload}
-            title={`You'll send (${sends.length})`}
-            description="Your changes on this computer. Compare the cloud now with how it will be after the sync."
+            title={held.size ? `You'll send (${sending.length} of ${sends.length})` : `You'll send (${sends.length})`}
+            description="Your changes on this computer. Compare the cloud now with how it will be after the sync. Untick what isn't ready: it stays on this computer and is listed again next time."
+            action={
+              held.size > lockedKeys.length ? (
+                <Button size="sm" onClick={() => setHeld(heldWithDependents(lockedKeys, needs))}>
+                  Send all
+                </Button>
+              ) : undefined
+            }
             extra={
               [
                 status.resultsToSend && `${plural(status.resultsToSend, 'result')} waiting to upload (results upload by themselves when you're online).`,
@@ -127,7 +147,11 @@ export function SyncReviewScreen() {
                 .join(' ') || undefined
             }
           >
-            <ModuleGroups items={sends} empty={sendExtra ? 'No suite, environment, knowledge or script changes.' : 'Nothing to send.'} />
+            <ModuleGroups
+              items={sends}
+              empty={sendExtra ? 'No suite, environment, knowledge or script changes.' : 'Nothing to send.'}
+              pick={{ held, onToggle: toggle, needs, nameOf }}
+            />
           </Section>
           <Section
             icon={CloudDownload}
@@ -162,11 +186,19 @@ export function SyncReviewScreen() {
                 )}
               </div>
               <p className="text-label font-normal text-text-muted" aria-live="polite">
-                {unchosen > 0 ? `Choose for ${plural(unchosen, 'conflict')} to sync.` : refused.length > 0 ? `Your role can't send ${plural(refused.length, 'change')}.` : ''}
+                {unchosen > 0
+                  ? `Choose for ${plural(unchosen, 'conflict')} to sync.`
+                  : refused.length > 0
+                    ? `Your role can't send ${plural(refused.length, 'change')}.`
+                    : !sendsSomething && !getsSomething
+                      ? 'Nothing to sync: every change to send is held back.'
+                      : held.size > 0
+                        ? `Sends ${sending.length}, keeps ${held.size} on this computer${gets.length ? `, gets ${gets.length}` : ''}.`
+                        : ''}
               </p>
               <BackLink button label="Cancel" />
-              <Button type="submit" variant="primary" icon={RefreshCw} disabled={unchosen > 0 || refused.length > 0 || busy}>
-                {busy ? 'Syncing…' : 'Sync'}
+              <Button type="submit" variant="primary" icon={RefreshCw} disabled={unchosen > 0 || refused.length > 0 || (!sendsSomething && !getsSomething) || busy}>
+                {busy ? 'Syncing…' : sendsSomething ? 'Sync' : 'Get only'}
               </Button>
             </form>
           </div>
@@ -201,26 +233,35 @@ function Summary({ label, value, sub, tone }: { label: string; value: number; su
   );
 }
 
-function Section({ icon: Icon, title, description, extra, children }: { icon: typeof CloudUpload; title: string; description: string; extra?: string; children: React.ReactNode }) {
+function Section({ icon: Icon, title, description, extra, action, children }: { icon: typeof CloudUpload; title: string; description: string; extra?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-soft-text">
           <Icon aria-hidden="true" className="size-[18px]" />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-h3">{title}</h2>
           <p className="text-label font-normal text-text-muted">{description}</p>
           {extra && <p className="text-label font-normal text-text-muted">{extra}</p>}
         </div>
+        {action}
       </div>
       {children}
     </section>
   );
 }
 
+/** D114: the tick boxes of You'll send. */
+interface SendPick {
+  held: Set<string>;
+  onToggle: (key: string, send: boolean) => void;
+  needs: Record<string, string[]>;
+  nameOf: (key: string) => string;
+}
+
 /** Items of one direction, grouped Suites · Environments · Knowledge; each expands to its comparison. */
-function ModuleGroups({ items, empty }: { items: SyncReviewItem[]; empty: string }) {
+function ModuleGroups({ items, empty, pick }: { items: SyncReviewItem[]; empty: string; pick?: SendPick }) {
   if (items.length === 0) return <p className="rounded-control border border-dashed border-border px-4 py-3 text-text-muted">{empty}</p>;
   return (
     <div className="flex flex-col gap-3">
@@ -233,7 +274,7 @@ function ModuleGroups({ items, empty }: { items: SyncReviewItem[]; empty: string
             {items
               .filter((i) => i.module === m)
               .map((i) => (
-                <ItemRow key={i.key} item={i} />
+                <ItemRow key={i.key} item={i} pick={pick} />
               ))}
           </ul>
         </div>
@@ -242,12 +283,29 @@ function ModuleGroups({ items, empty }: { items: SyncReviewItem[]; empty: string
   );
 }
 
-function ItemRow({ item }: { item: SyncReviewItem }) {
+function ItemRow({ item, pick }: { item: SyncReviewItem; pick?: SendPick }) {
   const [open, setOpen] = useState(false);
   const panel = `diff-${item.key}`;
+  const kept = pick?.held.has(item.key) ?? false;
+  // Why it stays here when it wasn't unticked itself: it needs an item that stays (BR-SYNC-22).
+  const waitsFor = kept ? (pick!.needs[item.key] ?? []).filter((k) => pick!.held.has(k)) : [];
   return (
-    <li>
-      <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((v) => !v)} className="flex w-full flex-wrap items-center gap-2 px-4 py-2.5 text-left hover:bg-hover">
+    <li className="flex items-start">
+      {pick && (
+        <span className="flex shrink-0 items-center py-2.5 pl-4">
+          <input
+            type="checkbox"
+            className="h-4 w-4 cursor-pointer accent-accent disabled:cursor-not-allowed"
+            checked={!kept}
+            disabled={item.blocked}
+            onChange={(e) => pick.onToggle(item.key, e.target.checked)}
+            aria-label={`Send ${item.name}`}
+            aria-describedby={waitsFor.length || item.blocked || kept ? `${panel}-kept` : undefined}
+          />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+      <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((v) => !v)} className={cn('flex w-full flex-wrap items-center gap-2 px-4 py-2.5 text-left hover:bg-hover', kept && 'text-text-muted')}>
         <span className="min-w-0 flex-1">
           <span className="font-medium">{item.name}</span>
           <span className="text-text-muted"> · {kindLabels[item.kind]}</span>
@@ -260,11 +318,21 @@ function ItemRow({ item }: { item: SyncReviewItem }) {
         )}
         <span className="text-label text-accent">{open ? 'Hide changes' : 'Compare'}</span>
       </button>
+      {pick && kept && (
+        <p id={`${panel}-kept`} className="-mt-1.5 px-4 pb-2.5 text-label font-normal text-text-muted">
+          {item.blocked
+            ? 'Stays on this computer: your role is Tester.'
+            : waitsFor.length
+              ? `Stays on this computer with ${waitsFor.map(pick.nameOf).join(', ')}, which it needs.`
+              : 'Stays on this computer this time.'}
+        </p>
+      )}
       {open && (
         <div id={panel} className="border-t border-border bg-bg px-4 py-3">
           <ItemDiffView diff={item.diff} />
         </div>
       )}
+      </div>
     </li>
   );
 }

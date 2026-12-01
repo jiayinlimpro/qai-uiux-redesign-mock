@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { CloudUpload } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { getSyncStatus } from '@/data/api';
 import { useAsync } from '@/app/hooks/useAsync';
 import { to } from '@/app/routes';
@@ -22,7 +22,7 @@ export function ToSendChip({ projectId, connected }: { projectId: string; connec
       className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-surface px-3 text-label font-medium text-text hover:bg-hover')}
       title="Changes on this computer that your team doesn't have yet. Open the Sync review."
     >
-      <CloudUpload aria-hidden="true" className="size-4 text-accent" />
+      <ArrowUp aria-hidden="true" className="size-4 text-accent" />
       {n} to send
     </Link>
   );

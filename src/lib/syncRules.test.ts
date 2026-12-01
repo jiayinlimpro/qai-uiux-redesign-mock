@@ -17,6 +17,10 @@ import {
   reviewToken,
   runName,
   cloudRunState,
+  heldWithDependents,
+  projectSyncCounts,
+  releaseWithNeeds,
+  sendNeeds,
   runCodeFor,
   runShortName,
   scriptBasis,
@@ -275,5 +279,35 @@ describe("teammates' runs in the Runs list (BR-SYNC-11, D98)", () => {
     expect(ranByLabel(runs[0]!)).toBe('You');
     expect(ranByLabel(runs[1]!)).toBe('Ali Rahman');
     expect(ranByOptions(runs)).toEqual([{ label: 'You', count: 2 }, { label: 'Ali Rahman', count: 2 }, { label: 'Bea Lim', count: 1 }]);
+  });
+});
+
+describe('holding back changes to send (D114, BR-SYNC-22)', () => {
+  const item = (key: string, change: 'added' | 'changed' = 'changed', direction: 'send' | 'get' = 'send') => ({ key, kind: key.split(':')[0] as never, direction, change, module: 'suites' as const, itemId: key, name: key });
+  const items = [item('suite:s9', 'added'), item('test:t1', 'added'), item('test:t2'), item('platform:p9', 'added'), item('environment:e9', 'added'), item('account:a1', 'added'), item('script:t1'), item('suite:s1', 'changed')];
+  const content: Record<string, unknown> = {
+    'test:t1': { suiteId: 's9' },
+    'test:t2': { suiteId: 's1' }, // its suite only changed: not needed
+    'account:a1': { platformId: 'p9', environmentId: 'e9' },
+    'platform:p9': { urls: { e9: 'https://x', 'env-uat': null } },
+    'script:t1': { testId: 't1' },
+  };
+  const needs = sendNeeds(items, (k) => content[k] as never);
+  it('a test needs its new suite; an account its new platform and environment; a script the test being sent', () => {
+    expect(needs).toEqual({ 'test:t1': ['suite:s9'], 'account:a1': ['platform:p9', 'environment:e9'], 'platform:p9': ['environment:e9'], 'script:t1': ['test:t1'] });
+  });
+  it('holding an item keeps what needs it; ticking an item ticks what it needs', () => {
+    expect([...heldWithDependents(['suite:s9'], needs)].sort()).toEqual(['script:t1', 'suite:s9', 'test:t1']);
+    expect([...heldWithDependents(['environment:e9'], needs)].sort()).toEqual(['account:a1', 'environment:e9', 'platform:p9']);
+    const held = heldWithDependents(['suite:s9', 'environment:e9'], needs);
+    expect([...releaseWithNeeds('script:t1', held, needs)].sort()).toEqual(['account:a1', 'environment:e9', 'platform:p9']);
+    expect([...releaseWithNeeds('account:a1', held, needs)].sort()).toEqual(['script:t1', 'suite:s9', 'test:t1']);
+  });
+  it('the Projects line counts behind the arrows', () => {
+    expect(projectSyncCounts({ items: [item('test:t1'), item('test:t2'), item('test:t3', 'changed', 'get')], resultsToSend: 0, resultsToGet: 0 })).toEqual({ send: 2, get: 1, conflicts: 0 });
+  });
+  it('the outcome says what stayed on this computer', () => {
+    expect(syncOutcomeText({ sent: [{ kind: 'test' }], got: [], resultsSent: 0, resultsGot: 0, kept: 2, sync: 4 })).toBe('Synced (Sync #4): sent 1 test case; kept 2 changes on this computer.');
+    expect(syncOutcomeText({ sent: [], got: [], resultsSent: 0, resultsGot: 0, kept: 1 })).toBe('Nothing synced; kept 1 change on this computer.');
   });
 });

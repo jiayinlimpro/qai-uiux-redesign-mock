@@ -58,7 +58,7 @@ import { emptyDesktop } from './mock/cloudSeed';
 import { userName, type MockWorld } from './mock/world';
 import { accessLabel, canCreateProjects, canManageMembers, canSeeProject, managesWorkspace, projectRoleLabels, seesEveryProject } from '@/lib/accessRules';
 import { isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
-import { NO_SUITE_ID, NO_SUITE_NAME, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, runCodeFor, type DiffField, type NameContext } from '@/lib/syncRules';
+import { NO_SUITE_ID, NO_SUITE_NAME, itemDiff, itemFields, itemKey, latestResultsByStart, reviewToken, runCodeFor, sendNeeds, type DiffField, type NameContext } from '@/lib/syncRules';
 import {
   activityFeed,
   environmentOptions,
@@ -132,6 +132,8 @@ export type ItemDiff =
 
 export interface SyncReviewItem extends SyncItem {
   diff: ItemDiff;
+  /** D114 (BR-SYNC-22): send only: the keys of other items to send this one can't go without. */
+  needs?: string[];
   /** conflict: whose cloud changes Keep mine replaces (names). */
   replaces: string[];
 }
@@ -180,6 +182,7 @@ export async function getSyncReview(projectId: ID): Promise<SyncReview> {
       const states = itemStates(w, w.currentUserId, projectId);
       const ctx = bothNames(localNames(desktopOf(w, w.currentUserId), projectId), cloudNames(w, status.cloudProjectId));
       const kn = knowledgeNameMap(w, projectId, status.cloudProjectId);
+      const needs = sendNeeds(status.items, (k) => states.get(k)?.here);
       const items = status.items.map((i): SyncReviewItem => {
         const st = states.get(i.key)!;
         const diff =
@@ -188,7 +191,7 @@ export async function getSyncReview(projectId: ID): Promise<SyncReview> {
             : i.direction === 'get'
               ? diffOf(i.kind, st.here, st.cloud, ['On this computer', 'After sync'], ctx, kn)
               : diffOf(i.kind, st.here, st.cloud, ['Yours', 'Cloud'], ctx, kn);
-        return { ...i, diff, replaces: i.direction === 'conflict' ? st.replacedBy.map((id) => userName(w, id)) : [] };
+        return { ...i, diff, replaces: i.direction === 'conflict' ? st.replacedBy.map((id) => userName(w, id)) : [], ...(needs[i.key] ? { needs: needs[i.key] } : {}) };
       });
       return { status, items, token: reviewToken(status) };
     }),
@@ -199,7 +202,8 @@ export async function getSyncReview(projectId: ID): Promise<SyncReview> {
  * BR-SYNC-04..06 (D95): Sync the whole project: get the team's changes and results, send this computer's as one
  * numbered sync with an optional note. Every conflict needs a choice; `token` from the review refuses a stale review.
  */
-export async function syncProject(projectId: ID, opts: { resolutions?: Record<string, Resolution>; note?: string; token?: string } = {}): Promise<SyncOutcome> {
+/** `hold` (D114, BR-SYNC-22): keys of items to send that stay on this computer this time (with what needs them). */
+export async function syncProject(projectId: ID, opts: { resolutions?: Record<string, Resolution>; note?: string; token?: string; hold?: string[] } = {}): Promise<SyncOutcome> {
   await delay();
   return structuredClone(
     mutateWorld((w) =>
@@ -207,7 +211,12 @@ export async function syncProject(projectId: ID, opts: { resolutions?: Record<st
         w,
         w.currentUserId,
         projectId,
-        { ...(opts.resolutions ? { resolutions: opts.resolutions } : {}), ...(opts.note ? { note: opts.note } : {}), ...(opts.token !== undefined ? { expect: opts.token } : {}) },
+        {
+          ...(opts.resolutions ? { resolutions: opts.resolutions } : {}),
+          ...(opts.note ? { note: opts.note } : {}),
+          ...(opts.token !== undefined ? { expect: opts.token } : {}),
+          ...(opts.hold?.length ? { hold: opts.hold } : {}),
+        },
         now(),
       ),
     ),
