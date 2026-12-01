@@ -55,6 +55,17 @@ describe('markKnownIssue (BR-ACTION-02, BR-STATUS-06)', () => {
     expect(t!.version).toBe(1);
     expect((await api.getResult('res-12-abt-03')).status).toBe('failed');
   });
+  it('D112: marked from Run results, the selected failing results show it; other and passed results never change', async () => {
+    const passed = await api.getResult('res-12-nav-01');
+    expect(passed.status).toBe('passed');
+    expect((await api.getResult('res-12-cnt-04')).knownIssue).toBeUndefined();
+    await api.markKnownIssue(['t-cnt-04', passed.testId], { ticketRef: 'BUG-9' }, { resultIds: ['res-12-cnt-04', passed.id] });
+    expect((await api.getResult('res-12-cnt-04')).knownIssue).toMatchObject({ ticketRef: 'BUG-9', by: 'Sam Tan' });
+    expect((await api.getResult(passed.id)).knownIssue).toBeUndefined(); // a pass never carries it
+    expect((await api.getResult('res-12-abt-03')).knownIssue).toBeUndefined(); // not selected: unchanged
+    await api.markKnownIssue(['t-cnt-04'], { ticketRef: 'BUG-10' }); // from Test detail: no result changes
+    expect((await api.getResult('res-12-cnt-04')).knownIssue).toMatchObject({ ticketRef: 'BUG-9' });
+  });
 });
 
 describe('buildBugReport (BR-ACTION-03)', () => {

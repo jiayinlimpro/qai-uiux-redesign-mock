@@ -507,6 +507,11 @@ describe('dashboards (D93, BR-DASH)', () => {
     expect((await api.getProjectDashboard('cp-qcfixer', { environment: 'Staging' })).environment).toBeNull(); // unknown → All
   });
 
+  it('D112: a Known issue marked from a result reaches the cloud with that result', () => {
+    const r = getWorld().cloud.results.find((x) => x.runId === 'run-ali-retail-2' && x.testId === 't-retail-chk-04');
+    expect(r?.knownIssue).toMatchObject({ ticketRef: 'RET-88', by: 'Ali Rahman' });
+  });
+
   it('the same counts as QAI Cloud › Suites (one latest result per test, BR-SYNC-10)', async () => {
     const [d, v] = await Promise.all([api.getProjectDashboard('cp-qcfixer'), api.getCloudProjectView('cp-qcfixer')]);
     for (const r of d.rows) expect(r.status).toBe(v.latest[r.test.id]?.status ?? 'not_run');

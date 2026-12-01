@@ -42,7 +42,7 @@ import { snapshotEnvironment } from '@/lib/runRules';
 export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
-import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
+import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canCarryKnownIssue, canOverride, matchesResultFilters, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
 import { latestResultsByStart, runName, toSettingsContent } from '@/lib/syncRules';
 import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
@@ -1169,19 +1169,31 @@ function shareDecision(resultId: ID): void {
   const run = r && db.runs.find((x) => x.id === r.runId);
   if (run) mutateWorld((w) => pushDecisions(w, w.currentUserId, run.projectId));
 }
-/** BR-ACTION-02 / BR-STATUS-06: single or bulk; optional note and ticket reference; stored with who and when. Not a new version. */
-export async function markKnownIssue(testIds: ID[], input: KnownIssueInput): Promise<TestCase[]> {
+/**
+ * BR-ACTION-02 / BR-STATUS-06: single or bulk; optional note and ticket reference; stored with who and when. Not a new version.
+ * D112: `resultIds` (marked from Run results): the same mark is also saved on those results of these tests that failed or
+ * couldn't complete, so they show it; other results never change.
+ */
+export async function markKnownIssue(testIds: ID[], input: KnownIssueInput, opts: { resultIds?: ID[] } = {}): Promise<TestCase[]> {
   await delay();
-  return structuredClone(
+  const saved = structuredClone(
     mutate((db) => {
       const at = new Date().toISOString();
-      return testIds.map((id) => {
+      const marked = testIds.map((id) => {
         const t = findLibraryTest(db, id);
         t.knownIssue = { ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.ticketRef?.trim() ? { ticketRef: input.ticketRef.trim() } : {}), markedAt: at, by: currentUserName() };
         return t;
       });
+      const picked = new Set(opts.resultIds ?? []);
+      db.results = db.results.map((r) => {
+        const t = marked.find((x) => x.id === r.testId);
+        return picked.has(r.id) && t?.knownIssue && canCarryKnownIssue(r.status) ? { ...r, knownIssue: { ...t.knownIssue } } : r;
+      });
+      return marked;
     }),
   );
+  if (opts.resultIds?.[0]) shareDecision(opts.resultIds[0]); // D112: a saved mark is a result decision (BR-SYNC-19); one push per project
+  return saved;
 }
 /**
  * BR-ACTION-03: the bug report of a result, as editable fields (the dialog formats them for Copy with formatBugReport).

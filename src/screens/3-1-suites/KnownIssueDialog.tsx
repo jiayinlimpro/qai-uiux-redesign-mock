@@ -42,7 +42,7 @@ export function KnownIssueDialog({ test, onClose }: { test: TestCase; onClose: (
         </>
       }
     >
-      <p className="text-text-muted">The test still runs and its results are recorded; they are labelled “Known issue”.</p>
+      <p className="text-text-muted">The test still runs. From now on, its failures are labelled “Known issue”; statuses don't change and earlier results keep what they show.</p>
       <div className="mt-4 flex flex-col gap-4">
         <Field label="Note (optional)">{(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
         <Field label="Ticket reference (optional)" hint="e.g. a ClickUp task ID">

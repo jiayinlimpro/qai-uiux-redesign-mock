@@ -34,7 +34,7 @@ import { sumCost } from '@/lib/status';
 import { leadBrowser, notComparedReason } from '@/lib/resultRules';
 import { actionsFor, aiThoughtFor, deriveSteps, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 
-export const SEED_VERSION = 25; // 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: cloud sync world (D91); 20: team history for the dashboard (D93); 21: project sync of every module (D95); 22: workspace roles (D97); 23: runs, scripts and Not in a suite sync (D98); 24: override proof image and link (D99); 25: tests sync one by one, passwords stay local, run codes, roles (D101-D110)
+export const SEED_VERSION = 26; // 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: cloud sync world (D91); 20: team history for the dashboard (D93); 21: project sync of every module (D95); 22: workspace roles (D97); 23: runs, scripts and Not in a suite sync (D98); 24: override proof image and link (D99); 25: tests sync one by one, passwords stay local, run codes, roles (D101-D110); 26: a Known issue saved on a result (D112)
 
 /**
  * Mock engine pace for seeded demo runs: timer ticks per work tick (normal runs: 1). Run #14 has 14 work ticks left

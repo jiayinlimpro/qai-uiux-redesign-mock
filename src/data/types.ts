@@ -97,8 +97,8 @@ export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mo
   steps: ResultStep[]; cost: number; durationMs: number;
   flags: { worthALook?: string; scriptReRecorded?: boolean; visualChanges?: number };
   note?: string;                        // e.g. "Skipped by user", "No allowed browser selected (test allows Chrome, Safari)"
-  knownIssue?: { note?: string; ticketRef?: string };   // D109: the test's Known issue mark when this failed / couldn't-complete
-                                        // result was created (frozen); absent → the test's current mark is shown
+  knownIssue?: { note?: string; ticketRef?: string; markedAt: string; by?: string };   // D109, D112: the Known issue mark saved on
+                                        // this failed / couldn't-complete result, when it was created or marked from it; absent → no label
   overrides?: ResultOverride[];         // history, oldest first; the newest applies (D62); syncs as a result decision (D99, BR-SYNC-19)
   // Optional evidence, written when the result is created; empty → "Not recorded" (D58, CLAUDE.md rule 10)
   stepsSource?: 'test'|'ai_derived';    // the test's own numbered steps, or derived by the AI from a single paragraph

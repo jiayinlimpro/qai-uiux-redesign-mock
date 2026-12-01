@@ -244,6 +244,9 @@ function retailHistory(w: MockWorld, now: Date): void {
   const marked = plus(r2, 90);
   const chk04 = ali.tests.find((t) => t.id === 't-retail-chk-04')!;
   chk04.knownIssue = { note: 'Payment sandbox rejects the test card; the client is fixing the sandbox.', ticketRef: 'RET-88', markedAt: marked, by: userName(w, ALI) };
+  // D112: Ali marked it from the failed result, so that result carries the mark too.
+  const chk04Result = ali.results.find((r) => r.runId === 'run-ali-retail-2' && r.testId === chk04.id);
+  if (chk04Result) chk04Result.knownIssue = { ...chk04.knownIssue };
   const cat02 = ali.tests.find((t) => t.id === 't-retail-cat-02')!;
   cat02.expectedResult = 'Only products available in size M are listed, and the filter chip shows "Size: M".';
   cat02.version += 1;

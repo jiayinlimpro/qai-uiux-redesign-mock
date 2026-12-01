@@ -33,20 +33,17 @@ export interface ResultRow {
 export const NOT_IN_A_SUITE = 'Not in a suite';
 
 /**
- * BR-STATUS-06 (D109): the Known issue a result shows: the mark recorded when it was created (so removing the mark
- * later never changes history), else the test's current mark (older results, and marks added after the run).
+ * BR-STATUS-06 (D109, D112): the Known issue a result shows is only the mark saved on that result, never the test's current
+ * mark, so marking, changing or removing a test's mark later never changes what an earlier result shows.
  */
-export function resultKnownIssue(r: Pick<Result, 'knownIssue'> | null | undefined, test: Pick<TestCase, 'knownIssue'> | null | undefined): { note?: string; ticketRef?: string } | undefined {
-  if (r?.knownIssue) return r.knownIssue;
-  const k = test?.knownIssue;
-  return k ? { ...(k.note ? { note: k.note } : {}), ...(k.ticketRef ? { ticketRef: k.ticketRef } : {}) } : undefined;
-}
+export const resultKnownIssue = (r: Pick<Result, 'knownIssue'> | null | undefined): Result['knownIssue'] => r?.knownIssue;
 
-/** D109: what a new failed or couldn't-complete result records of its test's Known issue mark. */
+/** BR-STATUS-06 (D112): only failed and couldn't-complete results carry a Known issue; a pass never does. */
+export const canCarryKnownIssue = (status: Status) => status === 'failed' || status === 'couldnt_complete';
+
+/** BR-STATUS-06 (D109): what a new result saves of its test's Known issue mark (who and when included). */
 export function knownIssueToRecord(status: Status, test: Pick<TestCase, 'knownIssue'>): Result['knownIssue'] {
-  if ((status !== 'failed' && status !== 'couldnt_complete') || !test.knownIssue) return undefined;
-  const k = test.knownIssue;
-  return { ...(k.note ? { note: k.note } : {}), ...(k.ticketRef ? { ticketRef: k.ticketRef } : {}) };
+  return canCarryKnownIssue(status) && test.knownIssue ? { ...test.knownIssue } : undefined;
 }
 export const notRunKey = (testId: ID) => `not-run:${testId}`;
 
@@ -57,7 +54,7 @@ export const notRunKey = (testId: ID) => `not-run:${testId}`;
 export function buildResultRows(
   run: Pick<Run, 'testIds' | 'stoppedAt'>,
   results: Result[],
-  tests: Pick<TestCase, 'id' | 'testId' | 'title' | 'suiteId' | 'knownIssue'>[],
+  tests: Pick<TestCase, 'id' | 'testId' | 'title' | 'suiteId'>[],
   suites: Pick<Suite, 'id' | 'name'>[],
 ): ResultRow[] {
   const byTest = new Map(results.map((r) => [r.testId, r]));
@@ -78,7 +75,7 @@ export function buildResultRows(
       suiteName: t ? suiteName(t) : '',
       cost: r ? r.cost : null,
       ...(r?.flags.worthALook ? { worthALook: r.flags.worthALook } : {}),
-      knownIssue: Boolean(resultKnownIssue(r, t)),
+      knownIssue: Boolean(resultKnownIssue(r)),
       overridden: Boolean(r?.overrides?.length),
       ...(r?.note ? { note: r.note } : !r && run.stoppedAt ? { note: 'The run was stopped before this test' } : {}),
     };
@@ -339,6 +336,8 @@ export function decisionKeys(r: Result): string[] {
   };
   add('lead', r.steps);
   for (const b of r.perBrowser) if (b.browser !== lead) add(b.browser, b.steps);
+  // D112: a Known issue saved on the result; one slot per result, the newest saved mark wins (same shape as a visual key).
+  if (r.knownIssue) keys.push(`known|result|-|saved|${r.knownIssue.markedAt}`);
   return keys;
 }
 
@@ -381,7 +380,8 @@ function mergeVisual(steps: ResultStep[], other: ResultStep[] | undefined): Resu
 
 /**
  * BR-SYNC-19 (D99): result decisions follow their result to every computer. Two copies of one result merge: every override
- * from both is kept (oldest first) and the newest applies; each step keeps the newer Looks fine or Undo. Never a conflict;
+ * from both is kept (oldest first) and the newest applies; each step keeps the newer Looks fine or Undo; the newer saved Known
+ * issue mark is kept (D112). Never a conflict;
  * the evidence is never changed (CLAUDE.md rule 10). A newer run changes the test's status, not this result (BR-SYNC-10).
  */
 export function mergeResultDecisions(here: Result, other: Result): Result {
@@ -390,7 +390,10 @@ export function mergeResultDecisions(here: Result, other: Result): Result {
   const overrides = [...all.values()].sort((a, b) => a.at.localeCompare(b.at));
   const steps = mergeVisual(here.steps, other.steps);
   const perBrowser = here.perBrowser.map((b) => (b.steps ? { ...b, steps: mergeVisual(b.steps, other.perBrowser.find((x) => x.browser === b.browser)?.steps) } : b));
-  return withOverrides(withVisualCount(here, steps, perBrowser), overrides);
+  const merged = withOverrides(withVisualCount(here, steps, perBrowser), overrides);
+  // D112: the newer saved Known issue mark wins.
+  const theirs = other.knownIssue;
+  return theirs && (!here.knownIssue || here.knownIssue.markedAt < theirs.markedAt) ? { ...merged, knownIssue: { ...theirs } } : merged;
 }
 
 // ---------- evidence per browser (D86, BR-STATUS-03, BR-RUN-03) ----------

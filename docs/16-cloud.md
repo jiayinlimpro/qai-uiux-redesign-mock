@@ -154,10 +154,10 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
   fact; every action works (BR-SYNC-11). D99: Override and Looks fine too; they reach the team with the next sync.
 
 ### Result decisions (D99, BR-SYNC-19)
-- An override, Looks fine or its Undo follows its result. Made before the result was sent: it travels inside the result.
+- An override, Looks fine or its Undo, or a Known issue saved on the result (D112), follows its result. Made before the result was sent: it travels inside the result.
   Made after: it travels with the next Sync, from any computer that can sync (Admin, Editor, Tester).
 - Never a conflict: two copies of a result merge; every override is kept and the newest applies (D62); each step keeps the
-  newer of Looks fine / Undo. Evidence never changes.
+  newer of Looks fine / Undo; the newer saved Known issue mark wins. Evidence never changes.
 - A newer run does not drop an older result's override: the newer result decides the test's status (BR-SYNC-10); the old
   run keeps its decision on every computer, so it shows the same status everywhere.
 - Sync review: "+ n result decisions" under You'll send / You'll get, with a line saying what they are; the module lists say
