@@ -220,6 +220,7 @@ export function RunResultsScreen({ run }: { run: Run }) {
         <KnownIssueDialog
           testIds={dialog.rows.map((r) => r.testId)}
           labels={dialog.rows.map((r) => r.displayId)}
+          results={dialog.rows.flatMap((r) => (r.result ? [r.result] : []))}
           onClose={() => setDialog(null)}
           onDone={(tests) => {
             setDialog(null);

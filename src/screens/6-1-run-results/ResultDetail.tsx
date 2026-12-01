@@ -127,8 +127,8 @@ export function ResultDetail({
           {r?.aiVerdict.confidence === 'low' && <Chip tone="cc">Low confidence</Chip>}
           {r?.flags.scriptReRecorded && <Chip tone="info">Script re-recorded</Chip>}
           {(() => {
-            // D109: the mark recorded on this result when it ran, else the test's current mark.
-            const known = resultKnownIssue(r, test);
+            // D109, D112: only the mark saved on this result (when it ran, or marked from it).
+            const known = resultKnownIssue(r);
             return known ? <Chip tone="cc">Known issue{known.ticketRef ? ` · ${known.ticketRef}` : ''}</Chip> : null;
           })()}
         </p>
@@ -163,12 +163,16 @@ export function ResultDetail({
           onOpenProof={setProof}
         />
       )}
-      {test?.knownIssue && (test.knownIssue.note || test.knownIssue.by) && (
-        <p className="text-text-muted">
-          Known issue{test.knownIssue.note ? `: ${test.knownIssue.note}` : ''}
-          {test.knownIssue.by ? ` · marked by ${test.knownIssue.by} · ${formatDate(test.knownIssue.markedAt)}` : ` · ${formatDate(test.knownIssue.markedAt)}`}
-        </p>
-      )}
+      {(() => {
+        // D112: the same saved mark as the chip, never the test's current one.
+        const known = resultKnownIssue(r);
+        return known ? (
+          <p className="text-text-muted">
+            Known issue{known.note ? `: ${known.note}` : ''}
+            {known.by ? ` · marked by ${known.by} · ${formatDate(known.markedAt)}` : ` · ${formatDate(known.markedAt)}`}
+          </p>
+        ) : null;
+      })()}
 
       {!r ? (
         <p className="rounded-card border border-border bg-surface p-4 text-text-muted">

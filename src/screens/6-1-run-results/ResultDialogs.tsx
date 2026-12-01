@@ -9,7 +9,7 @@ import { ReasonChip, StatusChip } from '@/components/StatusViews';
 import { errorText } from '@/components/StatusLine';
 import { formatFileSize, plural } from '@/lib/format';
 import { statusLabels } from '@/lib/labels';
-import { validateOverride } from '@/lib/resultRules';
+import { canCarryKnownIssue, validateOverride } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
 import { readProofFile } from './proofFile';
 
@@ -177,14 +177,31 @@ export function OverrideDialog({
   );
 }
 
-/** Known issue (bulk bar; BR-ACTION-02): single or bulk, optional note and ticket reference. Results keep their status (BR-STATUS-06). */
-export function KnownIssueDialog({ testIds, labels, onClose, onDone }: { testIds: ID[]; labels: string[]; onClose: () => void; onDone: (tests: TestCase[]) => void }) {
+/**
+ * Known issue from Run results (result ⋯ or bulk bar; BR-ACTION-02): single or bulk, optional note and ticket reference.
+ * D112: the selected results that failed or couldn't complete are labelled too; statuses never change (BR-STATUS-06).
+ */
+export function KnownIssueDialog({
+  testIds,
+  labels,
+  results,
+  onClose,
+  onDone,
+}: {
+  testIds: ID[];
+  labels: string[];
+  results: Pick<Result, 'id' | 'status'>[];
+  onClose: () => void;
+  onDone: (tests: TestCase[]) => void;
+}) {
   const [note, setNote] = useState('');
   const [ticketRef, setTicketRef] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const labelled = results.filter((r) => canCarryKnownIssue(r.status)).length;
+  const single = testIds.length === 1;
   async function mark() {
     try {
-      onDone(await markKnownIssue(testIds, { note, ticketRef }));
+      onDone(await markKnownIssue(testIds, { note, ticketRef }, { resultIds: results.map((r) => r.id) }));
     } catch (e) {
       setError(errorText(e));
     }
@@ -205,8 +222,9 @@ export function KnownIssueDialog({ testIds, labels, onClose, onDone }: { testIds
       }
     >
       <p className="text-text-muted">
-        The test{testIds.length === 1 ? '' : 's'} still run and their results are recorded; they are labelled “Known issue”.
-        {testIds.length > 1 && ` (${labels.join(', ')})`}
+        {single ? 'From now on, failures of this test are labelled “Known issue”' : `From now on, failures of these tests (${labels.join(', ')}) are labelled “Known issue”`}
+        {labelled === 0 ? '.' : single ? ', and so is this result.' : `, and so ${labelled === 1 ? 'is the selected failing result' : `are the ${labelled} selected failing results`}.`}{' '}
+        Statuses don't change; earlier results keep what they show.
       </p>
       <div className="mt-4 flex flex-col gap-4">
         <Field label="Note (optional)">{(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>

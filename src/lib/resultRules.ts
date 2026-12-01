@@ -32,20 +32,17 @@ export interface ResultRow {
 export const NOT_IN_A_SUITE = 'Not in a suite';
 
 /**
- * BR-STATUS-06 (D109): the Known issue a result shows: the mark recorded when it was created (so removing the mark
- * later never changes history), else the test's current mark (older results, and marks added after the run).
+ * BR-STATUS-06 (D109, D112): the Known issue a result shows is only the mark saved on that result, never the test's current
+ * mark, so marking, changing or removing a test's mark later never changes what an earlier result shows.
  */
-export function resultKnownIssue(r: Pick<Result, 'knownIssue'> | null | undefined, test: Pick<TestCase, 'knownIssue'> | null | undefined): { note?: string; ticketRef?: string } | undefined {
-  if (r?.knownIssue) return r.knownIssue;
-  const k = test?.knownIssue;
-  return k ? { ...(k.note ? { note: k.note } : {}), ...(k.ticketRef ? { ticketRef: k.ticketRef } : {}) } : undefined;
-}
+export const resultKnownIssue = (r: Pick<Result, 'knownIssue'> | null | undefined): Result['knownIssue'] => r?.knownIssue;
 
-/** D109: what a new failed or couldn't-complete result records of its test's Known issue mark. */
+/** BR-STATUS-06 (D112): only failed and couldn't-complete results carry a Known issue; a pass never does. */
+export const canCarryKnownIssue = (status: Status) => status === 'failed' || status === 'couldnt_complete';
+
+/** BR-STATUS-06 (D109): what a new result saves of its test's Known issue mark (who and when included). */
 export function knownIssueToRecord(status: Status, test: Pick<TestCase, 'knownIssue'>): Result['knownIssue'] {
-  if ((status !== 'failed' && status !== 'couldnt_complete') || !test.knownIssue) return undefined;
-  const k = test.knownIssue;
-  return { ...(k.note ? { note: k.note } : {}), ...(k.ticketRef ? { ticketRef: k.ticketRef } : {}) };
+  return canCarryKnownIssue(status) && test.knownIssue ? { ...test.knownIssue } : undefined;
 }
 export const notRunKey = (testId: ID) => `not-run:${testId}`;
 
@@ -56,7 +53,7 @@ export const notRunKey = (testId: ID) => `not-run:${testId}`;
 export function buildResultRows(
   run: Pick<Run, 'testIds' | 'stoppedAt'>,
   results: Result[],
-  tests: Pick<TestCase, 'id' | 'testId' | 'title' | 'suiteId' | 'knownIssue'>[],
+  tests: Pick<TestCase, 'id' | 'testId' | 'title' | 'suiteId'>[],
   suites: Pick<Suite, 'id' | 'name'>[],
 ): ResultRow[] {
   const byTest = new Map(results.map((r) => [r.testId, r]));
@@ -77,7 +74,7 @@ export function buildResultRows(
       suiteName: t ? suiteName(t) : '',
       cost: r ? r.cost : null,
       ...(r?.flags.worthALook ? { worthALook: r.flags.worthALook } : {}),
-      knownIssue: Boolean(resultKnownIssue(r, t)),
+      knownIssue: Boolean(resultKnownIssue(r)),
       overridden: Boolean(r?.overrides?.length),
       ...(r?.note ? { note: r.note } : !r && run.stoppedAt ? { note: 'The run was stopped before this test' } : {}),
     };

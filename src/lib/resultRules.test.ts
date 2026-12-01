@@ -3,6 +3,7 @@ import type { Result, ResultStep } from '@/data/types';
 import {
   allBrowserSteps,
   applyOverride,
+  canCarryKnownIssue,
   knownIssueToRecord,
   resultKnownIssue,
   isOverruled,
@@ -68,7 +69,7 @@ const result = (over: Partial<Result> = {}): Result => ({
 describe('rows (BR-STATUS-01, D55, D46)', () => {
   const tests = [
     { id: 'a', testId: 'CNT-02', title: 'B', suiteId: 's1' },
-    { id: 'b', testId: 'CNT-01', title: 'A', suiteId: 's1', knownIssue: { markedAt: 'x' } },
+    { id: 'b', testId: 'CNT-01', title: 'A', suiteId: 's1' },
     { id: 'c', testId: 'T-01', title: 'C', suiteId: null },
   ];
   const suites = [{ id: 's1', name: '09 Contact Us' }];
@@ -80,8 +81,12 @@ describe('rows (BR-STATUS-01, D55, D46)', () => {
       ['T-01', 'not_run', 'Not in a suite'],
     ]);
     expect(rows[1]!.note).toBe('The run was stopped before this test');
-    expect(rows[1]!.knownIssue).toBe(true);
     expect(rows[1]!.cost).toBeNull();
+  });
+  it('D112: the Known issue label comes only from the mark saved on the result', () => {
+    const saved = result({ id: 'ra', testId: 'a', knownIssue: { ticketRef: 'BUG-1', markedAt: 'x' } });
+    const rows = buildResultRows({ testIds: ['a', 'b'] }, [saved, result({ id: 'rb', testId: 'b' })], tests, suites);
+    expect(rows.map((r) => r.knownIssue)).toEqual([true, false]);
   });
   it('a deleted test shows its snapshot', () => {
     const [row] = buildResultRows({ testIds: ['gone'] }, [result({ testId: 'gone' })], tests, suites);
@@ -183,18 +188,18 @@ describe('result detail', () => {
 });
 
 describe('known issue on a result (BR-STATUS-06, D109)', () => {
-  const marked = { knownIssue: { note: 'Footer link wrong', ticketRef: 'BUG-123', markedAt: 't', by: 'Sam Tan' } };
-  it("a failed or couldn't-complete result records the mark it ran with; a passed one records nothing", () => {
-    expect(knownIssueToRecord('failed', marked)).toEqual({ note: 'Footer link wrong', ticketRef: 'BUG-123' });
-    expect(knownIssueToRecord('couldnt_complete', marked)).toEqual({ note: 'Footer link wrong', ticketRef: 'BUG-123' });
-    expect(knownIssueToRecord('passed', marked)).toBeUndefined();
+  const mark = { note: 'Footer link wrong', ticketRef: 'BUG-123', markedAt: 't', by: 'Sam Tan' };
+  it("a failed or couldn't-complete result saves the mark it ran with, who and when included; a passed one saves nothing", () => {
+    expect(knownIssueToRecord('failed', { knownIssue: mark })).toEqual(mark);
+    expect(knownIssueToRecord('couldnt_complete', { knownIssue: mark })).toEqual(mark);
+    expect(knownIssueToRecord('passed', { knownIssue: mark })).toBeUndefined();
     expect(knownIssueToRecord('failed', {})).toBeUndefined();
+    expect([canCarryKnownIssue('failed'), canCarryKnownIssue('couldnt_complete'), canCarryKnownIssue('passed'), canCarryKnownIssue('not_run')]).toEqual([true, true, false, false]);
   });
-  it('shows the recorded mark even after the test is unmarked; else the current mark', () => {
-    expect(resultKnownIssue({ knownIssue: { ticketRef: 'BUG-1' } }, {})).toEqual({ ticketRef: 'BUG-1' });
-    expect(resultKnownIssue({ knownIssue: { ticketRef: 'BUG-1' } }, marked)).toEqual({ ticketRef: 'BUG-1' });
-    expect(resultKnownIssue({}, marked)).toEqual({ note: 'Footer link wrong', ticketRef: 'BUG-123' });
-    expect(resultKnownIssue(null, {})).toBeUndefined();
+  it("D112: a result shows only its saved mark, never the test's current one", () => {
+    expect(resultKnownIssue({ knownIssue: mark })).toEqual(mark);
+    expect(resultKnownIssue({})).toBeUndefined();
+    expect(resultKnownIssue(null)).toBeUndefined();
   });
 });
 
