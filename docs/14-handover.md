@@ -158,6 +158,7 @@ return value were decided by the prototype and need the backend's agreement.
 | 24 | Per-browser evidence in multi-browser runs? | Optional `perBrowser[].steps` etc.; lead browser at result level | BR-STATUS-03 · 6.1 Browser switcher, 3.1 By browser |
 | 25 | A provider removed while an AI run uses it | The step in progress finishes; the remaining tests end as Couldn't complete ("AI provider removed"). The mock engine needs no key, so the prototype doesn't show it | BR-PROVIDER-02, D120 · 5.2, 6.1 |
 | 26 | Knowledge size limits (open question 25) | Proposed: documents 20 MB, text 2 MB, images 10 MB, codebase 5000 files / 100 MB; the engine developer decides from what the AI can read and what a run should cost | D39, D124 · 2.1 |
+| 27 | Visual comparison across computers | The previous replay may come from a teammate's computer (D126). Assumed: a company tests on one kind of computer (same operating system), so the same browser draws pages the same way. A team mixing Windows and macOS would see changes on most steps (fonts, text smoothing, scrollbars); then match the operating system too (record it on each result), as Playwright and Applitools do | BR-VISUAL-02, D126 |
 
 ## 5. Known limitations of the prototype
 

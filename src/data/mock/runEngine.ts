@@ -11,7 +11,7 @@ import { sumCost } from '@/lib/status';
 import { SEED_RUN_PACE } from './seed';
 import { actionsFor, aiThoughtFor, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 import { knowledgeForRun } from '@/lib/runRules';
-import { carriedKnownIssue, latestResultBefore, notComparedReason } from '@/lib/resultRules';
+import { carriedKnownIssue, latestResultBefore, notComparedReason, previousReplayOf } from '@/lib/resultRules';
 import { getDb, mutate } from './store';
 
 export interface Narration {
@@ -244,13 +244,12 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
       failure = { stepIndex: a.steps.length, expected: test.expectedResult ?? 'What the test expects', found: 'The page did not do this' };
     }
     const stopAt = status === 'passed' ? a.steps.length + 1 : forced ? Math.min(a.step + 1, a.steps.length) : Math.min(failure?.stepIndex ?? a.steps.length, a.steps.length);
-    const scriptFrom = test.script.fromRunId ? (db.runs.find((r) => r.id === test.script.fromRunId)?.number ?? 0) : 0;
     // BR-VISUAL-01/02: script replays compare with the previous replay, when the project and the test have it on.
     const comparisonOn = db.projects.find((p) => p.id === run.projectId)?.settings.visualComparison ?? true;
-    const prevReplay = a.plan.mode === 'script' && comparisonOn && !test.visual.excluded ? previousReplay(db, test.id, run, scriptFrom) : undefined;
+    const prevReplay = a.plan.mode === 'script' && comparisonOn && !test.visual.excluded ? previousReplay(db, test.id, run, test.script.fromRunId) : undefined;
     const notCompared = prevReplay
       ? undefined
-      : notComparedReason({ mode: a.plan.mode, dataRowsReplayed: test.script.state === 'recorded' && !run.forceAi, comparisonOn, excluded: test.visual.excluded, hasPrevious: a.plan.mode === 'script' && !!previousReplay(db, test.id, run, scriptFrom) });
+      : notComparedReason({ mode: a.plan.mode, dataRowsReplayed: test.script.state === 'recorded' && !run.forceAi, comparisonOn, excluded: test.visual.excluded, hasPrevious: a.plan.mode === 'script' && !!previousReplay(db, test.id, run, test.script.fromRunId) });
     // Evidence written when the result is created (D58): URL, actions with locators, AI thought, usage, knowledge, logs.
     const platformUrl = run.environment.platforms.find((x) => x.url)?.url ?? null;
     const urls = urlsFor(a.steps, startUrl(test, platformUrl));
@@ -343,12 +342,9 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
 }
 
 /** BR-VISUAL-02/05: the previous replay of this test on the same environment, after its script was recorded. */
-function previousReplay(db: ReturnType<typeof getDb>, testId: ID, run: Run, scriptFromNumber: number): Result | undefined {
-  const number = new Map(db.runs.map((r) => [r.id, r.number]));
-  const env = new Map(db.runs.map((r) => [r.id, r.environmentId]));
-  return db.results
-    .filter((r) => r.testId === testId && r.mode === 'script' && env.get(r.runId) === run.environmentId && (number.get(r.runId) ?? 0) < run.number && (number.get(r.runId) ?? 0) >= scriptFromNumber)
-    .sort((x, y) => (number.get(y.runId) ?? 0) - (number.get(x.runId) ?? 0))[0];
+/** BR-VISUAL-02 (D126): the latest earlier script replay of this test in this environment, by run start. */
+function previousReplay(db: ReturnType<typeof getDb>, testId: ID, run: Run, scriptFromRunId?: ID): Result | undefined {
+  return previousReplayOf(db.results, db.runs, testId, run, scriptFromRunId);
 }
 
 // ---------- controls ----------

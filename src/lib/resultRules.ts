@@ -69,6 +69,28 @@ export function latestResultBefore<R extends Pick<Result, 'testId' | 'runId' | '
     .sort((a, b) => (order.get(b.runId) ?? '').localeCompare(order.get(a.runId) ?? ''))[0];
 }
 
+/**
+ * BR-VISUAL-02 (D126): the replay a script replay is compared with: the latest earlier script replay of the same test in
+ * the same environment, ordered by run start (as BR-STATUS-06), by anyone whose runs are on this computer, and recorded
+ * since the current script (`scriptFromRunId`). `usable` leaves out replays whose screenshots can't be had here.
+ */
+export function previousReplayOf<R extends Pick<Result, 'testId' | 'runId' | 'status' | 'mode'>>(
+  results: R[],
+  runs: Pick<Run, 'id' | 'startedAt' | 'number' | 'environmentId'>[],
+  testId: ID,
+  run: Pick<Run, 'id' | 'startedAt' | 'number' | 'environmentId'>,
+  scriptFromRunId?: ID,
+  usable: (r: R) => boolean = () => true,
+): R | undefined {
+  const byId = new Map(runs.map((r) => [r.id, r]));
+  const from = scriptFromRunId ? byId.get(scriptFromRunId)?.startedAt : undefined;
+  const candidates = results.filter((r) => {
+    const rr = byId.get(r.runId);
+    return r.mode === 'script' && rr?.environmentId === run.environmentId && (!from || rr.startedAt >= from) && usable(r);
+  });
+  return latestResultBefore(candidates, runs, testId, run);
+}
+
 /** BR-ACTION-02 (D116): mark or update a result's Known issue; only a failed or couldn't-complete result takes one. */
 export function markResult(r: Result, input: { note?: string; ticketRef?: string }, by: string, at: string, byId?: ID): Result {
   if (!canCarryKnownIssue(r.status)) return r;
