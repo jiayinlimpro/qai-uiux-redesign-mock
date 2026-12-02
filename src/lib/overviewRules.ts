@@ -58,7 +58,7 @@ export function suiteRows(suites: Suite[], tests: TestCase[], latest: Record<ID,
     const lastRun = own
       .map((t) => latest[t.id] && byNumber.get(latest[t.id]!.runId))
       .filter((r): r is Run => Boolean(r))
-      .sort((a, b) => b.number - a.number)[0];
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
     return { suite, name: suite?.name ?? NOT_IN_A_SUITE, testIds: own.map((t) => t.id), counts: countByStatus(statuses), ...(lastRun ? { lastRun } : {}) };
   };
   const rows = [...suites].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map(row);

@@ -1,4 +1,4 @@
-import { modeFor, snapshotEnvironment } from './runRules';
+import { frsForTest, modeFor, snapshotEnvironment } from './runRules';
 
 describe('BR-RUN-02 modeFor', () => {
   it('replays a recorded script unless Force AI is on', () => {
@@ -36,5 +36,18 @@ describe('BR-ENV-04 snapshotEnvironment', () => {
     const snap = snapshotEnvironment(project, 'uat');
     project.environments[0]!.name = 'SIT';
     expect(snap.name).toBe('UAT');
+  });
+});
+
+describe('BR-DATA-06 frsForTest (D130)', () => {
+  const k = (id: string, scope: { kind: 'project' } | { kind: 'suite'; suiteId: string } | { kind: 'test'; testId: string }) => ({ id, docType: 'frs' as const, scope });
+  const test = { id: 't1', suiteId: 's1', linkedKnowledge: [] as string[] };
+  it('takes the most specific FRS that applies: linked, the test, its suite, then project-wide', () => {
+    const all = [k('proj', { kind: 'project' }), k('suite', { kind: 'suite', suiteId: 's1' }), k('mine', { kind: 'test', testId: 't1' }), k('linked', { kind: 'suite', suiteId: 'other' })];
+    expect(frsForTest({ ...test, linkedKnowledge: ['linked'] }, all)?.id).toBe('linked');
+    expect(frsForTest(test, all)?.id).toBe('mine');
+    expect(frsForTest(test, all.slice(0, 2))?.id).toBe('suite');
+    expect(frsForTest(test, all.slice(0, 1))?.id).toBe('proj');
+    expect(frsForTest(test, [k('elsewhere', { kind: 'suite', suiteId: 'other' })])).toBeUndefined();
   });
 });

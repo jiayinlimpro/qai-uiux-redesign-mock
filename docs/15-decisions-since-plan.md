@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D90, D99–D100, D109, D112, D113, D116, D118, D120, D121, D122, D123, D124, D126 and D127 (`12-decision-log.md`; D91–D98, D101–D108, D110–D111, D114–D115, D117, D119, D125, D128 and D129 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
+Decisions D24–D90, D99–D100, D109, D112, D113, D116, D118, D120, D121, D122, D123, D124, D126, D127 and D130 (`12-decision-log.md`; D91–D98, D101–D108, D110–D111, D114–D115, D117, D119, D125, D128 and D129 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
 This is the short version of `12-decision-log.md`: one line per decision; the log has the reasons and rejected options.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
@@ -14,7 +14,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D29 | Changed | Proposal outcomes recorded after Add (superseded by D65) | BR-EXPLORE-05 · 3.4 |
 | D30 | Changed | Add approves each proposed test once, pending ones can be added later (superseded by D65) | BR-EXPLORE-05 · 3.4 |
 | D32 | Added | Global settings: toggles save at once, providers and keys with Save / Cancel; model list needs the key | BR-PROVIDER-01 · 2.3, 1.1 |
-| D33 | Added | Remove an AI provider (never the last); affected projects switch model | BR-PROVIDER-02/03 · 2.3 |
+| D33 | Added | Remove an AI provider (never the last; superseded by D120: the last can be removed); affected projects switch model | BR-PROVIDER-02/03 · 2.3 |
 | D34 | Added | Importing a project that already exists: Replace · Import as a copy · Cancel | BR-PROJECT-02 · 1.2 |
 | D35 | Added | Unique project names; an imported clash becomes "<name> (2)" | BR-PROJECT-01 · 1.2, 1.3, 2.2 |
 | D36 | Added | Runs keep a snapshot of their environment (name + app URLs) | BR-ENV-04 · 5.4, 6.1 |
@@ -67,8 +67,8 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D90 | Changed | Bug report: one screenshot, the failing step's (else the last before it), earlier steps behind "Earlier steps (n)"; Save screenshots removed; each screenshot has a ⋯ menu with Copy image and Save image | BR-ACTION-03 · 6.4 |
 | D99 | Changed | Override proof is a file, a link, or both, and the file is kept; image proof opens next to what the AI saw; Overridden chip; newer result noted | 05 BR-ACTION-01 · 02 · 07 · 09 · 14 · screens 07 |
 | D100 | Changed | One override card format for every case: header, AI verdict line, reason, one proof row shape; evidence card always titled AI verdict, muted without recommendation once overridden; multi-browser note names the person | 05 BR-ACTION-01, BR-STATUS-05 · screens 07 |
-| D109 | Changed | Failing results record the test's Known issue mark when created (Result.knownIssue) | 05 BR-STATUS-06 · 02 · 07 · screens 07 |
-| D112 | Changed | Known issue shows only from the mark saved on a result; marking from Run results saves it on the selected failing results; passes never labelled | 05 BR-STATUS-06, BR-ACTION-02 · 02 · 07 · screens 07 |
+| D109 | Changed | Failing results record the test's Known issue mark when created (Result.knownIssue; superseded by D116: the mark lives on results only) | 05 BR-STATUS-06 · 02 · 07 · screens 07 |
+| D112 | Changed | Known issue shows only from the mark saved on a result; marking from Run results saves it on the selected failing results; passes never labelled (refined by D116) | 05 BR-STATUS-06, BR-ACTION-02 · 02 · 07 · screens 07 |
 | D113 | Changed | Manual testing: Test manually in the run dialog, 5.5 Manual testing screen, Manual results with the Tester's verdict; QAI usable without an AI provider | 05 BR-MANUAL, BR-REASON-03, BR-RUN-01 · 02 · 03 · 07 · 09 · screens 01, 06, 07 |
 | D116 | Changed | Known issue is a mark on results (Run results only), carried to the next failure until a run passes; Suites shows it read-only | 05 BR-STATUS-06, BR-ACTION-02 · 02 · 07 · 09 · 14 · screens 04, 07 |
 | D118 | Changed | Profile: one person, one name; records store who, screens show the current name; Global settings › Account | 05 BR-PEOPLE · 02 · 07 · 14 · screens 01 |
@@ -79,6 +79,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D124 | Changed | Knowledge: images 10 MB; all size limits proposals for the engine developer to confirm; removing replaced files parked with research | 09 · 10 #25 · 14 · screens 03 |
 | D126 | Changed | Visual comparison: the latest earlier replay by run start; with QAI Cloud a teammate's replay counts (downloaded quietly; offline, the latest one here) | 05 BR-VISUAL-02 · 14 · 16 |
 | D127 | Added | Passwords never written into scripts, results, bug reports or synced data (a reference to the account instead); AI sees a placeholder | 05 BR-SECRET · 14 |
+| D130 | Changed | Second cross-check: Undo of Looks fine kept next to it; comparison matches browser and viewport; Known issue skips deleted tests; row 1 note is a version; Suggest rows uses the most specific FRS; reset leaves no default model; provider Remove in the row menu; docs corrected | 05 BR-VISUAL-02/03, BR-DATA-06 · 02 · 07 · 10 · 14 · screens 01, 03, 04, 05, 07 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).

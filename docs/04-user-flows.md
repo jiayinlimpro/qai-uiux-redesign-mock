@@ -3,13 +3,13 @@
 Screen IDs refer to `03-navigation.md`. Each flow lists entry → steps → exit.
 
 ## F1 · First launch
-1. QAI opens → no AI provider configured → **1.1 Welcome**.
-2. Choose provider, enter key (provider-specific fields), choose default model. Optionally expand "Save AI cost with Browser Use + Jev" and fill it.
-3. Continue → **1.2 Projects** (empty state: "Create your first project").
+1. QAI opens → no AI provider configured and setup not skipped → **1.1 Welcome**.
+2. Choose provider, enter key (provider-specific fields), choose default model. Optionally expand "Save AI cost with Browser Use + Jev" and fill it. Or **Skip for now** (D113): test manually and add a provider later in Global settings.
+3. Continue → **1.2 Projects** (empty state: "No projects yet").
 
 ## F2 · Create a project
 1. 1.2 → New project → **1.3**: name, platforms × environments (rename/add environments), default model → Create.
-2. → **1.4 Overview** (empty states point to Knowledge, Import, New test, AI explore).
+2. → **1.4 Overview** (empty state points to Set up environments, Import, New test, AI explore; D72).
 3. Optional: **2.4 Environments** → platform URLs per environment, accounts per role, platform and environment; **2.1 Knowledge** → documents, skills.
 
 ## F3 · Get tests into the library (three ways)

@@ -115,16 +115,17 @@ interface ResultStep { index: number; text: string; status: Status; durationMs: 
   visual?: { previousScreenshotId?: ID; changedAreas: number;
     changedRegions?: { x: number; y: number; w: number; h: number }[];   // where they changed (share of the screenshot, 0–1); absent → placeholder outlines (D64, open question 23)
     ignoredAreas?: number;              // drawn ignore areas on this step left out of this comparison, written when compared (D89)
-    dismissed?: { by: string; at: string } };   // "Looks fine" in Visual compare: kept, not counted as a flag (D59)
+    dismissed?: { by: string; at: string };     // "Looks fine" in Visual compare: kept, not counted as a flag (D59)
+    reopened?: { by: string; at: string } };    // its Undo, with who and when (D130); both kept, the newer of the two applies
   notCompared?: NotComparedReason }     // a step with a screenshot and no `visual`: why it was not compared, written when the result
                                         // is created (D88); absent on older results → "reason not recorded"
 
 interface Chat { id: ID; projectId: ID; title: string; updatedAt: string; running: boolean; messages: ChatMessage[] }
 type ChatMessage =
   | { kind: 'user'; text: string }
-  | { kind: 'ai'; text: string }
+  | { kind: 'ai'; text: string; simulated?: boolean }   // simulated: prototype turn, labelled in the UI (D66)
   | { kind: 'plan'; suites: number; scenarios: number; pagesExplored: number; usedKnowledge: ID[] }
-  | { kind: 'cases'; testIds: ID[] };   // the AI cases this turn wrote (TestCase ids); each shows its status and location (D65; replaces tests_ready + Proposal)
+  | { kind: 'cases'; testIds: ID[]; simulated?: boolean };   // simulated: prototype turn (D66); the AI cases this turn wrote (TestCase ids); each shows its status and location (D65; replaces tests_ready + Proposal)
 ```
 
 ## Data layer (`src/data/api.ts`) — the only functions screens use
@@ -171,9 +172,9 @@ removeKnownIssue(resultIds) → Result[]                       // D116: removal 
 startManualRun({ projectId, testIds, environmentId, testedOn }) → Run   // D113: a manual run, In progress until finishManualRun
 saveManualResult(runId, testId, { status, reason?, found?, steps?, dataRows?, evidence?, note?, durationMs }) → Result   // D113: replaces the tester's result until Finish
 finishManualRun(runId) → Run                                            // D113: Completed; tests without a result are Not run
-buildBugReport(resultId, { visualStepIndex? }) → BugReport           // { title, environment, steps[], expected, actual, screenshot?, earlierScreenshots[] } (D90),
+buildBugReport(resultId, { visualStepIndex?, browser? }) → BugReport          // { title, environment, steps[], expected, actual, screenshot?, earlierScreenshots[] } (D90),
                                                                      // editable; formatBugReport (lib) makes the Copy text (BR-ACTION-03, D60)
-dismissVisualFlag(resultId, stepIndex, dismissed) → Result           // 6.2 Looks fine / Undo, stores by + at (D59); shape to confirm
+dismissVisualFlag(resultId, stepIndex, dismissed, browser?) → Result // 6.2 Looks fine / Undo, each stored with by + at (D59, D130); shape to confirm
 listChats(projectId) (newest first) / getChat
 createChat(projectId, firstMessage) → Chat                           // New chat: the first Send creates it; shape to confirm
 sendChatMessage(chatId, text) → Chat                                 // one AI turn at a time (AiTurnRunningError, BR-EXPLORE-02); mock: simulated turn,

@@ -256,6 +256,7 @@ export function ReadyForSuites({
                 onResolve={(choice) =>
                   void act(async () => {
                     await resolveDuplicate(c.id, choice);
+                    if (choice === 'discard') setSelection(new Set([...selection].filter((id) => id !== c.id)));
                     if (choice === 'discard') setToast({ id: Date.now(), text: 'Discarded 1 case', action: undo([c.id], 'Back in Ready for Suites') });
                   })
                 }
@@ -348,7 +349,7 @@ function CaseRow({
           {(
             [
               ['keep_both', 'Keep both'],
-              ['replace', `Replace ${duplicateLabel}`],
+              ['replace', 'Replace existing'],
               ['discard', 'Discard'],
             ] as const
           ).map(([value, label]) => (
@@ -378,7 +379,7 @@ function CaseFields({ id, c, readOnly, onSave, onOpenChat }: { id: string; c: Te
         <Field label="Expected keywords">{(p) => <Input {...p} value={draft.expectedKeywords ?? ''} disabled={readOnly} onChange={(e) => set({ expectedKeywords: e.target.value })} />}</Field>
         <Field label="Start page">{(p) => <Input {...p} value={draft.startPage ?? ''} disabled={readOnly} onChange={(e) => set({ startPage: e.target.value })} />}</Field>
         <fieldset>
-          <legend className="text-label text-text-muted">Browser preference (none = all)</legend>
+          <legend className="text-label text-text-muted">Browser preference (for replays; none ticked: the run dialog's browsers)</legend>
           <div className="mt-1 flex flex-wrap gap-4">
             {BROWSERS.map((b) => (
               <Checkbox

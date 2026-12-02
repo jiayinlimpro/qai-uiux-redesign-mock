@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Bot, HardDrive, Info, type LucideIcon, Pencil, PiggyBank, Plus, SunMoon, Trash2, UserRound, Wrench } from 'lucide-react';
+import { ArrowLeft, Bot, Ellipsis, HardDrive, Info, type LucideIcon, Pencil, PiggyBank, Plus, SunMoon, UserRound, Wrench } from 'lucide-react';
 import { getGlobalSettings, saveGlobalSettings, saveProfile, type ModelSwitch } from '@/data/api';
 import type { AiProvider, GlobalSettings } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Checkbox, Field, Input, RadioGroup } from '@/components/ui/field';
 import { Table, Td, Th, Tr } from '@/components/ui/table';
+import { Menu } from '@/components/ui/menu';
 import { CostSavingFields } from '@/components/CostSavingFields';
 import { StatusLine, type SaveStatus } from '@/components/StatusLine';
 import { SectionHeading } from '@/components/SectionCard';
@@ -100,9 +101,13 @@ export function GlobalSettingsScreen() {
                           <Button icon={Pencil} size="sm" onClick={() => setEditing(p)}>
                             Edit<span className="sr-only"> {p.label}</span>
                           </Button>
-                          <Button icon={Trash2} size="sm" variant="danger" onClick={() => setRemoving(p)}>
-                            Remove<span className="sr-only"> {p.label}</span>
-                          </Button>
+                          <Menu
+                            variant="ghost"
+                            iconOnly
+                            label={<Ellipsis aria-hidden="true" />}
+                            accessibleLabel={`More actions for ${p.label}`}
+                            items={[{ label: 'Remove', danger: true, onSelect: () => setRemoving(p) }]}
+                          />
                         </div>
                       </Td>
                     </Tr>

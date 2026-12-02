@@ -10,7 +10,7 @@ describe('one person, one name (BR-PEOPLE, D118)', () => {
   });
   it('a profile name is required and short', () => {
     expect(validateProfileName('  ')).toBe('Enter your name.');
-    expect(validateProfileName('x'.repeat(61))).toMatch(/under 60/);
+    expect(validateProfileName('x'.repeat(61))).toMatch(/60 characters or fewer/);
     expect(validateProfileName('Jia Yin Lim')).toBeUndefined();
   });
 });

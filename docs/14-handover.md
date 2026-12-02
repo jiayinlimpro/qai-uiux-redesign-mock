@@ -28,7 +28,7 @@ Read with: `07-data-model.md` (types and data layer), `05-business-rules.md` (ru
 
 1. **Keep every exported signature and error class.** Screens only import from `api.ts` (CLAUDE.md rule 1) and rely on:
    `NotFoundError`, `DuplicateProjectNameError`, `ProjectExistsError`, `InvalidFileError`, `UnsupportedImportFileError`,
-   `LastProviderError`, `DuplicateAccountError`, `InvalidSuiteError` (`errors.name` / `errors.idPrefix`),
+   `DuplicateAccountError`, `InvalidSuiteError` (`errors.name` / `errors.idPrefix`),
    `SuiteNotEmptyError`, `DuplicateTestIdError`, `AiTurnRunningError`. Throw these for the same situations; screens show
    their messages and choose "not found" vs "Retry" from the class (03 § Not found).
 2. **The data layer owns these decisions** (callers never set them), so the real backend must make them too:
@@ -156,8 +156,8 @@ return value were decided by the prototype and need the backend's agreement.
 | 22 | How to read Excel imports | CSV only; Excel simulated | BR-IMPORT-01, D48 · 3.3 |
 | 23 | Can the engine return changed screenshot regions? | Optional `changedRegions` | BR-VISUAL-02/03, D64 · 6.2 |
 | 24 | Per-browser evidence in multi-browser runs? | Optional `perBrowser[].steps` etc.; lead browser at result level | BR-STATUS-03 · 6.1 Browser switcher, 3.1 By browser |
-| 25 | A provider removed while an AI run uses it | The step in progress finishes; the remaining tests end as Couldn't complete ("AI provider removed"). The mock engine needs no key, so the prototype doesn't show it | BR-PROVIDER-02, D120 · 5.2, 6.1 |
-| 26 | Knowledge size limits (open question 25) | Proposed: documents 20 MB, text 2 MB, images 10 MB, codebase 5000 files / 100 MB; the engine developer decides from what the AI can read and what a run should cost | D39, D124 · 2.1 |
+| 25 | Knowledge size limits | Proposed: documents 20 MB, text 2 MB, images 10 MB, codebase 5000 files / 100 MB; the engine developer decides from what the AI can read and what a run should cost | D39, D124 · 2.1 |
+| 26 | A provider removed while an AI run uses it | The step in progress finishes; the remaining tests end as Couldn't complete ("AI provider removed"). The mock engine needs no key, so the prototype doesn't show it | BR-PROVIDER-02, D120 · 5.2, 6.1 |
 | 27 | Visual comparison across computers | The previous replay may come from a teammate's computer (D126). Assumed: a company tests on one kind of computer (same operating system), so the same browser draws pages the same way. A team mixing Windows and macOS would see changes on most steps (fonts, text smoothing, scrollbars); then match the operating system too (record it on each result), as Playwright and Applitools do | BR-VISUAL-02, D126 |
 | 28 | Passwords in scripts, logs and AI prompts | Never written (BR-SECRET-01/02): scripts, actions, raw logs, AI thoughts, narration and bug reports carry "the password of <role> · <platform>"; the engine types the value from this computer's store; in AI runs the model sees a placeholder (browser-use `sensitive_data`; its docs note vision models can still see a password a page shows in plain text, and recommend saved sign-in state where possible) | BR-SECRET, D103, D127 |
 

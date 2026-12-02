@@ -91,7 +91,7 @@ export function canLoadModels(form: ProviderForm, opts: { secretSaved?: boolean 
 }
 
 // ---------- removing a provider (BR-PROVIDER-02, BR-PROVIDER-03) ----------
-// BR-PROVIDER-02: the last AI provider cannot be removed (QAI needs one to run and create tests).
+// BR-PROVIDER-02 (D120): the last AI provider can be removed too; QAI then tests manually until one is added.
 export interface ProviderModels<P> {
   provider: P;
   models: string[];

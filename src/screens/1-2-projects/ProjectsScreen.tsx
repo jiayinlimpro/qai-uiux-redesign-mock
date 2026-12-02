@@ -216,7 +216,7 @@ function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRo
       </Td>
       <Td className="whitespace-nowrap text-right">
         <div className="inline-flex gap-1.5">
-          <Link to={to.overview(project.id)} className={buttonClasses({ size: 'xs' })}>
+          <Link to={to.overview(project.id)} className={buttonClasses({ size: 'xs', variant: 'ghost' })}>
             Open<span className="sr-only"> {project.name}</span>
             <ArrowRight aria-hidden="true" />
           </Link>

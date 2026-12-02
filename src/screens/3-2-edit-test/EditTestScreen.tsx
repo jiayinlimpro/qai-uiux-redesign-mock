@@ -326,7 +326,7 @@ function EditorForm({ test, data, onSuiteCreated }: { test?: TestCase; data: Dat
           <summary className="cursor-pointer font-semibold text-text-muted">More options</summary>
           <div className="mt-3 flex flex-col gap-4">
             <Field label="Description">{(p) => <Textarea {...p} value={form.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
-            <Field label="Start page" hint="Optional URL the test starts from. Empty: the platform's URL for the run's environment (BR-ENV-02).">
+            <Field label="Start page" hint="Optional URL the test starts from. Empty: the platform's URL for the run's environment.">
               {(p) => <Input {...p} type="url" placeholder="https://…" value={form.startPage} onChange={(e) => set({ startPage: e.target.value })} />}
             </Field>
             <fieldset>
@@ -346,7 +346,7 @@ function EditorForm({ test, data, onSuiteCreated }: { test?: TestCase; data: Dat
                   </label>
                 ))}
               </div>
-              <p className="mt-1 text-label font-normal text-text-muted">None ticked: the browsers chosen in the run dialog. AI runs always use Chrome (BR-RUN-03).</p>
+              <p className="mt-1 text-label font-normal text-text-muted">None ticked: the browsers chosen in the run dialog. AI runs always use Chrome.</p>
             </fieldset>
             <Field label="Text that must appear" hint="Expected keywords. Use | for “or” and & for “and”. Case-sensitive.">
               {(p) => <Input {...p} value={form.expectedKeywords} onChange={(e) => set({ expectedKeywords: e.target.value })} />}

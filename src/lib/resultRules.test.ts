@@ -344,11 +344,12 @@ describe('visual flags (BR-VISUAL-03, D59)', () => {
     expect(comparedSteps(visualResult().steps).map((s) => s.index)).toEqual([1, 2]);
   });
   it('Looks fine keeps the change with who and when; the flag count leaves it out; Undo restores it', () => {
-    const dismissed = setVisualDismissed(visualResult(), 2, { by: 'Jia Yin', at: 't' });
+    const dismissed = setVisualDismissed(visualResult(), 2, true, { by: 'Jia Yin', at: 't' });
     expect(dismissed.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, dismissed: { by: 'Jia Yin', at: 't' } });
     expect(dismissed.flags.visualChanges).toBeUndefined();
-    const undone = setVisualDismissed(dismissed, 2, null);
-    expect(undone.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3 });
+    const undone = setVisualDismissed(dismissed, 2, false, { by: 'Ali', at: 't2' });
+    // Rule 10 (D130): the Looks fine stays recorded; the newer Undo applies.
+    expect(undone.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, dismissed: { by: 'Jia Yin', at: 't' }, reopened: { by: 'Ali', at: 't2' } });
     expect(undone.flags.visualChanges).toBe(3);
   });
 });
@@ -471,11 +472,11 @@ describe('evidence per browser (D86)', () => {
   });
 
   it("Looks fine on one browser's step; flags count every browser", () => {
-    const next = setVisualDismissed(multi, 2, { by: 'QA', at: 'now' }, 'firefox');
+    const next = setVisualDismissed(multi, 2, true, { by: 'QA', at: 'now' }, 'firefox');
     expect(next.perBrowser[1]!.steps![1]!.visual!.dismissed).toEqual({ by: 'QA', at: 'now' });
     expect(next.steps[1]!.visual!.dismissed).toBeUndefined();
     expect(next.flags.visualChanges).toBe(3); // Safari 2 + Chrome 1; Firefox dismissed
-    const lead = setVisualDismissed(multi, 2, { by: 'QA', at: 'now' });
+    const lead = setVisualDismissed(multi, 2, true, { by: 'QA', at: 'now' });
     expect(lead.steps[1]!.visual!.dismissed).toBeDefined();
     expect(lead.perBrowser[2]!.steps![1]!.visual!.dismissed).toBeDefined();
     expect(lead.flags.visualChanges).toBe(2);
@@ -507,5 +508,13 @@ describe('BR-VISUAL-02 previousReplayOf (D126)', () => {
     expect(previousReplayOf(results, runs, 't', runs[3]!, 'a4')?.id).toBe('x4');
     expect(previousReplayOf(results, runs, 't', runs[3]!, undefined, (r) => r.runId !== 'a4')?.id).toBe('x1');
     expect(previousReplayOf([res('x1', 'r1')], runs, 't', runs[3]!, 'a4')).toBeUndefined();
+  });
+  it('needs the same browser and viewport (D130)', () => {
+    const vp = { width: 1920, height: 1080 };
+    const sized = runs.map((r) => ({ ...r, viewport: r.id === 'a4' ? { width: 1280, height: 720 } : vp }));
+    expect(previousReplayOf(results, sized, 't', sized[3]!)?.id).toBe('x1');
+    const firefoxOnly = [{ ...res('x1', 'r1'), perBrowser: [{ browser: 'firefox' as const, status: 'passed' as const }] }];
+    expect(previousReplayOf(firefoxOnly, runs, 't', runs[3]!, undefined, undefined, 'chrome')).toBeUndefined();
+    expect(previousReplayOf(firefoxOnly, runs, 't', runs[3]!, undefined, undefined, 'firefox')?.id).toBe('x1');
   });
 });

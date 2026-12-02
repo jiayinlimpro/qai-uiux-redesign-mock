@@ -54,7 +54,7 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-SCRIPT-02** Editing steps, preconditions, expected result, expected keywords, test data fields, or test data row 1 (the recorded row) **resets the script** (next run uses AI). Editing title, description, linked knowledge, test data rows 2+, or moving suites does not. The editor warns before saving. (Refined: D44, see BR-DATA-07.)
 - **BR-SCRIPT-03** A script replay must verify the expected result, not only repeat actions. [DEV-CONFIRM — critical]
 - **BR-VERSION-01** Saving any change to a test's definition or test data increments its version (v1, v2…). Definition includes linked knowledge. Not a new version: "Use" on a data row, visual settings (exclude, ignore areas), known-issue marks, the New badge, moving suites. The data layer decides version and reset from what changed; callers never set them.
-- **BR-VERSION-02** Each result stores the test version it ran. Result detail shows "Ran on vN (current)" or "Ran on vN (old) · now vM".
+- **BR-VERSION-02** Each result stores the test version it ran. Result detail shows "Ran on test vN (current)" or "Ran on test vN (old) · now vM".
 
 ## Test cases (BR-TEST)
 - **BR-TEST-01** Test ID: auto = suite prefix + next number (e.g. CNT-05); editable; unique within the project. Tests without a suite get prefix "T-".
@@ -70,7 +70,7 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-DATA-03** Each row: values, expected outcome (Accepted / Rejected), optional "page shows" text, optional note, use on/off.
 - **BR-DATA-04** Convention shown in UI: negative rows change one field at a time; the field a row varies is highlighted.
 - **BR-DATA-05** Rejected rows pass when the flow is stopped after the data is entered (and "page shows" text is visible, if given).
-- **BR-DATA-06** Suggest rows: techniques Boundary values, Equivalence classes, Pairwise; uses linked FRS if present, else an optional hint. Regenerating replaces generated rows, keeps manual rows.
+- **BR-DATA-06** Suggest rows: techniques Boundary values, Equivalence classes, Pairwise; uses the FRS that applies to the test (the most specific: linked, scoped to the test, its suite, then project-wide; D130) if present, else an optional hint. Regenerating replaces generated rows, keeps manual rows.
 - **BR-DATA-08** When a row-1 value changes, ask "Also update <n> rows that used the old value '<value>'?" (default Yes) so rows 2+ keep varying only their intended field; rows varying more than one field get a gentle note. (D47)
 - **BR-DATA-09** Saving a test keeps the test data fields in sync with the steps' {placeholders}: a new placeholder adds a text field (empty in every row; the first one creates test data with an empty row 1); a removed placeholder removes its field and values; renaming = remove + add. The editor says so before saving ("Test data: removes {email} and its values in <n> rows"). (D49)
 - **BR-DATA-07** Saving test data (D44): add/remove a field or change row 1 (recorded row) → new version + script reset (reset warning shown); add/edit/delete rows 2+ or Suggest rows → new version, no script reset; toggling "Use" → no new version, no reset, saved at once. Other test data edits are a draft saved with "Save as vN+1 · Cancel".
@@ -78,7 +78,7 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 ## Visual comparison (BR-VISUAL)
 - **BR-VISUAL-01** Project setting, default on: compares screenshots of script replays only.
 - **BR-VISUAL-02** Comparison point: end of each step. Compared with the **previous replay of the same test, environment, browser and viewport**: the latest earlier one by run start, since the current script was recorded (D126; with QAI Cloud, by anyone in the team, 16-cloud). No previous replay → not compared. Every step with a screenshot and no comparison records why when the result is created (`ResultStep.notCompared`: AI run · no earlier replay · test excluded · comparison off); the screenshot viewer shows it, and "Reason not recorded" when absent (D88).
-- **BR-VISUAL-03** A difference is a **flag**, never a failure. **Looks fine** dismisses a flag: stored with who and when, the change is kept, and dismissed flags are not counted; Undo restores it (D59).
+- **BR-VISUAL-03** A difference is a **flag**, never a failure. **Looks fine** dismisses a flag: stored with who and when, the change is kept, and dismissed flags are not counted; Undo restores it (D59). Undo is stored with who and when as well (`visual.reopened`, D130); both are kept and the newer applies.
 - **BR-VISUAL-04** Per test: Exclude this test; ignore areas. An ignore area is drawn on a step's screenshot (stored as a share of the screenshot); until drawn it shows "Not drawn yet" and leaves nothing out (D45).
 - **BR-VISUAL-05** Script reset (BR-SCRIPT-02) restarts visual history for that test.
 - **BR-VISUAL-06** Pin a reference: [PARKED, low priority].

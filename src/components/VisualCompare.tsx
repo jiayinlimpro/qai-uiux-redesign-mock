@@ -12,7 +12,7 @@ import { BugReportDialog } from '@/components/BugReportDialog';
 import { useAsync } from '@/app/hooks/useAsync';
 import { browserLabels } from '@/lib/labels';
 import { formatDate, plural } from '@/lib/format';
-import { allBrowserSteps, browserEvidence, clampRect, notComparedText, rectFromCorners, type Rect } from '@/lib/resultRules';
+import { allBrowserSteps, browserEvidence, clampRect, looksFineOf, notComparedText, rectFromCorners, type Rect } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
 import { useNameOf } from '@/app/people';
 
@@ -77,6 +77,7 @@ export function VisualCompare({
 
   const step = stepsOf(current).find((s) => s.index === index) ?? stepsOf(current)[0]!;
   const v = step.visual;
+  const fine = looksFineOf(v); // BR-VISUAL-03: the newer of Looks fine and its Undo applies
   const compared = Boolean(v?.previousScreenshotId);
   const prevRun = v?.previousScreenshotId && previous.status === 'ready' ? previous.data(v.previousScreenshotId) : undefined;
   const pos = ran.findIndex((s) => s.index === index);
@@ -174,10 +175,10 @@ export function VisualCompare({
           ) : (
             <Chip tone="cc">{plural(v.changedAreas, 'area')} changed since the previous run</Chip>
           )}
-          {v?.dismissed && (
+          {fine && (
             <>
               <Chip tone="passed">
-                Looks fine · {nameOf(v.dismissed.by, v.dismissed.byId)} · {formatDate(v.dismissed.at)}
+                Looks fine · {nameOf(fine.by, fine.byId)} · {formatDate(fine.at)}
               </Chip>
               <Button size="sm" variant="ghost" onClick={() => void setLooksFine(false)}>
                 Undo<span className="sr-only"> looks fine</span>
@@ -199,7 +200,7 @@ export function VisualCompare({
               <ScreenshotPlaceholder
                 caption={v && v.changedAreas > 0 ? `Screenshot with ${plural(v.changedAreas, 'changed area')} outlined` : `Screenshot · Run #${run.number} · step ${index}${!compared && step.url ? ` · ${step.url}` : ''}`}
               >
-                {v && !v.dismissed && changedOutlines(v).map((r, i) => <AreaOutline key={i} rect={r} label={`Change ${i + 1}`} tone="changed" />)}
+                {v && !fine && changedOutlines(v).map((r, i) => <AreaOutline key={i} rect={r} label={`Change ${i + 1}`} tone="changed" />)}
                 {ignored.map((a) => (
                   <AreaOutline key={a.id} rect={a.rect!} label={`Ignored: ${a.label}`} tone="ignored" />
                 ))}
@@ -249,7 +250,7 @@ export function VisualCompare({
               <Button icon={EyeOff} disabled={!currentTest} title={currentTest ? undefined : 'The test was deleted'} onClick={() => setDrawing({ label: '', rect: DEFAULT_RECT })}>
                 Ignore an area…
               </Button>
-              {v && v.changedAreas > 0 && !v.dismissed && (
+              {v && v.changedAreas > 0 && !fine && (
                 <Button variant="primary" icon={Check} onClick={() => void setLooksFine(true)}>
                   Looks fine
                 </Button>

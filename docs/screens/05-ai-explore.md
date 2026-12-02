@@ -8,7 +8,7 @@
 - Right: conversation, composer at bottom.
 
 **Conversation elements**
-- User messages (soft violet bubbles on the right); AI messages and cards beside the AI avatar (a sparkle tile, decorative) (D80); **plan summary card** ("2 suites · 5 scenarios · View plan"; "Explored 4 pages on UAT · used: <knowledge items>").
+- User messages (soft violet bubbles on the right); AI messages and cards beside the AI avatar (a sparkle tile, decorative) (D80); **plan summary card** ("2 suites · 5 scenarios · View plan"; "Explored 4 pages · used: <knowledge items>").
 - **Cases card** (the AI wrote test cases; no approval here, D65): "<n> test cases · sent to Ready for Suites"; one row per case: title · validation status (**Not checked** · **Checked** · **Needs fixing**, BR-EXPLORE-03) · where it is now: **In Ready for Suites** · once moved, a link to the test in Suites (**"CNT-07 in Suites"** / **"Replaced CNT-02"**) · **Discarded**. Button **Open Ready for Suites**. No checkboxes, no Add button.
 - Composer (card at the bottom of the chat column): message · Attach (paperclip icon) · "Knowledge: n items" · **Send** (round arrow icon); hint line under it "Enter to send, Shift+Enter for a new line." (Enter does not send while an input method is composing). D113 (BR-MANUAL-08): with no AI provider, Send is disabled and the hint reads "Add an AI provider in Global settings to use AI explore." (link). No starter chips and no mode dropdown in the composer (D70). Bigger changes to a case are asked for here ("Open in chat" from 3.5 lands on the case's cases card).
 

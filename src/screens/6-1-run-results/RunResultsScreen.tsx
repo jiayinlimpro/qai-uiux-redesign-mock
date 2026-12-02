@@ -183,10 +183,10 @@ export function RunResultsScreen({ run }: { run: Run }) {
                 rerunWithModel: (picked, model) => rerun(picked, model),
                 copyBugReports: bugReports,
                 knownIssue: (picked) => {
-                  // D116: only failed and couldn't-complete results take a Known issue.
-                  const failing = picked.filter((r) => r.result && canCarryKnownIssue(r.status));
+                  // D116: only failed and couldn't-complete results take a Known issue; deleted tests are left out (screens/07).
+                  const failing = picked.filter((r) => r.result && !r.deleted && canCarryKnownIssue(r.status));
                   if (failing.length === 0) return showToast("Only failed or couldn't-complete results can be marked as a known issue.");
-                  if (failing.length < picked.length) showToast(`${plural(picked.length - failing.length, 'result')} that didn't fail left out.`);
+                  if (failing.length < picked.length) showToast(`${plural(picked.length - failing.length, 'result')} left out (didn't fail, or the test was deleted).`);
                   setDialog({ kind: 'knownIssue', rows: failing });
                 },
               }}
@@ -213,10 +213,13 @@ export function RunResultsScreen({ run }: { run: Run }) {
                   onKnownIssue={() => setDialog({ kind: 'knownIssue', rows: [selected] })}
                   onRemoveKnownIssue={() => {
                     if (!selected.result) return;
-                    void removeKnownIssue([selected.result.id]).then(() => {
-                      data.retry();
-                      showToast(`Known issue removed from ${selected.displayId}`);
-                    });
+                    void removeKnownIssue([selected.result.id]).then(
+                      () => {
+                        data.retry();
+                        showToast(`Known issue removed from ${selected.displayId}`);
+                      },
+                      (e: unknown) => showToast(`Couldn't remove the known issue. ${e instanceof Error ? e.message : 'Try again.'}`),
+                    );
                   }}
                   onOpenVisual={(stepIndex) => setDialog({ kind: 'visual', row: selected, stepIndex, ...(browser ? { browser } : {}) })}
                   {...(selectedNewer ? { newer: selectedNewer } : {})}

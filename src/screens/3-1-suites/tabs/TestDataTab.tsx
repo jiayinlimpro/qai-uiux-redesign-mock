@@ -17,6 +17,7 @@ import { useConfirm } from '@/components/useConfirm';
 import { cn } from '@/lib/utils';
 import { useSuites } from '../suitesContext';
 import type { SaveTest } from '../TestDetail';
+import { frsForTest } from '@/lib/runRules';
 
 type Row = TestData['rows'][number];
 type Technique = 'boundary' | 'equivalence' | 'pairwise';
@@ -69,11 +70,7 @@ export function TestDataTab({ test, save }: { test: TestCase; save: SaveTest }) 
   const rowResults = new Map((latest?.dataRows ?? []).map((r) => [r.rowId, r.status]));
   const rollup = rowsPassed(latest);
   const recorded = draft.rows.find((r) => r.index === 1)!;
-  const frs = s.knowledge.find(
-    (k) =>
-      k.docType === 'frs' &&
-      (test.linkedKnowledge.includes(k.id) || (k.scope.kind === 'suite' && k.scope.suiteId === test.suiteId) || (k.scope.kind === 'test' && k.scope.testId === test.id)),
-  );
+  const frs = frsForTest(test, s.knowledge);
 
   const update = (rows: Row[]) => {
     setDraft({ ...d, rows: normalise(rows) });
@@ -337,7 +334,7 @@ function SuggestPanel({ testId, frsName, onRows }: { testId: string; frsName?: s
         ))}
       </div>
       <p className="mt-2 text-label font-normal text-text-muted">
-        {frsName ? `Uses the linked FRS (${frsName}) for limits and expected outcomes.` : 'No FRS is linked to this test. Add a hint about the rules, e.g. “name max 50 characters”.'} Suggesting again replaces
+        {frsName ? `Uses the FRS (${frsName}) for limits and expected outcomes.` : 'No FRS applies to this test. Add a hint about the rules, e.g. “name max 50 characters”.'} Suggesting again replaces
         suggested rows and keeps the rows you added.
       </p>
       {!frsName && (
@@ -433,7 +430,7 @@ function RowDialog({ fields, row, recorded, onClose, onSave }: { fields: TestDat
           ]}
           onChange={setExpected}
         />
-        <Field label="Page shows (optional)" hint="Text that must be visible, e.g. the error message (BR-DATA-05).">
+        <Field label="Page shows (optional)" hint="Text that must be visible, e.g. the error message.">
           {(p) => <Input {...p} value={pageShows} onChange={(e) => setPageShows(e.target.value)} />}
         </Field>
         <Field label="Note (optional)">{(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
