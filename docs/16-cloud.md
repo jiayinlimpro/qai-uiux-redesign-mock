@@ -99,8 +99,8 @@ platform, environment and username; each person enters its password once on thei
 "Not set on this computer", and a note when some are missing). The pre-flight check before a run warns about accounts of the
 run's environment without a password here. QAI Cloud shows no password column ("Passwords stay on each person's computer and
 are never stored in QAI Cloud."). Sharing passwords encrypted end to end (only the team's computers can read them) is parked.
-Recorded scripts and logs may still contain typed passwords; replacing them before upload is the engine's job (tech lead
-draft E1), not designed here.
+Recorded scripts and logs never contain typed passwords: they name the account instead (BR-SECRET, D127; was "the engine's job", tech lead
+draft E1).
 
 ## Roles (D97)
 Two levels (BR-SYNC-15, `src/lib/accessRules.ts`): the company decides who exists and who oversees; each project decides who
