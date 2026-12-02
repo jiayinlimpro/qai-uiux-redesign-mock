@@ -101,12 +101,14 @@ const DOCUMENT_LIMITS: Record<string, number> = {
   '.txt': 2 * MB,
   '.csv': 2 * MB,
   '.json': 2 * MB,
-  '.png': 20 * MB, // images: no limit given in the decision; the 20 MB limit of binary documents is used (to confirm)
-  '.jpg': 20 * MB,
+  // D124: images 10 MB (full-resolution designs and screenshots). All limits are proposals the engine developer confirms
+  // (what the AI can read per file and per run; 10-open-questions #25).
+  '.png': 10 * MB,
+  '.jpg': 10 * MB,
 };
 export const DOCUMENT_ACCEPT = Object.keys(DOCUMENT_LIMITS).join(',');
 
-/** Accepted: .pdf .docx .md .txt .xlsx .csv .json .png .jpg; 20 MB for pdf/docx/xlsx, 2 MB for text files. */
+/** Accepted: .pdf .docx .md .txt .xlsx .csv .json .png .jpg; 20 MB for pdf/docx/xlsx, 2 MB for text files, 10 MB for images (D124). */
 export function checkDocumentFile(name: string, size: number): { ok: true } | { ok: false; message: string } {
   const ext = name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? '';
   const limit = DOCUMENT_LIMITS[ext];

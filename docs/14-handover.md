@@ -157,6 +157,7 @@ return value were decided by the prototype and need the backend's agreement.
 | 23 | Can the engine return changed screenshot regions? | Optional `changedRegions` | BR-VISUAL-02/03, D64 · 6.2 |
 | 24 | Per-browser evidence in multi-browser runs? | Optional `perBrowser[].steps` etc.; lead browser at result level | BR-STATUS-03 · 6.1 Browser switcher, 3.1 By browser |
 | 25 | A provider removed while an AI run uses it | The step in progress finishes; the remaining tests end as Couldn't complete ("AI provider removed"). The mock engine needs no key, so the prototype doesn't show it | BR-PROVIDER-02, D120 · 5.2, 6.1 |
+| 26 | Knowledge size limits (open question 25) | Proposed: documents 20 MB, text 2 MB, images 10 MB, codebase 5000 files / 100 MB; the engine developer decides from what the AI can read and what a run should cost | D39, D124 · 2.1 |
 
 ## 5. Known limitations of the prototype
 

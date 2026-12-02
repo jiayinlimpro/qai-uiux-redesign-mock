@@ -76,6 +76,11 @@ describe('D39 document files', () => {
     for (const n of ['a.pdf', 'a.docx', 'a.md', 'a.txt', 'a.xlsx', 'a.csv', 'a.json', 'a.png', 'A.JPG']) expect(checkDocumentFile(n, 10).ok).toBe(true);
     for (const n of ['a.doc', 'a.exe', 'a.zip', 'a.jpeg', 'noext']) expect(checkDocumentFile(n, 10).ok).toBe(false);
   });
+  it('D124: limits images to 10 MB', () => {
+    expect(checkDocumentFile('a.png', 10 * MB).ok).toBe(true);
+    const big = checkDocumentFile('a.jpg', 10 * MB + 1);
+    expect(!big.ok && big.message).toBe('a.jpg is too large: the limit for .jpg files is 10 MB.');
+  });
   it('limits pdf/docx/xlsx to 20 MB and text files to 2 MB', () => {
     expect(checkDocumentFile('a.pdf', 20 * MB).ok).toBe(true);
     expect(checkDocumentFile('a.pdf', 20 * MB + 1).ok).toBe(false);
