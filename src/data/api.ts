@@ -30,7 +30,7 @@ import { currentUserName, currentUserRunCode, delay, getDb, getWorld, mutate, mu
 import { pushDecisions, uploadRun } from './mock/syncEngine';
 import { createSeed, type MockDb } from './mock/seed';
 import { copyName, isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
-import { canRemoveProvider, projectsToSwitch } from '@/lib/providers';
+import { projectsToSwitch } from '@/lib/providers';
 import { duplicateAccount } from '@/lib/knowledge';
 import { changeEffect, cloneTestCase, compareTestIds, idAfterMove, matchesFilters, nextTestId, NOT_IN_A_SUITE_PREFIX, prefixOf, validateSuite } from '@/lib/suiteRules';
 import { suggestRows, type Technique } from './mock/suggestRows';
@@ -238,7 +238,6 @@ export async function removeProvider(providerId: ID): Promise<{ switched: ModelS
     mutate((db) => {
       const removed = find(db.globalSettings.providers, providerId, 'Provider');
       const remaining = db.globalSettings.providers.filter((p) => p.id !== providerId);
-      if (!canRemoveProvider(db.globalSettings.providers.length)) throw new LastProviderError();
       const withModels = (p: AiProvider) => ({ provider: p, models: MOCK_MODELS[p.kind] });
       const switches = projectsToSwitch(db.projects, withModels(removed), remaining.map(withModels));
       const switched = switches.map(({ project, newModel }) => {
@@ -247,15 +246,11 @@ export async function removeProvider(providerId: ID): Promise<{ switched: ModelS
         return { projectId: project.id, projectName: project.name, from, to: newModel };
       });
       db.globalSettings.providers = remaining;
+      // D120: the last one can go (manual testing needs no AI); Welcome doesn't come back, as after Skip for now.
+      if (remaining.length === 0) db.globalSettings.setupSkipped = true;
       return { switched };
     }),
   );
-}
-export class LastProviderError extends Error {
-  constructor() {
-    super('The last AI provider cannot be removed.');
-    this.name = 'LastProviderError';
-  }
 }
 /**
  * Models offered by a provider. Real QAI: asked from the provider. Mock: a fixed list per provider.

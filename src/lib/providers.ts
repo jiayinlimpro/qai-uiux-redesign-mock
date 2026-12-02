@@ -92,10 +92,6 @@ export function canLoadModels(form: ProviderForm, opts: { secretSaved?: boolean 
 
 // ---------- removing a provider (BR-PROVIDER-02, BR-PROVIDER-03) ----------
 // BR-PROVIDER-02: the last AI provider cannot be removed (QAI needs one to run and create tests).
-export function canRemoveProvider(providerCount: number): boolean {
-  return providerCount > 1;
-}
-
 export interface ProviderModels<P> {
   provider: P;
   models: string[];
@@ -104,14 +100,15 @@ export interface ProviderModels<P> {
 /**
  * BR-PROVIDER-03: a project whose default model comes only from the removed provider switches to the default model
  * of the first remaining provider, and the user is told. A model that a remaining provider also offers is kept.
+ * D120: with no provider left, no model is offered, so every project with a model has none ('') until a provider is added.
  */
 export function projectsToSwitch<Proj extends { defaultModel: string }, P extends { defaultModel: string }>(
   projects: Proj[],
   removed: ProviderModels<P>,
   remaining: ProviderModels<P>[],
 ): { project: Proj; newModel: string }[] {
-  const target = remaining[0]?.provider.defaultModel;
-  if (!target) return [];
+  if (remaining.length === 0) return projects.filter((p) => p.defaultModel).map((project) => ({ project, newModel: '' }));
+  const target = remaining[0]!.provider.defaultModel;
   const removedModels = new Set([removed.provider.defaultModel, ...removed.models]);
   const stillOffered = new Set(remaining.flatMap((r) => [r.provider.defaultModel, ...r.models]));
   return projects

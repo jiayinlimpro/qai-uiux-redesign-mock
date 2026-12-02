@@ -1,6 +1,5 @@
 import {
   canLoadModels,
-  canRemoveProvider,
   emptyProviderForm,
   fieldsFor,
   isCostSavingComplete,
@@ -20,13 +19,6 @@ describe('canLoadModels (model list needs the API key)', () => {
   });
 });
 
-describe('BR-PROVIDER-02 last provider', () => {
-  it('cannot be removed', () => {
-    expect(canRemoveProvider(1)).toBe(false);
-    expect(canRemoveProvider(2)).toBe(true);
-  });
-});
-
 describe('BR-PROVIDER-03 projects switch to another provider', () => {
   const openai = { provider: { defaultModel: 'gpt-4.1' }, models: ['gpt-4.1', 'gpt-4o'] };
   const anthropic = { provider: { defaultModel: 'claude-sonnet-5-5' }, models: ['claude-sonnet-5-5'] };
@@ -40,6 +32,13 @@ describe('BR-PROVIDER-03 projects switch to another provider', () => {
     expect(projectsToSwitch(projects, openai, [anthropic]).map((x) => [x.project.name, x.newModel])).toEqual([
       ['qc', 'claude-sonnet-5-5'],
       ['shop', 'claude-sonnet-5-5'],
+    ]);
+  });
+  it('D120: with no provider left, every project with a model has none', () => {
+    expect(projectsToSwitch(projects, openai, []).map((x) => [x.project.name, x.newModel])).toEqual([
+      ['qc', ''],
+      ['shop', ''],
+      ['hr', ''],
     ]);
   });
   it('keeps a model that another provider still offers', () => {

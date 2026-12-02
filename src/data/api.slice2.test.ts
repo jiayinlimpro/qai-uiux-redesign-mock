@@ -88,9 +88,18 @@ describe('Slice 2 review changes', () => {
   const openai = { kind: 'openai' as const, label: 'OpenAI', defaultModel: 'gpt-4.1' };
   const anthropic = { kind: 'anthropic' as const, label: 'Anthropic', defaultModel: 'claude-sonnet-5-5' };
 
-  it('BR-PROVIDER-02: the last provider cannot be removed', async () => {
+  it('D120 (BR-PROVIDER-02): the last provider can be removed; projects lose their default model and Welcome stays away', async () => {
     const p = await api.saveProvider(openai, { apiKey: 'k' });
-    await expect(api.removeProvider(p.id)).rejects.toBeInstanceOf(api.LastProviderError);
+    const { switched } = await api.removeProvider(p.id);
+    const settings = await api.getGlobalSettings();
+    expect(settings.providers).toEqual([]);
+    expect(settings.setupSkipped).toBe(true);
+    expect(switched.length).toBeGreaterThan(0);
+    expect(switched.every((s) => s.to === '')).toBe(true);
+    expect((await api.listProjects()).every((x) => x.defaultModel === '')).toBe(true);
+    // Adding a provider again gives those projects its default model.
+    await api.saveProvider(anthropic, { apiKey: 'k' });
+    expect((await api.listProjects()).every((x) => x.defaultModel !== '')).toBe(true);
   });
 
   it('BR-PROVIDER-03: projects on the removed provider switch to the next default model and are reported', async () => {

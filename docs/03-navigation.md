@@ -98,7 +98,7 @@ A website in the real product; here routes under `/cloud` in the same app, reach
 | C.3 | QAI Cloud › Members | `/cloud/p/:cloudProjectId/members` | 16-cloud.md |
 | C.4 | QAI Cloud › Users (Workspace admins) | `/cloud/users` | 16-cloud.md |
 
-**First launch**: if no AI provider is configured → `/welcome`, then `/projects`. D113: Skip for now on Welcome also goes to `/projects` and Welcome is not shown again.
+**First launch**: if no AI provider is configured → `/welcome`, then `/projects`. D113: Skip for now on Welcome also goes to `/projects` and Welcome is not shown again. D120: removing the last provider doesn't bring Welcome back either; Reset settings does.
 **Startup with an interrupted run**: Overview shows the resume banner (no forced dialog).
 
 ## Key cross-links (must work)

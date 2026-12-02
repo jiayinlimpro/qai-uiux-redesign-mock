@@ -166,7 +166,7 @@ Sent results carry what the Suites tabs show (no logs, actions, AI thoughts, tok
 ```
 getGlobalSettings / saveGlobalSettings(settings, { typeSafeKey? })   // secrets are write-only (BR-PROVIDER-01)
 saveProvider(provider, { apiKey?, accessKeyId?, secretAccessKey? }) / removeProvider(id) → { switched[] } / listModels(providerKind)
-                                                                     // Slice 2, shape to confirm (BR-PROVIDER-02/03)
+                                                                     // Slice 2, shape to confirm (BR-PROVIDER-02/03; D120: the last one too, `to` = '' when none is left)
 backUpEverything / restoreFromBackup(file) / resetSettings / factoryReset                         // Slice 2, shape to confirm (2.3 › Data)
 listProjects / getProject / createProject / updateProject / deleteProject
 exportProject(projectId, { includePasswords = true })               // D37: passwords in readable form unless excluded

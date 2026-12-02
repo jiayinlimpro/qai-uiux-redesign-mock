@@ -39,6 +39,15 @@ export function ProjectModelSelect({ label, hint, value, onChange, disabled }: P
     if (!value && first) onChange(first);
   }, [value, first, onChange]);
 
+  if (groups.status === 'ready' && groups.data.length === 0) {
+    // D113/D120: no AI provider: no model to choose; the first provider added sets it.
+    return (
+      <p className="rounded-control border border-border bg-surface-muted px-3 py-2.5 text-text-muted">
+        <span className="font-semibold text-text">{label}:</span> none yet. Add an AI provider in Global settings to run with AI; you can test manually now.
+      </p>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-1">
       <Field label={label} required hint={hint} error={groups.status === 'error' ? "Couldn't load the model list." : undefined}>
@@ -59,9 +68,6 @@ export function ProjectModelSelect({ label, hint, value, onChange, disabled }: P
           </Select>
         )}
       </Field>
-      {groups.status === 'ready' && groups.data.length === 0 && (
-        <p className="text-label font-normal text-text-muted">No AI provider yet: add one in Global settings to choose a model. Manual testing works without one.</p>
-      )}
       {groups.status === 'error' && (
         <Button size="sm" className="self-start" onClick={groups.retry}>
           Retry<span className="sr-only"> loading the model list</span>

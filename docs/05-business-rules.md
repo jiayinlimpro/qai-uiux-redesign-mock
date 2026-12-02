@@ -118,8 +118,8 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 
 ## AI providers (BR-PROVIDER)
 - **BR-PROVIDER-01** Secrets (API keys, access keys, TypeSafe key) are write-only: the UI never reads them back, and a partial secret is never saved (both AWS access keys together or neither). Editing with empty secret fields keeps the saved ones. (D32)
-- **BR-PROVIDER-02** The last AI provider cannot be removed. (D33)
-- **BR-PROVIDER-03** Removing a provider: projects whose default model only that provider offers switch to the default model of the first remaining provider; the confirmation lists them and the user is told afterwards. (D33)
+- **BR-PROVIDER-02** Any AI provider can be removed, the last one too (D120, replacing D33's "never the last"). With none, QAI works for manual testing; Run with AI and AI explore ask for a provider, and Welcome is not shown again (as after Skip for now).
+- **BR-PROVIDER-03** Removing a provider: projects whose default model only that provider offers switch to the default model of the first remaining provider; the confirmation lists them and the user is told afterwards. (D33) With no provider left every project has no default model until one is added; the first provider added sets it. (D120)
 
 ## People (BR-PEOPLE, D118)
 - **BR-PEOPLE-01** One person, one name. Each computer has a **profile** (created at first launch from the computer's user name). Every record of a person's action stores who (`byId`) next to the name at the time (`by`): overrides, Known issue marks and their history, Looks fine, manual results (`recordedBy`), moves and discards of AI cases. Screens show the person's **current** name when they know the person, else the stored name. Records are never rewritten (rule 10); only the shown name is looked up.
