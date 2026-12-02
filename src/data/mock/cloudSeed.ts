@@ -4,9 +4,10 @@
  * results); Ali got the project from the cloud, ran it for three weeks and connected Client Retail Portal (D93,
  * dashboardSeed.ts); Sam synced since. Nadia (Workspace admin), Mei (Viewer) and Omar (Workspace viewer, in no project) have empty desktops.
  */
-import { createSeed, type MockDb } from './seed';
+import { createSeed, LOCAL_PROFILE_ID, type MockDb } from './seed';
+import type { ID } from '../types';
 import { checkCloud, connectProject, desktopOf, syncProject } from './syncEngine';
-import { ALI, DEMO_USERS, MEI, NADIA, OMAR, SAM, type MockWorld } from './world';
+import { ALI, DEMO_USERS, MEI, NADIA, OMAR, SAM, userName, type MockWorld } from './world';
 import { addTeamHistory } from './dashboardSeed';
 
 export const QC = 'p-qcfixer';
@@ -65,6 +66,10 @@ export function createWorld(now: string = new Date().toISOString()): MockWorld {
     },
   };
 
+  // D118: each computer's profile is its person's QAI Cloud account (signed in, linked); seed records made "on this
+  // computer" belong to Sam.
+  for (const [userId, db] of Object.entries(w.desktops)) linkProfile(db, userId, userName(w, userId));
+
   // Sam connected the project: the first sync sent every suite, environment, platform, account and knowledge item, and
   // the results of the runs that had ended (BR-SYNC-17).
   connectProject(w, SAM, QC, CLOUD_QC, CONNECTED_AT);
@@ -85,4 +90,19 @@ export function createWorld(now: string = new Date().toISOString()): MockWorld {
   checkCloud(w, SAM, QC, now);
   checkCloud(w, ALI, QC, now);
   return w;
+}
+
+/** D118: link a computer's profile to a QAI Cloud user; records made by the unlinked profile become theirs (who, not name). */
+export function linkProfile(db: MockDb, userId: ID, name: string): void {
+  const from = db.globalSettings.profile?.id ?? LOCAL_PROFILE_ID;
+  db.globalSettings = { ...db.globalSettings, profile: { id: userId, name } };
+  const swap = <T extends { byId?: ID }>(x: T | undefined): T | undefined => (x && x.byId === from ? { ...x, byId: userId } : x);
+  db.results = db.results.map((r) => ({
+    ...r,
+    ...(r.overrides ? { overrides: r.overrides.map((o) => swap(o)!) } : {}),
+    ...(r.knownIssue ? { knownIssue: swap(r.knownIssue)! } : {}),
+    ...(r.knownIssueHistory ? { knownIssueHistory: r.knownIssueHistory.map((h) => swap(h)!) } : {}),
+    ...(r.recordedBy ? { recordedBy: swap(r.recordedBy)! } : {}),
+  }));
+  db.tests = db.tests.map((t) => (t.locationChange ? { ...t, locationChange: swap(t.locationChange)! } : t));
 }

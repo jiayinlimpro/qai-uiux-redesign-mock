@@ -30,6 +30,7 @@ import { TestDataTab } from './tabs/TestDataTab';
 import { VisualCheckTab } from './tabs/VisualCheckTab';
 import { HistoryTab } from './tabs/HistoryTab';
 import { LibraryLink, useLibraryLock } from '@/components/LibraryLockedNote';
+import { useNameOf } from '@/app/people';
 
 const tabs: { id: TestTab; label: string; icon: LucideIcon }[] = [
   { id: 'definition', label: 'Definition', icon: FileText },
@@ -66,6 +67,7 @@ export function TestDetail() {
   const tab = tabs.find((t) => t.id === search.get('tab'))?.id ?? 'definition';
   const test = s.tests.find((t) => t.id === testId);
   const [confirm, confirmDialog] = useConfirm();
+  const nameOf = useNameOf();
   // D86: each browser's most recent result ("By browser"); the test's status stays its latest result.
   const history = useAsync(() => getTestHistory(testId), [testId, s.latest[testId]?.id]);
 
@@ -204,7 +206,7 @@ export function TestDetail() {
             // D116: a test is a known issue while its latest result carries the mark (marked in Run results).
             const known = resultKnownIssue(latest);
             return known ? (
-              <span title={`Marked in Run results${known.by ? ` by ${known.by}` : ''}. Failures keep it until a run passes.`}>
+              <span title={`Marked in Run results${known.by ? ` by ${nameOf(known.by, known.byId)}` : ''}. Failures keep it until a run passes.`}>
                 <Chip tone="cc">Known issue{known.ticketRef ? ` · ${known.ticketRef}` : ''}</Chip>
               </span>
             ) : null;

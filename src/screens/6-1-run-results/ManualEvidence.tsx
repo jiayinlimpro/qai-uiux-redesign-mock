@@ -6,6 +6,7 @@ import { formatDate, formatDuration, formatFileSize } from '@/lib/format';
 import { statusLabels } from '@/lib/labels';
 import { dataRowsBreakdown, failureHeadline, isOverruled } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
+import { useNameOf } from '@/app/people';
 
 /**
  * 6.1 › a manual result (D113): the tester's verdict (Expected next to Found, like an AI failure card, D79), the steps
@@ -17,7 +18,8 @@ export function ManualEvidence({ result, run, test, onCopyBugReport }: { result:
   const overruled = isOverruled(result);
   const failed = result.aiVerdict.status === 'failed';
   const tone = overruled ? 'muted' : failed ? 'failed' : 'cc';
-  const by = result.recordedBy ? `${result.recordedBy.by} · ${formatDate(result.recordedBy.at)}` : '';
+  const nameOf = useNameOf();
+  const by = result.recordedBy ? `${nameOf(result.recordedBy.by, result.recordedBy.byId)} · ${formatDate(result.recordedBy.at)}` : '';
   const facts = [`Tested on ${run.manual?.testedOn ?? 'Not recorded'}`, result.durationMs ? `${formatDuration(result.durationMs)} on this test` : null].filter(Boolean).join(' · ');
   const rows = result.dataRows ? dataRowsBreakdown(result.dataRows, test?.testData) : null;
 

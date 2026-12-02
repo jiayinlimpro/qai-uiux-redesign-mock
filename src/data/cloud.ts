@@ -34,6 +34,9 @@ import { delay, getWorld, mutateWorld, setWorld } from './mock/store';
 import { DEMO_SCENARIOS, buildScenario, type DemoScenario, type ScenarioOpen } from './mock/scenarios';
 import {
   OfflineError,
+  SignedOutError,
+  assertCloudReachable,
+  cloudBlock,
   bringBack,
   canSync,
   checkCloud,
@@ -75,12 +78,14 @@ import {
 } from '@/lib/dashboardRules';
 import { countByStatus, countRunStatuses, type StatusCounts } from '@/lib/status';
 
-export { OfflineError, NotConnectedError, NoSyncRoleError, CloudProjectNotEmptyError, SyncChangedError } from './mock/syncEngine';
+export { OfflineError, SignedOutError, NotConnectedError, NoSyncRoleError, CloudProjectNotEmptyError, SyncChangedError } from './mock/syncEngine';
 export type { DemoScenario, ScenarioOpen, Resolution, SyncOutcome };
 
 const now = () => new Date().toISOString();
 
 const me = (w: MockWorld) => w.cloud.users.find((u) => u.id === w.currentUserId)!;
+/** The demo company's QAI Cloud workspace (D119: shown when signed in). */
+const WORKSPACE_NAME = 'Example Co';
 
 /** Names from this computer first, then the cloud (an item only on one side still has a name). */
 function bothNames(a: NameContext, b: NameContext): NameContext {
@@ -102,7 +107,7 @@ export async function listSyncStatuses(opts: { refresh?: boolean } = {}): Promis
       return db.projects
         .filter((p) => p.cloud)
         .map((p) => {
-          if (opts.refresh && !db.offline) checkCloud(w, w.currentUserId, p.id, now());
+          if (opts.refresh && !cloudBlock(db)) checkCloud(w, w.currentUserId, p.id, now());
           return syncStatus(w, w.currentUserId, p.id)!;
         });
     }),
@@ -116,7 +121,7 @@ export async function getSyncStatus(projectId: ID, opts: { refresh?: boolean } =
     mutateWorld((w) => {
       const db = desktopOf(w, w.currentUserId);
       const connected = Boolean(db.projects.find((p) => p.id === projectId)?.cloud);
-      if (opts.refresh && connected && !db.offline) {
+      if (opts.refresh && connected && !cloudBlock(db)) {
         flushUploads(w, w.currentUserId, now()); // D101: anything that waited goes up first
         checkCloud(w, w.currentUserId, projectId, now());
       }
@@ -829,7 +834,7 @@ export async function createCloudProjectFrom(projectId: ID): Promise<{ project: 
       const local = db.projects.find((p) => p.id === projectId);
       if (!local) throw new Error('Project not found.');
       if (local.cloud) throw new Error('This project is already connected. Disconnect it first.');
-      if (db.offline) throw new OfflineError();
+      assertCloudReachable(db);
       const names = w.cloud.projects.map((p) => p.name);
       const name = isProjectNameTaken(local.name, names) ? uniqueProjectName(local.name, names) : local.name;
       const cp: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
@@ -868,6 +873,8 @@ export interface PrototypeState {
   users: (User & { roleLabel: string })[];
   currentUserId: ID;
   offline: boolean;
+  /** D119: this desktop's QAI Cloud sign-in (absent = signed in). */
+  session?: 'signed_out' | 'expired';
   scenarios: DemoScenario[];
 }
 
@@ -878,7 +885,8 @@ export async function getPrototypeState(): Promise<PrototypeState> {
     const role = project?.members.find((m) => m.userId === u.id)?.role;
     return { ...u, roleLabel: u.workspaceRole !== 'member' ? accessLabel(u.workspaceRole, null) : role ? projectRoleLabels[role] : 'No project' };
   });
-  return structuredClone({ users, currentUserId: w.currentUserId, offline: Boolean(desktopOf(w, w.currentUserId).offline), scenarios: DEMO_SCENARIOS });
+  const db = desktopOf(w, w.currentUserId);
+  return structuredClone({ users, currentUserId: w.currentUserId, offline: Boolean(db.offline), ...(db.session ? { session: db.session } : {}), scenarios: DEMO_SCENARIOS });
 }
 
 /**
@@ -910,7 +918,7 @@ export async function fetchRunScreenshots(runId: ID): Promise<boolean> {
     const db = desktopOf(w, w.currentUserId);
     const run = db.runs.find((r) => r.id === runId);
     if (!run?.pulledAt || run.screenshotsAt) return true;
-    if (db.offline) return false;
+    if (cloudBlock(db)) return false;
     run.screenshotsAt = now();
     return true;
   });
@@ -952,6 +960,56 @@ export async function applyDemoScenario(id: number): Promise<ScenarioOpen> {
   setWorld(world);
   return open;
 }
+
+// ---------- D119: signing in to QAI Cloud ----------
+export interface CloudSession {
+  /** 'signed_in', 'signed_out', or 'expired' (the company ended the session: sign in again). */
+  state: 'signed_in' | 'signed_out' | 'expired';
+  /** Who this computer signs in as (the prototype's acting person) and their workspace. */
+  user: Pick<User, 'id' | 'name' | 'email'>;
+  workspace: string;
+}
+/** D119: this computer's QAI Cloud sign-in. */
+export async function getSession(): Promise<CloudSession> {
+  await delay();
+  const w = getWorld();
+  const u = me(w);
+  return structuredClone({ state: desktopOf(w, w.currentUserId).session ?? 'signed_in', user: { id: u.id, name: u.name, email: u.email }, workspace: WORKSPACE_NAME });
+}
+/**
+ * D119: sign in (the real product opens the company's login page in the system browser and returns to QAI). The profile
+ * is linked to the QAI Cloud account and takes its name (D118). What waited goes up.
+ */
+export async function signIn(): Promise<CloudSession> {
+  mutateWorld((w) => {
+    const db = desktopOf(w, w.currentUserId);
+    delete db.session;
+    const u = me(w);
+    db.globalSettings = { ...db.globalSettings, profile: { id: u.id, name: u.name } };
+    flushUploads(w, w.currentUserId, now());
+  });
+  return getSession();
+}
+/** D119: sign out. Every project stays on this computer and keeps working locally; syncing and uploads wait. */
+export async function signOut(): Promise<void> {
+  await delay();
+  mutateWorld((w) => {
+    desktopOf(w, w.currentUserId).session = 'signed_out';
+  });
+}
+/** Prototype only (D119): the company ends this person's session (time limit, password change, IT). */
+export async function expireSession(): Promise<void> {
+  mutateWorld((w) => {
+    desktopOf(w, w.currentUserId).session = 'expired';
+  });
+}
+/** D118: everyone this computer knows, with their current names (to show names on records). */
+export async function listPeople(): Promise<{ id: ID; name: string }[]> {
+  await delay();
+  return structuredClone(getWorld().cloud.users.map((u) => ({ id: u.id, name: u.name })));
+}
+/** True when the error means "signed out", so screens can offer Sign in. */
+export const isSignedOutError = (e: unknown): e is SignedOutError => e instanceof Error && e.name === 'SignedOutError';
 
 /** True when the error means "offline", so screens can say so instead of a generic failure. */
 export const isOfflineError = (e: unknown): e is OfflineError => e instanceof Error && e.name === 'OfflineError';

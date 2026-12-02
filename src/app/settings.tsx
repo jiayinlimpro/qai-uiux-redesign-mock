@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '@/components/StateViews';
 import { resolveTheme, THEME_STORAGE_KEY, type ThemeChoice } from '@/lib/theme';
 import { useAsync } from './hooks/useAsync';
 import { paths, to } from './routes';
+import { CloudSessionProvider } from '@/components/CloudSession';
 
 /**
  * Applies the Appearance choice as <html data-theme="light|dark"> (D79). "Follow system" tracks the OS while it is chosen.
@@ -69,7 +70,11 @@ export function SettingsRoot({ children }: { children?: ReactNode }) {
     }
     return <LoadingState label="Starting QAI…" />;
   }
-  return <SettingsContext.Provider value={{ settings, reload }}>{children ?? <Outlet />}</SettingsContext.Provider>;
+  return (
+    <SettingsContext.Provider value={{ settings, reload }}>
+      <CloudSessionProvider>{children ?? <Outlet />}</CloudSessionProvider>
+    </SettingsContext.Provider>
+  );
 }
 
 /**

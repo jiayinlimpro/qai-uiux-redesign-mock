@@ -11,6 +11,7 @@ import { formatDate, formatFileSize } from '@/lib/format';
 import { statusLabels } from '@/lib/labels';
 import { latestOverride, verdictLabel } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
+import { useNameOf } from '@/app/people';
 
 const isImage = (o: ResultOverride) => Boolean(o.proofFile?.data && o.proofFile.type.startsWith('image/'));
 /** A link as shown: without the scheme ("app.clickup.com/t/86ex7cnt04"). */
@@ -81,6 +82,7 @@ export function OverrideCard({
 
 /** Slot 1: "Overridden to Passed · Sam Tan · 14 Oct 2026"; `aside` sits at the right. */
 function OverrideHeader({ o, id, aside, small }: { o: ResultOverride; id?: string; aside?: ReactNode; small?: boolean }) {
+  const nameOf = useNameOf();
   const Heading = small ? 'p' : 'h3';
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -89,7 +91,7 @@ function OverrideHeader({ o, id, aside, small }: { o: ResultOverride; id?: strin
         Overridden to {statusLabels[o.status]}
       </Heading>
       <span className="text-text-muted">
-        · {o.by} · {formatDate(o.at)}
+        · {nameOf(o.by, o.byId)} · {formatDate(o.at)}
       </span>
       {aside && <span className="ml-auto">{aside}</span>}
     </div>
@@ -197,12 +199,13 @@ function ProofList({ o, onOpenProof, small }: { o: ResultOverride; onOpenProof: 
  * screenshot) next to the proof.
  */
 export function ProofViewer({ result, run, runLabel, displayId, override: o, onClose }: { result: Result; run: Run; runLabel: string; displayId: string; override: ResultOverride; onClose: () => void }) {
+  const nameOf = useNameOf();
   const shots = result.steps.filter((s) => s.screenshotId);
   const step = (result.failure && result.steps.find((s) => s.index === result.failure!.stepIndex)) ?? shots[shots.length - 1] ?? result.steps[result.steps.length - 1];
   return (
     <Dialog title={`Proof · ${displayId}`} size="lg" onClose={onClose}>
       <p className="text-label font-normal text-text-muted">
-        Overridden to {statusLabels[o.status]} · {o.by} · {formatDate(o.at)} · {verdictLabel(result)}: {statusLabels[result.aiVerdict.status]}
+        Overridden to {statusLabels[o.status]} · {nameOf(o.by, o.byId)} · {formatDate(o.at)} · {verdictLabel(result)}: {statusLabels[result.aiVerdict.status]}
       </p>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <figure className="min-w-0">

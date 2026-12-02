@@ -110,6 +110,9 @@ return value were decided by the prototype and need the backend's agreement.
 | `setRunSpeedForTests(ms)` | | Test only | |
 | **Results actions** | | | |
 | `overrideResult(resultId, input)` | `Result` | Stable | Appends to `overrides[]`; newest applies (D62). D99: proof is `proofName` + `proofFile` (type, size, data URL) and/or `proofLink`. **Mock:** the file lives in browser storage (images scaled, other files ≤ 300 KB); the real product uploads it to QAI Cloud storage and keeps a reference. |
+| `saveProfile({ name })` | `GlobalSettings` | Stable | D118: your name; records store `byId`, screens show the current name (`nameOfFrom`). D119: refused once the profile is linked to a QAI Cloud account (the name comes from there). |
+| `getSession()` · `signIn()` · `signOut()` | `CloudSession` / `void` | Mock | D119: QAI Cloud sign-in on this computer (`signed_in` / `signed_out` / `expired`). **Real:** company single sign-on in the system browser (OAuth with PKCE, redirect back to the app), tokens in the OS keychain; the identity provider ends sessions. `signIn` links the profile and flushes waiting uploads. Signed out, cloud calls throw `SignedOutError`. |
+| `listPeople()` | `{ id, name }[]` | Mock | D118/D119: the workspace's people with current names, for `nameOfFrom`. |
 | `markKnownIssue(resultIds, input)` · `removeKnownIssue(resultIds)` | `Result[]` | Stable | D116: the mark lives on results; who and when, with history; carried to the test's next failure by the engine (`carriedKnownIssue`). |
 | `startManualRun(options)` · `saveManualResult(runId, testId, input)` · `finishManualRun(runId)` | `Run` / `Result` / `Run` | Stable | D113 manual runs: no engine; results replaceable until Finish, frozen after. |
 | `buildBugReport(resultId, { visualStepIndex? })` | `BugReport` | **Shape to confirm** | Editable fields; `formatBugReport` in `lib/resultRules.ts` makes the text (D60). |

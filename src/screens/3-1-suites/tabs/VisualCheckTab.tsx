@@ -22,6 +22,7 @@ import { VisualCompare } from '@/components/VisualCompare';
 import { ScreenshotPlaceholder, VisualMarkBadge } from '@/components/Screenshot';
 import { useSuites } from '../suitesContext';
 import type { SaveTest } from '../TestDetail';
+import { useNameOf } from '@/app/people';
 
 /**
  * Visual check tab (screens/04-suites.md, BR-VISUAL-*): project on/off · Exclude this test · latest comparison, its two
@@ -32,6 +33,7 @@ import type { SaveTest } from '../TestDetail';
  */
 export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest }) {
   const project = useProject();
+  const nameOf = useNameOf();
   const s = useSuites();
   const history = useAsync(() => getTestHistory(test.id), [test.id, test.updatedAt]);
   const [status, setStatus] = useState<SaveStatus>(null);
@@ -142,7 +144,7 @@ export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest 
               <tbody>
                 {compared.map((st) => {
                   // D89: a text result (the comparison is this tab's content) and the same screenshot + corner mark as Runs (D88).
-                  const result = visualResultText(st);
+                  const result = visualResultText(st, nameOf);
                   const mark = visualMark(st);
                   return (
                     <tr key={st.index} className="border-b border-border last:border-b-0">

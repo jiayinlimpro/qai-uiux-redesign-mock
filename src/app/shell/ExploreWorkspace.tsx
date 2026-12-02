@@ -11,6 +11,7 @@ import { ProjectLoadError } from './ProjectLoadError';
 import { Masthead, SidebarToggle, useSidebarShortcut } from './SidebarParts';
 import { ExploreLayoutContext } from './exploreLayout';
 import { PrototypeMenu } from './PrototypeMenu';
+import { AccountMenu } from './AccountMenu';
 import { useSidebarCollapsed } from '@/app/hooks/useSidebarCollapsed';
 
 /**
@@ -47,6 +48,7 @@ export function ExploreWorkspace() {
         </p>
         <p className="truncate text-text-muted">{project.status === 'ready' ? project.data.name : 'Loading…'}</p>
         <PrototypeMenu className="ml-auto" />
+        <AccountMenu />
       </Masthead>
       <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-auto bg-bg focus:outline-none">
         {project.status === 'ready' ? (

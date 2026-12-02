@@ -5,6 +5,7 @@ import { useSidebarCollapsed } from '@/app/hooks/useSidebarCollapsed';
 import { BrandLink, GlobalSettingsLink, Masthead, NavItem, SidebarFrame, SidebarToggle, useSidebarShortcut } from './SidebarParts';
 import { SkipLink } from './SkipLink';
 import { PrototypeMenu } from './PrototypeMenu';
+import { AccountMenu } from './AccountMenu';
 
 /**
  * Shell A (docs/03-navigation.md): Projects. Same masthead as the project shell (menu button + QAI brand in one fixed
@@ -20,6 +21,7 @@ export function ProjectsShell() {
       <SkipLink />
       <Masthead collapsed={collapsed} menu={<SidebarToggle collapsed={collapsed} onToggle={toggleCollapsed} />} lead={<BrandLink />}>
         <PrototypeMenu className="ml-auto" />
+        <AccountMenu />
       </Masthead>
       <div className="flex min-h-0 flex-1">
         <SidebarFrame collapsed={collapsed} footer={<GlobalSettingsLink collapsed={collapsed} />}>

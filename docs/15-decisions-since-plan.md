@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D117 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
+Decisions D24–D119 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 
@@ -91,6 +91,8 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D115 | Changed | Cross-check fixes: teammates' runs (finished only, read-only), manual re-saves, held scripts and removals, Tester Keep mine and screens, Known issue on passes; docs brought up to date | 16 · 05 BR-SYNC-01/07/11/22, BR-STATUS-06, BR-DASH-01 · 02 · 03 · 07 · 09 · screens 01, 07 |
 | D116 | Changed | Known issue is a mark on results (Run results only), carried to the next failure until a run passes; Suites shows it read-only | 05 BR-STATUS-06, BR-ACTION-02 · 02 · 07 · 09 · 14 · screens 04, 07 |
 | D117 | Changed | Only the runner overrides a result (others re-run); Known issue and Looks fine are shared triage; marks merge by newest change with history; dashboard uses the latest result's mark | 16 · 05 BR-ACTION-01/02, BR-SYNC-19, BR-DASH-02 · 02 · screens 07 |
+| D118 | Changed | Profile: one person, one name; records store who, screens show the current name; Global settings › Account | 05 BR-PEOPLE · 02 · 07 · 14 · screens 01 |
+| D119 | Changed | Signing in to QAI Cloud: only for cloud features; company login in the browser; account in the top bar and Global settings; links the profile; sign out keeps everything; Sign in again; No access | 16 · 05 BR-SYNC-23, BR-PEOPLE-02 · 02 · 07 · 14 · screens 01 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).

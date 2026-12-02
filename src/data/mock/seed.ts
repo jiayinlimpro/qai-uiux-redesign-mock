@@ -34,7 +34,7 @@ import { sumCost } from '@/lib/status';
 import { leadBrowser, notComparedReason } from '@/lib/resultRules';
 import { actionsFor, aiThoughtFor, deriveSteps, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 
-export const SEED_VERSION = 27; // 27: Known issue lives on results (D116); 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: cloud sync world (D91); 20: team history for the dashboard (D93); 21: project sync of every module (D95); 22: workspace roles (D97); 23: runs, scripts and Not in a suite sync (D98); 24: override proof image and link (D99); 25: tests sync one by one, passwords stay local, run codes, roles (D101-D110); 26: a Known issue saved on a result (D112)
+export const SEED_VERSION = 28; // 28: profiles linked to QAI Cloud users (D118); 27: Known issue lives on results (D116); 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: cloud sync world (D91); 20: team history for the dashboard (D93); 21: project sync of every module (D95); 22: workspace roles (D97); 23: runs, scripts and Not in a suite sync (D98); 24: override proof image and link (D99); 25: tests sync one by one, passwords stay local, run codes, roles (D101-D110); 26: a Known issue saved on a result (D112)
 
 /**
  * Mock engine pace for seeded demo runs: timer ticks per work tick (normal runs: 1). Run #14 has 14 work ticks left
@@ -63,6 +63,8 @@ export interface MockDb {
   sync?: Record<ID, LocalSync>;
   /** Mock-only (D91): Prototype menu › Simulate offline. */
   offline?: boolean;
+  /** D119: QAI Cloud sign-in on this computer; absent = signed in. 'expired' = the company ended the session. */
+  session?: 'signed_out' | 'expired';
 }
 
 /** D91, D95: what this machine knows about a connected project (16-cloud.md). */
@@ -108,6 +110,8 @@ const DEFAULT_MODEL = 'gpt-4.1';
 /** Prototype: the person using QAI (who overrides, marks known issues, dismisses visual flags). */
 /** D91: the default demo user ("you"); the api uses the current user from the store instead. */
 export const CURRENT_USER = 'Sam Tan';
+/** D118: a computer's profile before it is linked to a QAI Cloud user (QAI Cloud desktops use the user's id). */
+export const LOCAL_PROFILE_ID = 'person-local';
 const SCRIPT_REPLAY_COST = 0.02;
 const DEFAULT_VIEWPORT = { width: 1920, height: 1080 }; // D27: every run, until users can choose
 const VP = `${DEFAULT_VIEWPORT.width}x${DEFAULT_VIEWPORT.height}`;
@@ -128,6 +132,7 @@ const globalSettings: GlobalSettings = {
   costSaving: { enabled: false, typeSafeModel: 'jev-latest', reasoning: 'none', hasKey: false },
   theme: 'system',
   developerMode: false,
+  profile: { id: LOCAL_PROFILE_ID, name: CURRENT_USER },
 };
 
 // ---------- projects and accounts ----------
@@ -551,6 +556,7 @@ simulateRun({
         proofFile: { type: 'image/svg+xml', size: CONFIRMATION_PROOF.length, data: CONFIRMATION_PROOF },
         proofLink: 'https://app.clickup.com/t/86ex7cnt04',
         by: CURRENT_USER,
+        byId: LOCAL_PROFILE_ID,
         at: '2026-10-14T11:00:00.000Z',
       },
     },
@@ -686,7 +692,7 @@ const aiExploreTest = (testId: string, p: typeof T01, extra: Partial<TestCase>):
   projectId: P_QC,
   suiteId: null,
   location: 'suites', // moved from Ready for Suites (D65)
-  locationChange: { by: CURRENT_USER, at: AI_EXPLORE_AT },
+  locationChange: { by: CURRENT_USER, byId: LOCAL_PROFILE_ID, at: AI_EXPLORE_AT },
   aiOrigin: { chatId: CHAT_T_TESTS, messageIndex: CHAT_T_TESTS_READY_INDEX },
   testId,
   ...p,

@@ -15,6 +15,7 @@ import { to } from '@/app/routes';
 import { BrandLink, GlobalSettingsLink, Masthead, NavItem, SidebarFrame, SidebarToggle, useSidebarShortcut } from './SidebarParts';
 import { ProjectLoadError } from './ProjectLoadError';
 import { PrototypeMenu } from './PrototypeMenu';
+import { AccountMenu } from './AccountMenu';
 import { ToSendChip } from './ToSendChip';
 import { SkipLink } from './SkipLink';
 
@@ -74,6 +75,7 @@ export function ProjectShell() {
           <AiExploreIcon aria-hidden="true" className="h-4 w-4" />
           AI explore
         </Link>
+        <AccountMenu />
       </Masthead>
 
       <div className="flex min-h-0 flex-1">

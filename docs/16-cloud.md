@@ -1,7 +1,7 @@
 # 16 · QAI Cloud and project sync (D91 onward)
 
 Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
-data layer: no backend, no real sync, no real login. Decisions are D91–D98, D101–D108, D110, D111 and D114 (`12-decision-log.md`); rules are BR-SYNC
+data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117 and D119 (`12-decision-log.md`); rules are BR-SYNC
 and BR-DASH (`05-business-rules.md`); terms are in the glossary.
 
 ## Product shape
@@ -22,7 +22,7 @@ and BR-DASH (`05-business-rules.md`); terms are in the glossary.
   Project settings marks each section with a chip ("Shared with your team" / "This computer only") in a connected project.
 - What does not sync: AI explore chats, Ready for Suites, the New and Needs fixing badges (personal), the "this computer
   only" settings, account passwords and AI provider keys. A teammate's run that hasn't finished stays off other desktops.
-- Not built: real backend, authentication, hosting, locking, merging a local project with content into a
+- Not built: real backend, real authentication (D119 simulates the sign-in), hosting, locking, merging a local project with content into a
   cloud project that has content, ClickUp, downloading knowledge files from QAI Cloud (the prototype keeps no file
   contents). The cross-project dashboard was removed (D94).
 
@@ -38,6 +38,31 @@ Every piece of data is one of four kinds; each kind has one rule. A new case is 
 
 Scripts sit between the first two kinds: runs make them, but each belongs to a test; the newest wins while it still fits the
 test (BR-SYNC-18).
+
+## Signing in (D119, BR-SYNC-23)
+- **Sign-in is only for QAI Cloud.** QAI works fully without it: projects, suites, runs, results, AI explore. Signing in
+  is needed to sync, get a project from the cloud, connect a project, and for runs to upload.
+- **Company login in the system browser.** Sign in opens the company's own login page (single sign-on) in the browser and
+  comes back to QAI. QAI never sees the password. The prototype shows a stand-in for that page inside the dialog
+  ("login.example.com", the workspace, "Continue as <name>").
+- **Where it shows:** the account button in the top bar on every desktop screen (initials; a small grey dot when not signed
+  in; the state is also in its accessible name). Its menu: name, email · workspace (or "Not signed in to QAI Cloud" / "Your
+  QAI Cloud sign-in ended") · Sign in / Sign in again · Account settings · Open QAI Cloud · Sign out. Global settings ›
+  Account shows the same state with Sign in / Sign out.
+- **Signing in links the profile** (D118) to the QAI Cloud account: the name comes from QAI Cloud (Global settings shows it
+  read-only: "From your QAI Cloud account. A Workspace admin changes it in QAI Cloud › Users."), and records made before
+  signing in show that name too (they store who, `byId`). Anything that waited (run uploads, triage decisions) goes up.
+- **Sign out keeps everything.** "Your projects stay on this computer and keep working. Syncing and uploads wait until you
+  sign in again." No option to remove local copies: a person who was using a suite keeps being able to run it.
+- **The company ends sessions**, not QAI (time limits, password changes, IT removing access). QAI then shows "Your sign-in
+  ended" and **Sign in again**; nothing is lost.
+- **Signed out on Projects:** above the table "QAI Cloud · Not signed in. Your projects keep working; syncing waits." with a
+  **Sign in** link; each connected project's line says "Sign in to sync · synced <when>" and its row button is **Sign in**
+  instead of Sync. Get project from cloud and Connect to cloud… ask to sign in first, then carry on.
+- **Removed from a cloud project:** the project's line says "No access to this cloud project · it stays on this computer;
+  ⋯ › Disconnect from cloud keeps it as a local project". Sync stops; the local copy stays.
+- One account at a time on a computer; one workspace per account. Acting as stays a prototype control (each demo user is
+  another computer).
 
 ## Security (D103)
 **Account passwords never leave the computer** (D103, replacing D95/D97's synced passwords). An account travels with its role,
@@ -294,7 +319,8 @@ email summaries, custom widgets. D94: the cross-project dashboard.
 One **Prototype** menu in every masthead, with a dashed outline so it never reads as a product feature:
 **Open QAI Cloud / Open QAI Desktop** · **Acting as** (switch user; each user has their own desktop data, as if on their own
 computer; someone added in Users gets a fresh desktop) · **Simulate offline** · **Demo scenarios** (each resets every desktop and
-the cloud to a ready state and opens the right screen as the right person, e.g. scenario 7 as Nadia in QAI Cloud).
+the cloud to a ready state and opens the right screen as the right person, e.g. scenario 7 as Nadia in QAI Cloud) ·
+**End this person's sign-in** (D119: as the company would; the desktop then shows Sign in again).
 
 Demo users: **Sam Tan** (Editor, default "you") · **Ali Rahman** (Editor; Tester in scenario 12) · **Nadia Lee** (Workspace admin, project Admin) ·
 **Mei Wong** (Viewer) · **Omar Hassan** (Workspace viewer, in no project; D97). The current user's own actions read "you" in sync texts.

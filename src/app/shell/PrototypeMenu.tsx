@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Cloud, FlaskConical, Monitor } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import { applyDemoScenario, getPrototypeState, setOffline, switchUser, type ScenarioOpen } from '@/data/api';
+import { applyDemoScenario, expireSession, getPrototypeState, setOffline, switchUser, type ScenarioOpen } from '@/data/api';
 import { useAsync } from '@/app/hooks/useAsync';
 import { to } from '@/app/routes';
 import { cn } from '@/lib/utils';
@@ -134,6 +134,15 @@ export function PrototypeMenu({ className, tone = 'masthead' }: { className?: st
               <input type="checkbox" className="h-4 w-4 accent-accent" checked={data.offline} disabled={busy} onChange={(e) => void toggleOffline(e.target.checked)} />
               Simulate offline <span className="text-label font-normal text-text-muted">(this desktop)</span>
             </label>
+            {/* D119: the company's login system ends the session (time limit, password change, IT); QAI asks to sign in again. */}
+            <button
+              type="button"
+              disabled={busy || data.session === 'expired'}
+              onClick={() => (setBusy(true), void expireSession().then(() => reloadAt()))}
+              className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left hover:bg-hover disabled:text-text-muted"
+            >
+              End this person's sign-in <span className="text-label font-normal text-text-muted">(as the company would)</span>
+            </button>
 
             <h2 className={heading}>Demo scenarios</h2>
             <p className="px-1 pb-1.5 text-label font-normal text-text-muted">Resets every desktop and the cloud, then opens the right screen as the right person.</p>

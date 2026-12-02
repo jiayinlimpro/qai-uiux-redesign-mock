@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, Ellipsis, FolderKanban, Plus, RefreshCw, Upload } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, Ellipsis, FolderKanban, LogIn, Plus, RefreshCw, Upload } from 'lucide-react';
 import { CloudProjectPicker } from '@/components/CloudProjectPicker';
 import { disconnectProject, importProject, InvalidFileError, listSyncStatuses, ProjectExistsError, type ExistingProjectChoice } from '@/data/api';
 import { useConfirm } from '@/components/useConfirm';
+import { useCloudSession } from '@/components/CloudSession';
 import { checkedText, hasSomethingToSync, projectSyncCounts, projectSyncText } from '@/lib/syncRules';
 import { formatStarted, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -103,10 +104,20 @@ export function ProjectsScreen() {
   // D91 (BR-SYNC-17): a new local project from a cloud project, already connected.
   const [gettingFromCloud, setGettingFromCloud] = useState(false);
   const navigate = useNavigate();
+  // D119: cloud actions need a QAI Cloud sign-in; signing in carries on with the action and refreshes the statuses.
+  const { session, requestSignIn } = useCloudSession();
+  const signedOut = session !== null && session.state !== 'signed_in';
+  const withSignIn = (action: () => void) =>
+    signedOut
+      ? requestSignIn(() => {
+          setCheckTick((n) => n + 1);
+          action();
+        })
+      : action();
 
   const actions = (
     <>
-      <Button icon={CloudDownload} onClick={() => setGettingFromCloud(true)}>
+      <Button icon={CloudDownload} onClick={() => withSignIn(() => setGettingFromCloud(true))}>
         Get project from cloud
       </Button>
       <Button icon={Upload} onClick={() => fileInput.current?.click()}>
@@ -142,7 +153,17 @@ export function ProjectsScreen() {
         {notice && <p className={notice.tone === 'error' ? 'text-failed-text' : 'text-passed-text'}>{notice.text}</p>}
       </div>
 
-      {sync.status === 'ready' && sync.data.length > 0 && (
+      {signedOut && (
+        // D119: not signed in: local work goes on; one clear way to sign in.
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 text-label font-normal text-text-muted" aria-live="polite">
+          <CloudOff aria-hidden="true" className="size-3.5" />
+          {session.state === 'expired' ? 'QAI Cloud · Your sign-in ended. Your projects keep working; syncing waits.' : 'QAI Cloud · Not signed in. Your projects keep working; syncing waits.'}
+          <button type="button" onClick={() => requestSignIn(() => setCheckTick((n) => n + 1))} className="rounded-control font-medium text-accent underline-offset-2 hover:underline">
+            {session.state === 'expired' ? 'Sign in again' : 'Sign in'}
+          </button>
+        </p>
+      )}
+      {!signedOut && sync.status === 'ready' && sync.data.length > 0 && (
         <p className="mt-4 flex flex-wrap items-center gap-x-2 text-label font-normal text-text-muted" aria-live="polite">
           <Cloud aria-hidden="true" className="size-3.5" />
           QAI Cloud · {checkedText(sync.data[0]!.lastCheckedAt, sync.data[0]!.offline)}
@@ -186,7 +207,8 @@ export function ProjectsScreen() {
                   checking={sync.status === 'loading'}
                   onSync={() => navigate(to.syncReview(row.project.id))}
                   onHistory={() => navigate(to.syncHistory(row.project.id))}
-                  onConnect={() => setConnecting(row.project)}
+                  onConnect={() => withSignIn(() => setConnecting(row.project))}
+                  onSignIn={() => requestSignIn(() => setCheckTick((n) => n + 1))}
                   onDisconnect={() => void disconnect(row.project)}
                   onExport={() => setExporting(row.project)}
                   onRename={() => setRenaming(row.project)}
@@ -276,6 +298,7 @@ function ProjectTableRow({
   onSync,
   onHistory,
   onConnect,
+  onSignIn,
   onDisconnect,
   onExport,
   onRename,
@@ -287,6 +310,8 @@ function ProjectTableRow({
   onSync: () => void;
   onHistory: () => void;
   onConnect: () => void;
+  /** D119: signed out or the sign-in ended: the row offers Sign in instead of Sync. */
+  onSignIn: () => void;
   onDisconnect: () => void;
   onExport: () => void;
   onRename: () => void;
@@ -329,7 +354,13 @@ function ProjectTableRow({
       </Td>
       <Td className="whitespace-nowrap text-right">
         <div className="inline-flex gap-1.5">
-          {project.cloud && sync?.canSync && (
+          {project.cloud && sync?.session && !sync.noAccess && (
+            <Button size="xs" icon={LogIn} onClick={onSignIn}>
+              {sync.session === 'expired' ? 'Sign in again' : 'Sign in'}
+              <span className="sr-only"> to sync {project.name}</span>
+            </Button>
+          )}
+          {project.cloud && sync?.canSync && !sync.session && (
             <Button
               size="xs"
               variant={hasSomethingToSync(sync) ? 'primary' : 'secondary'}
@@ -408,6 +439,26 @@ function CloudLine({ sync, checking }: { sync?: ProjectSyncStatus; checking: boo
   const conflicts = sync.items.some((i) => i.direction === 'conflict');
   const something = hasSomethingToSync(sync);
   const Icon = sync.offline ? CloudOff : conflicts ? CloudAlert : something ? Cloud : CloudCheck;
+  // D119: removed from the cloud project: sync has stopped for good; the local copy stays (Disconnect makes it local).
+  if (sync.noAccess) {
+    return (
+      <span className={cn(line, 'text-cc-text')}>
+        <CloudAlert aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="font-medium">No access to this cloud project</span>
+        <span className="text-text-muted">· it stays on this computer; ⋯ › Disconnect from cloud keeps it as a local project</span>
+      </span>
+    );
+  }
+  // D119: not signed in: what waits, said once, in the same quiet line.
+  if (sync.session) {
+    return (
+      <span className={cn(line, 'text-text-muted')}>
+        <CloudOff aria-hidden="true" className="size-3.5 shrink-0" />
+        {sync.session === 'expired' ? 'Sign in again to sync' : 'Sign in to sync'}
+        {sync.lastSyncedAt && <span>· synced {formatStarted(sync.lastSyncedAt)}</span>}
+      </span>
+    );
+  }
   return (
     <span className={line}>
       <span className={cn('inline-flex flex-wrap items-center gap-1 font-medium', conflicts ? 'text-cc-text' : something ? 'text-text' : 'text-passed-text')}>

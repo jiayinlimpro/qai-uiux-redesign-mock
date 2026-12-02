@@ -69,6 +69,8 @@ export function buildManualResult(
   id?: ID,
   /** The test's previous result (D116: its Known issue mark carries to a failure). */
   previous?: Pick<Result, 'id' | 'status' | 'knownIssue'>,
+  /** D118: who recorded it. */
+  byId?: ID,
 ): Result {
   const status: Status = input.status;
   const reason = status === 'passed' ? undefined : input.reason;
@@ -108,7 +110,7 @@ export function buildManualResult(
     flags: {},
     ...(note ? { note } : {}),
     stepsSource: 'test',
-    recordedBy: { by, at },
+    recordedBy: { by, ...(byId ? { byId } : {}), at },
     ...(input.evidence?.length ? { evidence: input.evidence.map((e) => ({ ...e })) } : {}),
   };
 }

@@ -15,6 +15,7 @@ import { formatDate, plural } from '@/lib/format';
 import { allBrowserSteps, browserEvidence, clampRect, notComparedText, rectFromCorners, type Rect } from '@/lib/resultRules';
 import { runName } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
+import { useNameOf } from '@/app/people';
 
 const DEFAULT_RECT: Rect = { x: 0.35, y: 0.35, width: 0.3, height: 0.2 };
 /** D64: outline the regions the engine returned; without them, the prototype's placeholder positions. */
@@ -61,6 +62,7 @@ export function VisualCompare({
   /** The test's results and their runs, when the caller has them (QAI Cloud); else loaded from this machine. */
   history?: { results: Result[]; runs: Run[] };
 }) {
+  const nameOf = useNameOf();
   const stepsOf = (r: Result) => browserEvidence(r, chosen).steps ?? r.steps;
   const ran = stepsOf(result).filter((s) => s.screenshotId);
   const [index, setIndex] = useState(stepIndex);
@@ -183,7 +185,7 @@ export function VisualCompare({
           {v?.dismissed && (
             <>
               <Chip tone="passed">
-                Looks fine · {v.dismissed.by} · {formatDate(v.dismissed.at)}
+                Looks fine · {nameOf(v.dismissed.by, v.dismissed.byId)} · {formatDate(v.dismissed.at)}
               </Chip>
               {!readOnly && (
                 <Button size="sm" variant="ghost" onClick={() => void setLooksFine(false)}>

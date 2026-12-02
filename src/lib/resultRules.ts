@@ -7,6 +7,7 @@ import { browserLabels, browserShortLabels, modeLabels, reasonLabels } from './l
 import { compareTestIds } from './suiteRules';
 import { formatDate, plural } from './format';
 import { runName } from './syncRules';
+import type { NameOf } from './people';
 
 export type Reason = FailReason | CcReason;
 
@@ -77,19 +78,20 @@ export function knownIssueChangedAt(r: Pick<Result, 'knownIssue' | 'knownIssueHi
 }
 
 /** BR-ACTION-02 (D116): mark or update a result's Known issue; only a failed or couldn't-complete result takes one. */
-export function markResult(r: Result, input: { note?: string; ticketRef?: string }, by: string, at: string): Result {
+export function markResult(r: Result, input: { note?: string; ticketRef?: string }, by: string, at: string, byId?: ID): Result {
   if (!canCarryKnownIssue(r.status)) return r;
   const note = input.note?.trim();
   const ticketRef = input.ticketRef?.trim();
   const mark = { ...(note ? { note } : {}), ...(ticketRef ? { ticketRef } : {}) };
-  return { ...r, knownIssue: { ...mark, markedAt: at, by }, knownIssueHistory: [...(r.knownIssueHistory ?? []), { ...mark, at, by }] };
+  const who = { by, ...(byId ? { byId } : {}) };
+  return { ...r, knownIssue: { ...mark, markedAt: at, ...who }, knownIssueHistory: [...(r.knownIssueHistory ?? []), { ...mark, at, ...who }] };
 }
 
 /** BR-ACTION-02 (D116): remove a result's Known issue; kept in its history with who and when. */
-export function unmarkResult(r: Result, by: string, at: string): Result {
+export function unmarkResult(r: Result, by: string, at: string, byId?: ID): Result {
   if (!r.knownIssue) return r;
   const { knownIssue: _k, ...rest } = r;
-  return { ...rest, knownIssueHistory: [...(r.knownIssueHistory ?? []), { at, by, removed: true }] };
+  return { ...rest, knownIssueHistory: [...(r.knownIssueHistory ?? []), { at, by, ...(byId ? { byId } : {}), removed: true }] };
 }
 export const notRunKey = (testId: ID) => `not-run:${testId}`;
 
@@ -349,7 +351,7 @@ function withOverrides(result: Result, overrides: ResultOverride[]): Result {
  * BR-STATUS-05: the override replaces the status used in all counts; the AI verdict is kept. Every override is kept as
  * history (oldest first) and the newest applies (D62, CLAUDE.md rule 10). D99: the proof is a file, a link, or both.
  */
-export function applyOverride(result: Result, input: OverrideInput, by: string, at: string): Result {
+export function applyOverride(result: Result, input: OverrideInput, by: string, at: string, byId?: ID): Result {
   const name = input.proofName?.trim();
   const link = input.proofLink?.trim();
   const entry: ResultOverride = {
@@ -358,6 +360,7 @@ export function applyOverride(result: Result, input: OverrideInput, by: string, 
     ...(name ? { proofName: name, ...(input.proofFile ? { proofFile: input.proofFile } : {}) } : {}),
     ...(link ? { proofLink: link } : {}),
     by,
+    ...(byId ? { byId } : {}),
     at,
   };
   return withOverrides(result, [...(result.overrides ?? []), entry]);
@@ -588,11 +591,11 @@ export function visualMark(step: Pick<ResultStep, 'visual'>): VisualMark {
  * · "Not run" (the step has no screenshot). Ignored areas come from the comparison (`visual.ignoredAreas`), never from
  * today's ignore areas, which may have been added later.
  */
-export function visualResultText(step: Pick<ResultStep, 'visual' | 'screenshotId'>): { text: string; tone: 'cc' | 'passed' | 'neutral' } {
+export function visualResultText(step: Pick<ResultStep, 'visual' | 'screenshotId'>, nameOf: NameOf = (by) => by ?? ''): { text: string; tone: 'cc' | 'passed' | 'neutral' } {
   const v = step.visual;
   if (!step.screenshotId) return { text: 'Not run', tone: 'neutral' };
   if (!v?.previousScreenshotId) return { text: 'No previous run', tone: 'neutral' };
-  if (v.changedAreas > 0) return v.dismissed ? { text: `Looks fine · ${v.dismissed.by} · ${formatDate(v.dismissed.at)}`, tone: 'passed' } : { text: `${plural(v.changedAreas, 'area')} changed`, tone: 'cc' };
+  if (v.changedAreas > 0) return v.dismissed ? { text: `Looks fine · ${nameOf(v.dismissed.by, v.dismissed.byId)} · ${formatDate(v.dismissed.at)}`, tone: 'passed' } : { text: `${plural(v.changedAreas, 'area')} changed`, tone: 'cc' };
   return { text: v.ignoredAreas ? `No change · ${plural(v.ignoredAreas, 'area')} ignored` : 'No change', tone: 'passed' };
 }
 
@@ -601,7 +604,7 @@ export function visualResultText(step: Pick<ResultStep, 'visual' | 'screenshotId
  * `reopened`). `browser` (D86): the browser whose step it is (default: the lead browser); its stored steps change, and
  * the result-level steps when it leads.
  */
-export function setVisualDismissed(result: Result, stepIndex: number, looksFine: boolean, who: { by: string; at: string }, browser?: Browser): Result {
+export function setVisualDismissed(result: Result, stepIndex: number, looksFine: boolean, who: { by: string; byId?: ID; at: string }, browser?: Browser): Result {
   const mark = (steps: ResultStep[]) =>
     steps.map((s) => {
       if (s.index !== stepIndex || !s.visual) return s;

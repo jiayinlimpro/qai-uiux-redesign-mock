@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Bot, HardDrive, type LucideIcon, Pencil, PiggyBank, Plus, SunMoon, Trash2, Wrench } from 'lucide-react';
-import { getGlobalSettings, saveGlobalSettings, type ModelSwitch } from '@/data/api';
+import { ArrowLeft, Bot, HardDrive, type LucideIcon, Pencil, PiggyBank, Plus, SunMoon, Trash2, UserRound, Wrench } from 'lucide-react';
+import { getGlobalSettings, saveGlobalSettings, saveProfile, type ModelSwitch } from '@/data/api';
 import type { AiProvider, GlobalSettings } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
-import { Checkbox, RadioGroup } from '@/components/ui/field';
+import { Checkbox, Field, Input, RadioGroup } from '@/components/ui/field';
 import { Table, Td, Th, Tr } from '@/components/ui/table';
 import { CostSavingFields } from '@/components/CostSavingFields';
 import { StatusLine, type SaveStatus } from '@/components/StatusLine';
@@ -12,6 +12,8 @@ import { SectionHeading } from '@/components/SectionCard';
 import { useGlobalSettings } from '@/app/settings';
 import { to } from '@/app/routes';
 import { canRemoveProvider, isCostSavingComplete, type CostSavingForm } from '@/lib/providers';
+import { validateProfileName } from '@/lib/people';
+import { useCloudSession } from '@/components/CloudSession';
 import { ProviderDialog } from './ProviderDialog';
 import { RemoveProviderDialog } from './RemoveProviderDialog';
 import { DataActions } from './DataActions';
@@ -64,6 +66,10 @@ export function GlobalSettingsScreen() {
       </header>
       <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-auto bg-bg focus:outline-none">
         <div className="mx-auto flex max-w-[900px] flex-col gap-5 p-6">
+          <Section icon={UserRound} title="Account" description="Your name on the runs, results and marks you make on this computer.">
+            <ProfileSection />
+          </Section>
+
           <Section
             icon={Bot}
             title="AI providers"
@@ -284,5 +290,77 @@ function CostSavingSection({ settings, save }: { settings: GlobalSettings; save:
       )}
       <StatusLine status={status} />
     </>
+  );
+}
+
+/** D118: your profile. Changing the name changes it on everything you made, earlier records too (they keep who, not just a name). */
+function ProfileSection() {
+  const { settings, reload } = useGlobalSettings();
+  const { session, requestSignIn, requestSignOut } = useCloudSession();
+  // D119: a profile linked to a QAI Cloud account takes its name from there.
+  if (session && session.user.id === settings.profile?.id) {
+    const signedIn = session.state === 'signed_in';
+    return (
+      <div className="flex flex-col gap-3">
+        <div>
+          <p className="text-label text-text-muted">Your name</p>
+          <p className="font-medium">{settings.profile.name}</p>
+          <p className="text-label font-normal text-text-muted">From your QAI Cloud account. A Workspace admin changes it in QAI Cloud › Users.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+          <p className="min-w-0 flex-1">
+            <span className="text-label text-text-muted">QAI Cloud</span>
+            <span className="block">
+              {signedIn ? `Signed in as ${session.user.email} · ${session.workspace}` : session.state === 'expired' ? 'Your sign-in ended. Your projects keep working; syncing waits.' : 'Not signed in. Your projects keep working; syncing waits.'}
+            </span>
+          </p>
+          {signedIn ? (
+            <Button size="sm" onClick={requestSignOut}>
+              Sign out
+            </Button>
+          ) : (
+            <Button size="sm" variant="primary" onClick={() => requestSignIn()}>
+              {session.state === 'expired' ? 'Sign in again' : 'Sign in'}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+  return <LocalProfileName settings={settings} reload={reload} />;
+}
+
+/** D118: a profile not linked to QAI Cloud: the name is edited here. */
+function LocalProfileName({ settings, reload }: { settings: GlobalSettings; reload: () => Promise<unknown> }) {
+  const saved = settings.profile?.name ?? '';
+  const [name, setName] = useState(saved);
+  const [status, setStatus] = useState<SaveStatus>(null);
+  const error = validateProfileName(name);
+  const dirty = name.trim() !== saved;
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (error || !dirty) return;
+        void saveProfile({ name })
+          .then(reload)
+          .then(() => setStatus({ tone: 'ok', text: 'Saved. Your runs, results and marks show the new name.' }))
+          .catch((err: unknown) => setStatus({ tone: 'error', text: `Couldn't save: ${err instanceof Error ? err.message : String(err)}` }));
+      }}
+    >
+      <Field label="Your name" error={dirty ? error : undefined} className="max-w-sm">
+        {(p) => <Input {...p} value={name} autoComplete="name" onChange={(e) => (setName(e.target.value), setStatus(null))} />}
+      </Field>
+      <div className="flex items-center gap-2">
+        <Button type="submit" size="sm" variant="primary" disabled={!dirty || Boolean(error)}>
+          Save
+        </Button>
+        <Button size="sm" disabled={!dirty} onClick={() => (setName(saved), setStatus(null))}>
+          Cancel
+        </Button>
+      </div>
+      <StatusLine status={status} />
+    </form>
   );
 }

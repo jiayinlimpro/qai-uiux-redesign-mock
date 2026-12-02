@@ -26,7 +26,7 @@ import type {
   TestCase,
   TestData,
 } from './types';
-import { currentUserName, currentUserRunCode, delay, getDb, mutate, mutateWorld, replaceDb } from './mock/store';
+import { currentUserName, currentUserRunCode, delay, getDb, getWorld, mutate, mutateWorld, replaceDb } from './mock/store';
 import { pushDecisions, uploadRun } from './mock/syncEngine';
 import { createSeed, type MockDb } from './mock/seed';
 import { copyName, isProjectNameTaken, uniqueProjectName } from '@/lib/projectRules';
@@ -45,6 +45,8 @@ import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, latestResultBefore, markResult, matchesResultFilters, unmarkResult, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
 import { latestResultsByStart, runName, toSettingsContent } from '@/lib/syncRules';
 import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
+import { CURRENT_USER, LOCAL_PROFILE_ID } from './mock/seed';
+import { validateProfileName } from '@/lib/people';
 import { buildManualResult, nextUntested, validateManualResult, validateTestedOn, type ManualResultInput } from '@/lib/manualRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
 export type { BugReport };
@@ -180,7 +182,25 @@ export async function saveGlobalSettings(settings: GlobalSettings, secrets: { ty
         theme: settings.theme,
         developerMode: settings.developerMode,
         ...(settings.setupSkipped || db.globalSettings.setupSkipped ? { setupSkipped: true } : {}), // D113
+        profile: db.globalSettings.profile ?? structuredClone(DEFAULT_GLOBAL_SETTINGS.profile), // D118: changed only by saveProfile
       };
+      return db.globalSettings;
+    }),
+  );
+}
+/**
+ * D118 (BR-PEOPLE-02): change your name. Every screen shows it on your runs, overrides and marks, earlier ones too (records
+ * keep who made them; the name is looked up).
+ */
+export async function saveProfile(input: { name: string }): Promise<GlobalSettings> {
+  await delay();
+  const error = validateProfileName(input.name);
+  if (error) throw new Error(error);
+  // D119: a profile linked to a QAI Cloud account takes its name from there (a Workspace admin changes it in QAI Cloud › Users).
+  if (getWorld().cloud.users.some((u) => u.id === getDb().globalSettings.profile?.id)) throw new Error('Your name comes from your QAI Cloud account.');
+  return structuredClone(
+    mutate((db) => {
+      db.globalSettings = { ...db.globalSettings, profile: { ...db.globalSettings.profile, name: input.name.trim() } };
       return db.globalSettings;
     }),
   );
@@ -257,11 +277,17 @@ const MOCK_MODELS: Record<AiProvider['kind'], string[]> = {
 
 // ---------- data on this computer (2.3 › Data) — shape to confirm ----------
 const BACKUP_FORMAT = 'qai-backup';
+/** D118: the person writing (this computer's profile): their name as it is now, and who they are. */
+function me(): { name: string; id: ID } {
+  const p = getDb().globalSettings.profile;
+  return { name: p?.name ?? CURRENT_USER, id: p?.id ?? LOCAL_PROFILE_ID };
+}
 const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
   providers: [],
   costSaving: { enabled: false, typeSafeModel: 'jev-latest', reasoning: 'none', hasKey: false },
   theme: 'system',
   developerMode: false,
+  profile: { id: LOCAL_PROFILE_ID, name: CURRENT_USER },
 };
 
 /** Everything on this computer: settings and all projects. */
@@ -287,7 +313,8 @@ export async function resetSettings(): Promise<GlobalSettings> {
   await delay();
   return structuredClone(
     mutate((db) => {
-      db.globalSettings = structuredClone(DEFAULT_GLOBAL_SETTINGS);
+      // D118: your profile stays (records point to it); a factory reset starts a new one.
+      db.globalSettings = { ...structuredClone(DEFAULT_GLOBAL_SETTINGS), profile: db.globalSettings.profile ?? structuredClone(DEFAULT_GLOBAL_SETTINGS.profile) };
       return db.globalSettings;
     }),
   );
@@ -1141,7 +1168,7 @@ export async function saveManualResult(runId: ID, testId: ID, input: ManualResul
       const test = findLibraryTest(db, testId);
       const existing = db.results.find((r) => r.runId === runId && r.testId === testId);
       const previous = latestResultBefore(db.results, db.runs, testId, run); // D116: its Known issue carries
-      const result = buildManualResult(run, test, input, currentUserName(), new Date().toISOString(), existing?.id, previous);
+      const result = buildManualResult(run, test, input, me().name, new Date().toISOString(), existing?.id, previous, me().id);
       db.results = existing ? db.results.map((r) => (r === existing ? result : r)) : [...db.results, result];
       const tested = new Set(db.results.filter((r) => r.runId === runId).map((r) => r.testId));
       run.progress.done = tested.size;
@@ -1268,7 +1295,7 @@ export async function overrideResult(resultId: ID, input: OverrideInput): Promis
       if (!canOverride(r)) throw new Error('A Not run result has no verdict to override.');
       // D117: a result is its runner's record; to change a teammate's result, re-run the test.
       if (db.runs.find((x) => x.id === r.runId)?.pulledAt) throw new Error("Only the person who ran this test can override it. Re-run the test to record a new result.");
-      const next = applyOverride(r, input, currentUserName(), new Date().toISOString());
+      const next = applyOverride(r, input, me().name, new Date().toISOString(), me().id);
       db.results = db.results.map((x) => (x.id === resultId ? next : x));
       return next;
     }),
@@ -1294,7 +1321,7 @@ export async function markKnownIssue(resultIds: ID[], input: KnownIssueInput): P
   const out = structuredClone(
     mutate((db) => {
       const picked = new Set(resultIds);
-      db.results = db.results.map((r) => (picked.has(r.id) ? markResult(r, input, currentUserName(), at) : r));
+      db.results = db.results.map((r) => (picked.has(r.id) ? markResult(r, input, me().name, at, me().id) : r));
       return db.results.filter((r) => picked.has(r.id));
     }),
   );
@@ -1308,7 +1335,7 @@ export async function removeKnownIssue(resultIds: ID[]): Promise<Result[]> {
   const out = structuredClone(
     mutate((db) => {
       const picked = new Set(resultIds);
-      db.results = db.results.map((r) => (picked.has(r.id) ? unmarkResult(r, currentUserName(), at) : r));
+      db.results = db.results.map((r) => (picked.has(r.id) ? unmarkResult(r, me().name, at, me().id) : r));
       return db.results.filter((r) => picked.has(r.id));
     }),
   );
@@ -1352,7 +1379,7 @@ export async function dismissVisualFlag(resultId: ID, stepIndex: number, dismiss
   const saved = structuredClone(
     mutate((db) => {
       const r = find(db.results, resultId, 'Result');
-      const next = setVisualDismissed(r, stepIndex, dismissed, { by: currentUserName(), at: new Date().toISOString() }, browser);
+      const next = setVisualDismissed(r, stepIndex, dismissed, { by: me().name, byId: me().id, at: new Date().toISOString() }, browser);
       db.results = db.results.map((x) => (x.id === resultId ? next : x));
       return next;
     }),
@@ -1536,7 +1563,7 @@ function discardIn(db: MockDb, cases: TestCase[]): void {
   const at = new Date().toISOString();
   for (const c of cases) {
     c.location = 'discarded';
-    c.locationChange = { by: currentUserName(), at };
+    c.locationChange = { by: me().name, byId: me().id, at };
   }
   void db;
 }
@@ -1576,7 +1603,7 @@ export async function restoreToTray(testIds: ID[]): Promise<TestCase[]> {
         }
         if (c.duplicateChoice === 'discard') delete c.duplicateChoice; // a duplicate needs a choice again
         c.location = 'tray';
-        c.locationChange = { by: currentUserName(), at };
+        c.locationChange = { by: me().name, byId: me().id, at };
         return c;
       });
     }),
@@ -1616,14 +1643,14 @@ export async function moveToSuites(testIds: ID[]): Promise<MoveToSuitesResult> {
           const updated = applySave(db, { ...existing, ...fields, title: c.title });
           out.replaced.push(updated);
           c.location = 'discarded';
-          c.locationChange = { by: currentUserName(), at, replacedTestId: existing.id };
+          c.locationChange = { by: me().name, byId: me().id, at, replacedTestId: existing.id };
           continue;
         }
         c.location = 'suites';
         c.suiteId = null;
         c.testId = nextTestId(NOT_IN_A_SUITE_PREFIX, libraryOf(db, c.projectId).map((t) => t.testId));
         c.isNew = true;
-        c.locationChange = { by: currentUserName(), at };
+        c.locationChange = { by: me().name, byId: me().id, at };
         out.moved.push(c);
       }
       return out;
