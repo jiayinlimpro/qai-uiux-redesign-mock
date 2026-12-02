@@ -130,6 +130,11 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-UPDATE-02** Project exports and backups carry a file format number and the QAI version that made them. A file in a newer format than this QAI reads is refused whole: "This project file is from a newer QAI (3.4.0). Update QAI to import it." Nothing is half-imported. A file without a number is format 1. The format number is raised only when a file's shape changes.
 - **BR-UPDATE-03** Updates download in the background; QAI installs one when the person chooses Restart to update, never while an AI run is running on this computer ("Run #14 is running. Restart QAI to update when it finishes."). A manual run is saved as you go, so it doesn't block.
 
+## Secrets (BR-SECRET, D127)
+- **BR-SECRET-01** An account's password is never written down by QAI: not in a recorded script, a result (actions, raw log lines, AI thoughts, live narration), a bug report, or anything synced. Where it was typed, records say which account it was: "Typed the password of Admin · Admin portal" (raw: `input_text(index=7, text=<password: Admin · Admin portal>)`). A replay fills it in from this computer's password store at the moment of typing; a missing one is caught by the pre-flight check. The one exception is a project export with "Include account passwords" ticked (D37).
+- **BR-SECRET-02** In an AI run the model sees a placeholder for the password, never the value; the agent puts the value into the field on the computer (browser-use's `sensitive_data` works this way). Screenshots rely on the site masking password fields; a site that shows a password in plain text shows it in the screenshot too.
+- **BR-SECRET-03** Test data values are shared test content (they travel with the test). Real secrets belong in Environments › Accounts, never in test data.
+
 ## Keeping data (BR-KEEP, D123)
 - **BR-KEEP-01** Nothing is removed automatically. Runs, results, decisions and library history are frozen records (rule 10) and stay; every run's screenshots stay on the computer that ran it, in local and connected projects alike. Global settings › Data on this computer shows the space screenshots use. Limits on how long data is kept are parked (09) for when QAI scales up.
 
