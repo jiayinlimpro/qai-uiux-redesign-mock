@@ -30,6 +30,8 @@ import type {
 import { canSyncAs } from '@/lib/accessRules';
 import { changeEffect } from '@/lib/suiteRules';
 import { decisionDiff, decisionKeys, mergeResultDecisions } from '@/lib/resultRules';
+import { needsUpdateToSync } from '@/lib/versions';
+import { APP_VERSION } from './seed';
 import {
   NO_SUITE_ID,
   NO_SUITE_NAME,
@@ -74,14 +76,26 @@ export class SignedOutError extends Error {
     this.name = 'SignedOutError';
   }
 }
-/** D119: why this computer can't reach QAI Cloud now, if it can't: offline, signed out, or the sign-in ended. */
-export function cloudBlock(db: MockDb): 'offline' | 'signed_out' | 'expired' | null {
-  return db.offline ? 'offline' : db.session ?? null;
+/** D122: this desktop's QAI is older than QAI Cloud accepts (BR-UPDATE-04). Local work goes on; syncing waits. */
+export class OutdatedAppError extends Error {
+  constructor(version: string, minimum: string) {
+    super(`Update QAI to sync. QAI Cloud needs QAI ${minimum} or newer; this computer has ${version}.`);
+    this.name = 'OutdatedAppError';
+  }
+}
+/** D122: this computer's QAI version. */
+export const appVersionOf = (db: MockDb): string => db.app?.version ?? APP_VERSION;
+/** D119, D122: why this computer can't reach QAI Cloud now, if it can't: offline, signed out, the sign-in ended, or QAI too old. */
+export function cloudBlock(db: MockDb, w: MockWorld): 'offline' | 'signed_out' | 'expired' | 'outdated' | null {
+  if (db.offline) return 'offline';
+  if (db.session) return db.session;
+  return needsUpdateToSync(appVersionOf(db), w.cloud.minDesktopVersion) ? 'outdated' : null;
 }
 /** Throws the right error when this computer can't reach QAI Cloud. */
-export function assertCloudReachable(db: MockDb): void {
-  const b = cloudBlock(db);
+export function assertCloudReachable(db: MockDb, w: MockWorld): void {
+  const b = cloudBlock(db, w);
   if (b === 'offline') throw new OfflineError();
+  if (b === 'outdated') throw new OutdatedAppError(appVersionOf(db), w.cloud.minDesktopVersion!);
   if (b) throw new SignedOutError(b === 'expired');
 }
 export class NotConnectedError extends Error {
@@ -236,7 +250,7 @@ function lastCloudName(w: MockWorld, cloudProjectId: ID, kind: SyncKind, itemId:
 export function checkCloud(w: MockWorld, userId: ID, projectId: ID, now: string): CloudCheck {
   const db = desktopOf(w, userId);
   const cp = connection(db, projectId);
-  assertCloudReachable(db);
+  assertCloudReachable(db, w);
   const ctx = cloudNames(w, cp.cloudProjectId);
   // BR-SYNC-11 (decision A, 2026-12-01): a teammate's run comes to other desktops once it has finished; QAI Cloud shows it live.
   const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === cp.cloudProjectId && r.state === 'completed').map((r) => r.id));
@@ -294,7 +308,7 @@ export function uploadRun(w: MockWorld, userId: ID, runId: ID, now: string): voi
   if (!project?.cloud) return;
   const sync = localSyncOf(db, project.id);
   sync.uploads ??= {};
-  if (cloudBlock(db) || !canSync(w, project.cloud.cloudProjectId, userId)) {
+  if (cloudBlock(db, w) || !canSync(w, project.cloud.cloudProjectId, userId)) {
     sync.uploads[runId] = { ...sync.uploads[runId], state: 'waiting', at: now };
     return;
   }
@@ -324,7 +338,7 @@ export function uploadRun(w: MockWorld, userId: ID, runId: ID, now: string): voi
 /** D101: everything of this computer still waiting to upload (runs, results, result decisions), for every connected project. */
 export function flushUploads(w: MockWorld, userId: ID, now: string): void {
   const db = desktopOf(w, userId);
-  if (cloudBlock(db)) return;
+  if (cloudBlock(db, w)) return;
   for (const project of db.projects.filter((p) => p.cloud)) {
     const waiting = new Set(resultsToSend(db, project.id).map((r) => r.runId));
     const uploads = localSyncOf(db, project.id).uploads ?? {};
@@ -338,7 +352,7 @@ export function flushUploads(w: MockWorld, userId: ID, now: string): void {
 export function pushDecisions(w: MockWorld, userId: ID, projectId: ID): void {
   const db = desktopOf(w, userId);
   const project = db.projects.find((p) => p.id === projectId);
-  if (!project?.cloud || cloudBlock(db) || !canSync(w, project.cloud.cloudProjectId, userId)) return;
+  if (!project?.cloud || cloudBlock(db, w) || !canSync(w, project.cloud.cloudProjectId, userId)) return;
   const cloudRuns = new Set(w.cloud.runs.filter((r) => r.projectId === project.cloud!.cloudProjectId).map((r) => r.id));
   const index = new Map(w.cloud.results.map((r, i) => [r.id, i]));
   for (const r of db.results) {
@@ -422,6 +436,7 @@ export function syncStatus(w: MockWorld, userId: ID, projectId: ID): ProjectSync
     cloudProjectName: project.cloud.name,
     offline: Boolean(db.offline),
     ...(db.session ? { session: db.session } : {}),
+    ...(!db.offline && !db.session && needsUpdateToSync(appVersionOf(db), w.cloud.minDesktopVersion) ? { outdated: { minimum: w.cloud.minDesktopVersion! } } : {}),
     ...(roleIn(w, project.cloud.cloudProjectId, userId) ? {} : { noAccess: true }),
     ...(check ? { lastCheckedAt: check.at } : {}),
     ...(sync.lastSyncedAt ? { lastSyncedAt: sync.lastSyncedAt } : {}),
@@ -859,7 +874,7 @@ export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: n
     if (latest && !sameTest(t, latest)) t.version = keepMineVersion(t.version, latest.version);
   }
   applyAll(db, projectId, [{ kind, itemId, content }]);
-  if (!cloudBlock(db)) checkCloud(w, userId, projectId, now);
+  if (!cloudBlock(db, w)) checkCloud(w, userId, projectId, now);
 }
 
 // ---------- connecting projects (BR-SYNC-17) ----------
@@ -874,7 +889,7 @@ export function connectProject(w: MockWorld, userId: ID, projectId: ID, cloudPro
   if (!project || !cp) throw new Error('Project not found.');
   if (project.cloud) throw new Error('This project is already connected. Disconnect it first.');
   assertCanSync(w, cloudProjectId, userId);
-  assertCloudReachable(db);
+  assertCloudReachable(db, w);
   if (cloudProjectHasContent(w, cloudProjectId)) throw new CloudProjectNotEmptyError();
   if (db.projects.some((p) => p.cloud?.cloudProjectId === cloudProjectId)) throw new Error('Another project on this computer is already connected to it.');
   project.cloud = { cloudProjectId, name: cp.name, connectedAt: now };
@@ -891,7 +906,7 @@ export function getProjectFromCloud(w: MockWorld, userId: ID, cloudProjectId: ID
   const cp = w.cloud.projects.find((p) => p.id === cloudProjectId);
   if (!cp) throw new Error('Cloud project not found.');
   assertCanSync(w, cloudProjectId, userId);
-  assertCloudReachable(db);
+  assertCloudReachable(db, w);
   const existing = db.projects.find((p) => p.cloud?.cloudProjectId === cloudProjectId);
   if (existing) throw new Error(`"${existing.name}" on this computer is already connected to it.`);
   const names = db.projects.map((p) => p.name);

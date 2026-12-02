@@ -17,6 +17,8 @@ export interface CloudDb {
   syncs: SyncRecord[];
   runs: Run[];
   results: Result[];
+  /** D122: the oldest QAI Desktop that may sync, raised by the QAI team only when a change would break older desktops. */
+  minDesktopVersion?: string;
 }
 
 export interface MockWorld {

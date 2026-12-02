@@ -38,6 +38,29 @@ describe('signing in and out of QAI Cloud (D119)', () => {
     await expect(api.syncProject('p-qcfixer')).rejects.toThrow('Your QAI Cloud sign-in ended. Sign in again to sync.');
   });
 
+  it('D122: QAI Cloud needs a newer QAI: local work goes on, syncing and uploads wait; Restart to update sends them', async () => {
+    await api.setDesktopOutdated(true);
+    expect((await api.getSession()).needsUpdate).toEqual({ minimum: '3.1.0' });
+    expect(await api.getAppVersion()).toEqual({ version: '3.0.0', updateReady: '3.1.0' });
+    expect(await api.getSyncStatus('p-qcfixer')).toMatchObject({ outdated: { minimum: '3.1.0' } });
+    await expect(api.syncProject('p-qcfixer')).rejects.toThrow('Update QAI to sync. QAI Cloud needs QAI 3.1.0 or newer; this computer has 3.0.0.');
+    const run = await api.startManualRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-01'], environmentId: 'env-uat', testedOn: 'Chrome' });
+    await api.saveManualResult(run.id, 't-cnt-01', { status: 'passed', durationMs: 1 });
+    expect((await api.listRunUploads('p-qcfixer'))[run.id]).toBe('waiting');
+    // Teammates have updated and keep syncing.
+    await api.switchUser('u-ali');
+    expect((await api.getSession()).needsUpdate).toBeUndefined();
+    await api.switchUser('u-sam');
+    const running = (await api.listRuns('p-qcfixer')).find((r) => r.state === 'running' && !r.manual);
+    if (running) {
+      await expect(api.restartToUpdate()).rejects.toThrow('is running. Restart QAI to update when it finishes.');
+      await api.stopRun(running.id);
+    }
+    expect(await api.restartToUpdate()).toEqual({ version: '3.1.0' });
+    expect((await api.getSyncStatus('p-qcfixer', { refresh: true }))!.outdated).toBeUndefined();
+    expect((await api.listRunUploads('p-qcfixer'))[run.id]).not.toBe('waiting');
+  });
+
   it('removed from the project: no access, sync stops, the local copy stays', async () => {
     await api.switchUser('u-ali');
     const { mutateWorld } = await import('./mock/store');

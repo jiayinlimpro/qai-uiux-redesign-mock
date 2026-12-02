@@ -220,6 +220,8 @@ export interface ProjectSyncStatus {
   session?: 'signed_out' | 'expired';
   /** D119: you are no longer a member of this cloud project (sync stops; the local copy stays; Disconnect makes it local). */
   noAccess?: boolean;
+  /** D122: this computer's QAI is older than QAI Cloud accepts (BR-UPDATE-04): update to sync; local work goes on. */
+  outdated?: { minimum: string };
   items: SyncItem[];
   resultsToSend: number; resultsToGet: number;
   /** D99: result decisions made on results already in the cloud, each way (BR-SYNC-19). */

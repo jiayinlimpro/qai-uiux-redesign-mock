@@ -1,7 +1,7 @@
 # 16 · QAI Cloud and project sync (D91 onward)
 
 Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
-data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117 and D119 (`12-decision-log.md`); rules are BR-SYNC
+data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119 and the cloud part of D122 (`12-decision-log.md`); rules are BR-SYNC
 and BR-DASH (`05-business-rules.md`); terms are in the glossary.
 
 ## Product shape
@@ -63,6 +63,23 @@ test (BR-SYNC-18).
   ⋯ › Disconnect from cloud keeps it as a local project". Sync stops; the local copy stays.
 - One account at a time on a computer; one workspace per account. Acting as stays a prototype control (each demo user is
   another computer).
+
+## Updates and versions (D122, BR-UPDATE-04)
+Desktops update at different times; QAI Cloud is always current. Two layers keep teammates on different versions safe:
+- **Developer rule: keep what you don't know.** A desktop keeps fields it doesn't recognise on anything it gets (tests,
+  suites, environments, knowledge, results) and sends them back unchanged, so an older QAI never erases what a newer one
+  added (the Protocol Buffers "unknown fields" approach). Most updates then need nothing from the people using QAI.
+- **QAI Cloud's minimum version.** Only for a change older desktops can't handle, the QAI team raises the oldest QAI
+  Desktop that may sync (`minDesktopVersion`). A desktop below it behaves like a signed-out one (D119) for the cloud only:
+  everything local keeps working; Sync, Check again, Get project from cloud, Connect and run uploads wait. Projects says
+  "QAI Cloud · Update QAI to sync (QAI Cloud needs 3.1.0 or newer). Your projects keep working. **Restart to update**";
+  each connected row has **Update** in place of Sync and its line reads "Update QAI to sync · synced <when>"; Get
+  project from cloud and Connect say to update first. After the restart what waited goes up. The error text: "Update QAI
+  to sync. QAI Cloud needs QAI 3.1.0 or newer; this computer has 3.0.0."
+- **Restart to update** (BR-UPDATE-03) is also in the account menu ("Restart to update · QAI 3.1.0") when an update has
+  downloaded, besides Global settings › About QAI. Never during an AI run.
+- Like VS Code Settings Sync (sync stops until you update; the editor keeps working), not Slack (the app stops). Company-
+  managed installs and an admin "require the latest version" setting are not designed (14 § 3 note; parked).
 
 ## Security (D103)
 **Account passwords never leave the computer** (D103, replacing D95/D97's synced passwords). An account travels with its role,
@@ -320,7 +337,8 @@ One **Prototype** menu in every masthead, with a dashed outline so it never read
 **Open QAI Cloud / Open QAI Desktop** · **Acting as** (switch user; each user has their own desktop data, as if on their own
 computer; someone added in Users gets a fresh desktop) · **Simulate offline** · **Demo scenarios** (each resets every desktop and
 the cloud to a ready state and opens the right screen as the right person, e.g. scenario 7 as Nadia in QAI Cloud) ·
-**End this person's sign-in** (D119: as the company would; the desktop then shows Sign in again).
+**End this person's sign-in** (D119: as the company would; the desktop then shows Sign in again) · **This desktop is out of date** (D122: QAI Cloud
+needs the next QAI version; teammates have it; this desktop gets Update to sync and Restart to update).
 
 Demo users: **Sam Tan** (Editor, default "you") · **Ali Rahman** (Editor; Tester in scenario 12) · **Nadia Lee** (Workspace admin, project Admin) ·
 **Mei Wong** (Viewer) · **Omar Hassan** (Workspace viewer, in no project; D97). The current user's own actions read "you" in sync texts.

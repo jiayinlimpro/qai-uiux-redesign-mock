@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Cloud, LogIn, LogOut, Settings } from 'lucide-react';
+import { Cloud, LogIn, LogOut, RotateCw, Settings } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useCloudSession } from '@/components/CloudSession';
+import { getAppVersion, restartToUpdate } from '@/data/api';
+import { useAsync } from '@/app/hooks/useAsync';
 import { useGlobalSettings } from '@/app/settings';
 import { to } from '@/app/routes';
 import { cn } from '@/lib/utils';
@@ -36,6 +38,10 @@ export function AccountMenu() {
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
+  // D122: an update downloaded in the background: Restart to update here too (Global settings › About QAI has it as well).
+  const app = useAsync(getAppVersion, []);
+  const updateReady = app.status === 'ready' ? app.data.updateReady : undefined;
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const name = settings.profile?.name ?? '';
   const signedIn = session?.state === 'signed_in';
   const item = 'flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left hover:bg-hover';
@@ -89,6 +95,26 @@ export function AccountMenu() {
               <Cloud aria-hidden="true" className="size-4 text-text-muted" />
               Open QAI Cloud
             </Link>
+          )}
+          {updateReady && (
+            <button
+              type="button"
+              className={item}
+              onClick={() =>
+                void restartToUpdate().then(
+                  () => window.location.reload(),
+                  (e: unknown) => setUpdateError(e instanceof Error ? e.message : String(e)),
+                )
+              }
+            >
+              <RotateCw aria-hidden="true" className="size-4 text-text-muted" />
+              Restart to update <span className="text-label font-normal text-text-muted">QAI {updateReady}</span>
+            </button>
+          )}
+          {updateError && (
+            <p role="alert" className="px-2 py-1 text-label text-failed-text">
+              {updateError}
+            </p>
           )}
           {signedIn && (
             <button type="button" className={item} onClick={() => (setOpen(false), requestSignOut())}>

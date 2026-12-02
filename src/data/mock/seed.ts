@@ -65,6 +65,8 @@ export interface MockDb {
   offline?: boolean;
   /** D119: QAI Cloud sign-in on this computer; absent = signed in. 'expired' = the company ended the session. */
   session?: 'signed_out' | 'expired';
+  /** Mock-only (D122): this computer's QAI version and an update downloaded in the background; absent = APP_VERSION, none ready. */
+  app?: { version: string; updateReady?: string };
 }
 
 /** D91, D95: what this machine knows about a connected project (16-cloud.md). */
@@ -90,6 +92,9 @@ export interface CloudCheck {
   /** D99: the result decisions on each cloud result that has any (BR-SYNC-19 keys), by result id. */
   decisions?: Record<ID, string[]>;
 }
+
+/** D122: the QAI version this prototype stands for. */
+export const APP_VERSION = '3.0.0';
 
 // ---------- ids and constants ----------
 const P_QC = 'p-qcfixer';

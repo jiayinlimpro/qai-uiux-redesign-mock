@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, Ellipsis, FolderKanban, LogIn, Plus, RefreshCw, Upload } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, Ellipsis, FolderKanban, LogIn, Plus, RefreshCw, RotateCw, Upload } from 'lucide-react';
 import { CloudProjectPicker } from '@/components/CloudProjectPicker';
-import { disconnectProject, importProject, InvalidFileError, listSyncStatuses, ProjectExistsError, type ExistingProjectChoice } from '@/data/api';
+import { disconnectProject, restartToUpdate, importProject, InvalidFileError, listSyncStatuses, ProjectExistsError, type ExistingProjectChoice } from '@/data/api';
 import { useConfirm } from '@/components/useConfirm';
 import { useCloudSession } from '@/components/CloudSession';
+import { errorText } from '@/components/StatusLine';
 import { checkedText, hasSomethingToSync, projectSyncCounts, projectSyncText } from '@/lib/syncRules';
 import { formatStarted, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -107,13 +108,25 @@ export function ProjectsScreen() {
   // D119: cloud actions need a QAI Cloud sign-in; signing in carries on with the action and refreshes the statuses.
   const { session, requestSignIn } = useCloudSession();
   const signedOut = session !== null && session.state !== 'signed_in';
+  // D122: QAI Cloud needs a newer QAI: local work goes on; Restart to update before syncing.
+  const needsUpdate = !signedOut ? session?.needsUpdate : undefined;
+  async function restart() {
+    try {
+      await restartToUpdate();
+      window.location.reload(); // Mock: stands in for QAI closing and opening on the new version.
+    } catch (e) {
+      setNotice({ tone: 'error', text: errorText(e) });
+    }
+  }
   const withSignIn = (action: () => void) =>
     signedOut
       ? requestSignIn(() => {
           setCheckTick((n) => n + 1);
           action();
         })
-      : action();
+      : needsUpdate
+        ? setNotice({ tone: 'error', text: `Update QAI to use QAI Cloud: it needs QAI ${needsUpdate.minimum} or newer. Restart to update.` })
+        : action();
 
   const actions = (
     <>
@@ -163,7 +176,17 @@ export function ProjectsScreen() {
           </button>
         </p>
       )}
-      {!signedOut && sync.status === 'ready' && sync.data.length > 0 && (
+      {needsUpdate && (
+        // D122: one clear line, like signed out: what waits and how to fix it.
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 text-label font-normal text-text-muted" aria-live="polite">
+          <CloudOff aria-hidden="true" className="size-3.5" />
+          QAI Cloud · Update QAI to sync (QAI Cloud needs {needsUpdate.minimum} or newer). Your projects keep working.
+          <button type="button" onClick={() => void restart()} className="rounded-control font-medium text-accent underline-offset-2 hover:underline">
+            Restart to update
+          </button>
+        </p>
+      )}
+      {!signedOut && !needsUpdate && sync.status === 'ready' && sync.data.length > 0 && (
         <p className="mt-4 flex flex-wrap items-center gap-x-2 text-label font-normal text-text-muted" aria-live="polite">
           <Cloud aria-hidden="true" className="size-3.5" />
           QAI Cloud · {checkedText(sync.data[0]!.lastCheckedAt, sync.data[0]!.offline)}
@@ -209,6 +232,7 @@ export function ProjectsScreen() {
                   onHistory={() => navigate(to.syncHistory(row.project.id))}
                   onConnect={() => withSignIn(() => setConnecting(row.project))}
                   onSignIn={() => requestSignIn(() => setCheckTick((n) => n + 1))}
+                  onUpdate={() => void restart()}
                   onDisconnect={() => void disconnect(row.project)}
                   onExport={() => setExporting(row.project)}
                   onRename={() => setRenaming(row.project)}
@@ -299,6 +323,7 @@ function ProjectTableRow({
   onHistory,
   onConnect,
   onSignIn,
+  onUpdate,
   onDisconnect,
   onExport,
   onRename,
@@ -312,6 +337,8 @@ function ProjectTableRow({
   onConnect: () => void;
   /** D119: signed out or the sign-in ended: the row offers Sign in instead of Sync. */
   onSignIn: () => void;
+  /** D122: QAI is too old for QAI Cloud: the row offers Update to sync instead of Sync. */
+  onUpdate: () => void;
   onDisconnect: () => void;
   onExport: () => void;
   onRename: () => void;
@@ -360,7 +387,12 @@ function ProjectTableRow({
               <span className="sr-only"> to sync {project.name}</span>
             </Button>
           )}
-          {project.cloud && sync?.canSync && !sync.session && (
+          {project.cloud && sync?.outdated && !sync.noAccess && (
+            <Button size="xs" icon={RotateCw} onClick={onUpdate}>
+              Update<span className="sr-only"> QAI to sync {project.name}</span>
+            </Button>
+          )}
+          {project.cloud && sync?.canSync && !sync.session && !sync.outdated && (
             <Button
               size="xs"
               variant={hasSomethingToSync(sync) ? 'primary' : 'secondary'}
@@ -446,6 +478,16 @@ function CloudLine({ sync, checking }: { sync?: ProjectSyncStatus; checking: boo
         <CloudAlert aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="font-medium">No access to this cloud project</span>
         <span className="text-text-muted">· it stays on this computer; ⋯ › Disconnect from cloud keeps it as a local project</span>
+      </span>
+    );
+  }
+  // D122: QAI too old for QAI Cloud: what waits, in the same quiet line.
+  if (sync.outdated) {
+    return (
+      <span className={cn(line, 'flex-nowrap whitespace-nowrap text-text-muted')}>
+        <CloudOff aria-hidden="true" className="size-3.5 shrink-0" />
+        Update QAI to sync
+        {sync.lastSyncedAt && <span>· synced {formatStarted(sync.lastSyncedAt)}</span>}
       </span>
     );
   }

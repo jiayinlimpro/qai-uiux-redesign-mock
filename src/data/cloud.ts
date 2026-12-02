@@ -32,9 +32,11 @@ import type {
 } from './types';
 import { delay, getWorld, mutateWorld, setWorld } from './mock/store';
 import { DEMO_SCENARIOS, buildScenario, type DemoScenario, type ScenarioOpen } from './mock/scenarios';
+import { needsUpdateToSync, nextMinorVersion } from '@/lib/versions';
 import {
   OfflineError,
   SignedOutError,
+  appVersionOf,
   assertCloudReachable,
   cloudBlock,
   bringBack,
@@ -78,7 +80,7 @@ import {
 } from '@/lib/dashboardRules';
 import { countByStatus, countRunStatuses, type StatusCounts } from '@/lib/status';
 
-export { OfflineError, SignedOutError, NotConnectedError, NoSyncRoleError, CloudProjectNotEmptyError, SyncChangedError } from './mock/syncEngine';
+export { OfflineError, SignedOutError, OutdatedAppError, NotConnectedError, NoSyncRoleError, CloudProjectNotEmptyError, SyncChangedError } from './mock/syncEngine';
 export type { DemoScenario, ScenarioOpen, Resolution, SyncOutcome };
 
 const now = () => new Date().toISOString();
@@ -107,7 +109,7 @@ export async function listSyncStatuses(opts: { refresh?: boolean } = {}): Promis
       return db.projects
         .filter((p) => p.cloud)
         .map((p) => {
-          if (opts.refresh && !cloudBlock(db)) checkCloud(w, w.currentUserId, p.id, now());
+          if (opts.refresh && !cloudBlock(db, w)) checkCloud(w, w.currentUserId, p.id, now());
           return syncStatus(w, w.currentUserId, p.id)!;
         });
     }),
@@ -121,7 +123,7 @@ export async function getSyncStatus(projectId: ID, opts: { refresh?: boolean } =
     mutateWorld((w) => {
       const db = desktopOf(w, w.currentUserId);
       const connected = Boolean(db.projects.find((p) => p.id === projectId)?.cloud);
-      if (opts.refresh && connected && !cloudBlock(db)) {
+      if (opts.refresh && connected && !cloudBlock(db, w)) {
         flushUploads(w, w.currentUserId, now()); // D101: anything that waited goes up first
         checkCloud(w, w.currentUserId, projectId, now());
       }
@@ -834,7 +836,7 @@ export async function createCloudProjectFrom(projectId: ID): Promise<{ project: 
       const local = db.projects.find((p) => p.id === projectId);
       if (!local) throw new Error('Project not found.');
       if (local.cloud) throw new Error('This project is already connected. Disconnect it first.');
-      assertCloudReachable(db);
+      assertCloudReachable(db, w);
       const names = w.cloud.projects.map((p) => p.name);
       const name = isProjectNameTaken(local.name, names) ? uniqueProjectName(local.name, names) : local.name;
       const cp: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
@@ -875,6 +877,8 @@ export interface PrototypeState {
   offline: boolean;
   /** D119: this desktop's QAI Cloud sign-in (absent = signed in). */
   session?: 'signed_out' | 'expired';
+  /** D122: QAI Cloud needs a newer QAI than this desktop has. */
+  outdated: boolean;
   scenarios: DemoScenario[];
 }
 
@@ -886,7 +890,7 @@ export async function getPrototypeState(): Promise<PrototypeState> {
     return { ...u, roleLabel: u.workspaceRole !== 'member' ? accessLabel(u.workspaceRole, null) : role ? projectRoleLabels[role] : 'No project' };
   });
   const db = desktopOf(w, w.currentUserId);
-  return structuredClone({ users, currentUserId: w.currentUserId, offline: Boolean(db.offline), ...(db.session ? { session: db.session } : {}), scenarios: DEMO_SCENARIOS });
+  return structuredClone({ users, currentUserId: w.currentUserId, offline: Boolean(db.offline), outdated: cloudBlock(db, w) === 'outdated', ...(db.session ? { session: db.session } : {}), scenarios: DEMO_SCENARIOS });
 }
 
 /**
@@ -918,7 +922,7 @@ export async function fetchRunScreenshots(runId: ID): Promise<boolean> {
     const db = desktopOf(w, w.currentUserId);
     const run = db.runs.find((r) => r.id === runId);
     if (!run?.pulledAt || run.screenshotsAt) return true;
-    if (cloudBlock(db)) return false;
+    if (cloudBlock(db, w)) return false;
     run.screenshotsAt = now();
     return true;
   });
@@ -945,6 +949,27 @@ export async function listRunUploads(projectId: ID): Promise<Record<ID, RunUploa
   }
 }
 
+/**
+ * Prototype only (D122): QAI Cloud starts needing the next QAI version. Teammates have updated; this desktop has the
+ * update downloaded and ready (Restart to update). Off: the minimum is lifted.
+ */
+export async function setDesktopOutdated(outdated: boolean): Promise<void> {
+  mutateWorld((w) => {
+    if (!outdated) {
+      delete w.cloud.minDesktopVersion;
+      return;
+    }
+    const mine = desktopOf(w, w.currentUserId);
+    const next = nextMinorVersion(appVersionOf(mine));
+    w.cloud.minDesktopVersion = next;
+    for (const [userId, db] of Object.entries(w.desktops)) {
+      db.app = userId === w.currentUserId ? { version: appVersionOf(db), updateReady: next } : { version: next };
+    }
+  });
+}
+/** True when the error means "update QAI to sync" (D122). */
+export const isOutdatedError = (e: unknown): boolean => e instanceof Error && e.name === 'OutdatedAppError';
+
 export async function setOffline(offline: boolean): Promise<void> {
   mutateWorld((w) => {
     desktopOf(w, w.currentUserId).offline = offline;
@@ -968,13 +993,22 @@ export interface CloudSession {
   /** Who this computer signs in as (the prototype's acting person) and their workspace. */
   user: Pick<User, 'id' | 'name' | 'email'>;
   workspace: string;
+  /** D122: QAI Cloud needs a newer QAI than this computer has (BR-UPDATE-04): update to sync. */
+  needsUpdate?: { minimum: string };
 }
 /** D119: this computer's QAI Cloud sign-in. */
 export async function getSession(): Promise<CloudSession> {
   await delay();
   const w = getWorld();
   const u = me(w);
-  return structuredClone({ state: desktopOf(w, w.currentUserId).session ?? 'signed_in', user: { id: u.id, name: u.name, email: u.email }, workspace: WORKSPACE_NAME });
+  const db = desktopOf(w, w.currentUserId);
+  const minimum = w.cloud.minDesktopVersion;
+  return structuredClone({
+    state: db.session ?? 'signed_in',
+    user: { id: u.id, name: u.name, email: u.email },
+    workspace: WORKSPACE_NAME,
+    ...(minimum && needsUpdateToSync(appVersionOf(db), minimum) ? { needsUpdate: { minimum } } : {}),
+  });
 }
 /**
  * D119: sign in (the real product opens the company's login page in the system browser and returns to QAI). The profile

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Cloud, FlaskConical, Monitor } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import { applyDemoScenario, expireSession, getPrototypeState, setOffline, switchUser, type ScenarioOpen } from '@/data/api';
+import { applyDemoScenario, expireSession, getPrototypeState, setDesktopOutdated, setOffline, switchUser, type ScenarioOpen } from '@/data/api';
 import { useAsync } from '@/app/hooks/useAsync';
 import { to } from '@/app/routes';
 import { cn } from '@/lib/utils';
@@ -133,6 +133,17 @@ export function PrototypeMenu({ className, tone = 'masthead' }: { className?: st
             <label className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 hover:bg-hover">
               <input type="checkbox" className="h-4 w-4 accent-accent" checked={data.offline} disabled={busy} onChange={(e) => void toggleOffline(e.target.checked)} />
               Simulate offline <span className="text-label font-normal text-text-muted">(this desktop)</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 hover:bg-hover">
+              {/* D122: QAI Cloud needs a newer QAI; this desktop must restart to update before it syncs again. */}
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-accent"
+                checked={data.outdated}
+                disabled={busy}
+                onChange={(e) => (setBusy(true), void setDesktopOutdated(e.target.checked).then(() => reloadAt()))}
+              />
+              This desktop is out of date <span className="text-label font-normal text-text-muted">(QAI Cloud needs a newer QAI)</span>
             </label>
             {/* D119: the company's login system ends the session (time limit, password change, IT); QAI asks to sign in again. */}
             <button

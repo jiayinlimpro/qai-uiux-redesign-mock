@@ -4,6 +4,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 
 | Term | Definition | Notes |
 |---|---|---|
+| **Restart to update** | Installs a QAI update that has downloaded in the background; the person chooses when. | Global settings › About QAI (D122). Never during an AI run. |
 | **Profile** | The person using QAI on this computer: their name, shown on the runs, results and marks they make. | Global settings › Account. One person, one name (D118). |
 | **Sign in** / **Sign out** | Signing in to QAI Cloud with the company account (in the browser). Needed only to sync; sign out keeps every project on the computer. | Top bar account menu, Global settings › Account. "Sign in again" when the company ended the session (D119). Not "log in". |
 | **Project** | One client system under test (may contain several platforms). Top-level container for everything below. | Created by the user. Exported/imported for handover. |
