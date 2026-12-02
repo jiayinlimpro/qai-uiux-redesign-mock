@@ -169,8 +169,8 @@ export function RunsScreen() {
                     </Td>
                     <Td className="whitespace-nowrap">
                       <RunStateChip run={run} />
-                      {/* D101: this computer's runs say whether they reached QAI Cloud; a teammate's run needs no line. */}
-                      {project.cloud && data.data.uploads[run.id] && (
+                      {/* D101: this computer's runs say when they haven't reached QAI Cloud yet; D121: Uploaded (the normal case) isn't repeated on every row, the run's header says it. */}
+                      {project.cloud && data.data.uploads[run.id] && data.data.uploads[run.id] !== 'uploaded' && (
                         <span className="mt-1 block">
                           <RunUploadState state={data.data.uploads[run.id]!} />
                         </span>
@@ -208,7 +208,7 @@ export function RunsScreen() {
                           Resume<span className="sr-only"> {runName(run)}</span>
                         </Button>
                       ) : (
-                        <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
+                        <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs', variant: 'ghost' })}>
                           Open<span className="sr-only"> {runName(run)}</span>
                           <ArrowRight aria-hidden="true" />
                         </Link>

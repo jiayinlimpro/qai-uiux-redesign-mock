@@ -281,7 +281,7 @@ function TestPanel({
         )}
         {test.startPage && (
           <p className="mt-1 text-text-muted">
-            <span className="font-semibold text-text">Start page:</span> {test.startPage}
+            <span className="font-medium text-text">Start page:</span> {test.startPage}
           </p>
         )}
         <p className="mt-1 text-label font-normal text-text-muted">Marking steps is optional. A step marked Failed sets the result to Failed.</p>
@@ -300,7 +300,7 @@ function TestPanel({
         </ol>
         {(test.expectedResult || test.expectedKeywords) && (
           <div className="mt-3 rounded-control border border-border bg-surface-muted px-3 py-2.5">
-            <p className="text-label uppercase tracking-wide text-text-muted">Expected</p>
+            <p className="text-label text-text-muted">Expected</p>
             {test.expectedResult && <p className="mt-1">{test.expectedResult}</p>}
             {test.expectedKeywords && <p className="mt-1 text-text-muted">Keywords: {test.expectedKeywords}</p>}
           </div>

@@ -244,7 +244,7 @@ function SuiteRow({ group, open, filtering, onToggle, selection, onSelect, selec
         <button type="button" aria-expanded={open} aria-controls={listId} onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-1 rounded-control text-left">
           {open ? <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-text-muted" /> : <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-text-muted" />}
           <Folder aria-hidden="true" className="h-4 w-4 shrink-0 text-text-muted" />
-          <span className="truncate font-semibold">{group.name}</span>
+          <span className="truncate font-medium">{group.name}</span>
         </button>
         <SuiteBar counts={counts} />
         <span className="w-14 shrink-0 text-right text-label font-normal tabular-nums text-text-muted">{filtering ? `${group.tests.length} match` : plural(group.total, 'test')}</span>

@@ -70,7 +70,7 @@ WCAG 2.2 AA is the floor, checked rather than assumed:
 ## Component language (D80)
 Approved from the design canvas "QAI Visual Design" (component sheet, Run results, Suites). Every building block in light and dark.
 - **Interaction colours**: `--hover` for hovered rows, secondary/ghost buttons and menu items (lifts in dark, where `--bg` is darker than `--surface`); `--accent-fill-hover` for primary buttons (darker in both themes: every lighter violet fails white text). Never `hover:bg-bg`.
-- **Buttons** (`Button`, `buttonClasses`): weight 500, **icon + label** (`icon` prop, lucide, 16 px; 14 px at xs). Primary: violet fill with a soft top highlight (`shadow-primary`); secondary: surface, border and a 1 px lift (`shadow-lift`); ghost; danger; inverse (on the bulk bar). Sizes **xs 28** (row actions) · **sm 32** (toolbars, bulk bar) · **md 36** (page and dialog actions). One size per row; **the primary action is last (rightmost)**; rarely used actions go into an icon-only **⋯** menu (`Menu` with `iconOnly`). A Menu trigger takes its row's size; `placement="up"` near the bottom of the window.
+- **Buttons** (`Button`, `buttonClasses`): weight 500, **icon + label** (`icon` prop, lucide, 16 px; 14 px at xs). Primary: violet fill with a soft top highlight (`shadow-primary`); secondary: surface, border and a 1 px lift (`shadow-lift`); ghost; danger; inverse (on the bulk bar); soft (accent-soft fill: the masthead AI explore, D121). Sizes **xs 28** (row actions) · **sm 32** (toolbars, bulk bar) · **md 36** (page and dialog actions). One size per row; **the primary action is last (rightmost)**; rarely used actions go into an icon-only **⋯** menu (`Menu` with `iconOnly`). A Menu trigger takes its row's size; `placement="up"` near the bottom of the window.
 - **Chips** (`Chip`): 22 px, weight 500, soft fill without border, optional leading icon. Tones neutral · passed · failed · cc · info · outline (Not run). **Status chips** carry the status icon (`StatusChip`); reason, mode and browser chips are neutral with their own icon (`ReasonChip`, `ModeChip`, `BrowserChip`): the status chip already carries the colour.
 - **Status shapes** (`statusIcons`): ✓ circle (passed) · ✕ circle (failed) · ! triangle (couldn't complete) · empty ring (not run), so no status depends on colour. Steps use round tinted markers with the same glyphs.
 - **Filters**: one toolbar. `SearchInput` (leading magnifier) · `FilterSelect` pill "Label: Value ▾" (a native select; as wide as its longest option, ellipsis when squeezed, never a fixed max width; accent like an on toggle pill while it narrows the list (`active`); dashed and muted when `disabled`, D87) · `SegmentedControl` for 2–5 always-visible options (toggle buttons in a labelled group) · toggle pills for on/off filters (`aria-pressed`) · Clear filters (ghost, ×).
@@ -88,6 +88,22 @@ Approved from the design canvas "QAI Visual Design" (component sheet, Run result
 - **Fields**: 36 px; `--border-control` edge (3:1), darker on hover, `--accent` edge on focus; themed select chevron. Checkbox and radio native (`accent-color`).
 - **Menu**: raised card (radius 12, 4 px padding, `shadow-popover`), rounded items. **Dialog**: raised surface, `shadow-overlay`. **Toast / tooltip**: inverse surface.
 - Tailwind-merge knows the token names (`src/lib/utils.ts`): add a new token size, shadow or background image there too, or `cn()` drops classes.
+
+## Visual hierarchy (D121)
+Every screen reads at a glance: the eye lands on the one thing that matters in each area, and everything routine recedes.
+- **One primary per area.** A filled violet button is the page's (or a banner's, or a dialog's) main action. Shortcuts present on
+  every screen are quieter: the masthead **AI explore** is a `soft` button (accent-soft fill, accent text, an accent edge on hover).
+- **Exceptions stand out, the routine recedes.** In lists, normal states are plain muted text and only states that need someone
+  are chips: Runs shows Running, In progress, Paused and Interrupted as chips, Completed and Stopped as muted text with their icon.
+  A routine row action (Open →) is a ghost button; the exceptional ones (Watch, Resume, Continue) keep their border.
+- **Few actions per row.** At most one or two visible row actions, `xs`; rare or destructive ones (Replace, Export, Delete) go into
+  the row's ⋯ menu, so a table never shows a red button on every row.
+- **Weight carries rank.** Semibold for headings and the one key line of a card (a failure card's headline); medium for names in
+  lists (suite names, test titles) and inline labels ("Recommended:", "Start page:"); body text normal. Never a whole sentence in bold.
+- **Labels in sentence case**, 12 px muted (`text-label`): "Expected", "Found", "AI verdict". No upper-case labels.
+- **No redundant headings.** A page title isn't introduced by a label saying what it is (Overview shows the project name, no "Project").
+- **Markers stay small in lists.** A flag that has its reason in the detail (Worth a look) is an icon in the list row, never a chip
+  that pushes the title off; the detail says it in one quiet line with the same icon.
 
 ## Components (build in `src/components/ui` + `src/components`)
 Button (primary / secondary / ghost / danger, icon-only with aria-label) · Chip (neutral/passed/failed/cc/info) · StatusDot · StatusIcon · Tabs · Table · Dialog / Sheet · Select · Checkbox · Toggle · Textarea · Toast (with Undo) · Tooltip · EmptyState · Banner (info/warning) · PassRateDonut · SuiteStatusBars (Overview charts, D77) · SplitPane (draggable, keyboard) · Sidebar (collapsible, remembered) · Masthead (menu button + brand, then breadcrumb + AI explore) · Breadcrumb · SummaryFilterButtons · FilterBar · BulkBar · ResultRow · TestRow · StepList (3-level) · NarrationPanel · ScreenshotPlaceholder (prototype: grey box with caption; sizes thumb 80 px · preview up to 240 px · panel full width; a step's thumb grows into its preview, D84) · VisualMarkBadge (top-right of a step's screenshot: compact icon + number on the thumb, full chip on the preview; solid fill with a surface ring so it reads over any image; decorative, the screenshot button's name says it, D88).

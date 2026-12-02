@@ -30,7 +30,7 @@ export function ManualEvidence({ result, run, test, onCopyBugReport }: { result:
           aria-label={overruled ? "Tester's verdict, overridden" : "Tester's verdict"}
           className={cn('flex flex-col gap-3 rounded-card border bg-surface p-4', tone === 'muted' ? 'border-border' : tone === 'failed' ? 'border-failed-border' : 'border-cc-border')}
         >
-          <p className="-mb-1 text-label uppercase tracking-wide text-text-muted">
+          <p className="-mb-1 text-label text-text-muted">
             {overruled ? "Tester's verdict · overridden" : "Tester's verdict"} <span className="normal-case tracking-normal">· {by}</span>
           </p>
           <h3 className={cn('flex items-center gap-2.5 font-semibold', overruled && 'text-text-muted')}>
@@ -41,11 +41,11 @@ export function ManualEvidence({ result, run, test, onCopyBugReport }: { result:
           </h3>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="min-w-0 rounded-control border border-border bg-surface-muted px-3 py-2.5">
-              <p className="text-label uppercase tracking-wide text-text-muted">Expected</p>
+              <p className="text-label text-text-muted">Expected</p>
               <p className="mt-1 break-words">{result.failure.expected}</p>
             </div>
             <div className={cn('min-w-0 rounded-control px-3 py-2.5', tone === 'muted' ? 'border border-border bg-surface-muted' : tone === 'failed' ? 'bg-failed-fill text-failed-text' : 'bg-cc-fill text-cc-text')}>
-              <p className={cn('text-label uppercase tracking-wide', tone === 'muted' && 'text-text-muted')}>Found</p>
+              <p className={cn('text-label', tone === 'muted' && 'text-text-muted')}>Found</p>
               <p className="mt-1 break-words">{result.failure.found}</p>
             </div>
           </div>

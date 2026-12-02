@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { Code, FileText, FileUp, FolderOpen, RefreshCw, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
+import { Code, Ellipsis, FileText, FileUp, FolderOpen, SlidersHorizontal, Upload } from 'lucide-react';
 import { deleteKnowledge, saveKnowledge, type KnowledgeInput } from '@/data/api';
 import type { KnowledgeItem, Scope, Suite, TestCase } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
+import { Menu } from '@/components/ui/menu';
 import { Dialog } from '@/components/ui/dialog';
 import { Checkbox, Field, Input, Select } from '@/components/ui/field';
 import { Table, Td, Th, Tr } from '@/components/ui/table';
@@ -117,23 +118,27 @@ export function DocumentsSection({ items, suites, tests, onChanged }: SectionPro
                 </Td>
                 <Td>{formatDate(d.uploadedAt)}</Td>
                 <Td className="whitespace-nowrap text-right">
-                  <div className="inline-flex gap-2">
-                    <Button
-                      size="sm"
-                      icon={RefreshCw}
-                      onClick={() => {
-                        setReplacing(d);
-                        replaceInput.current?.click();
-                      }}
-                    >
-                      Replace<span className="sr-only"> {d.name}</span>
-                    </Button>
-                    <Button icon={SlidersHorizontal} size="sm" onClick={() => setScoping(d)}>
+                  <div className="inline-flex gap-1.5">
+                    <Button icon={SlidersHorizontal} size="xs" onClick={() => setScoping(d)}>
                       Edit scope<span className="sr-only"> of {d.name}</span>
                     </Button>
-                    <Button icon={Trash2} size="sm" variant="danger" onClick={() => void remove(d)}>
-                      Delete<span className="sr-only"> {d.name}</span>
-                    </Button>
+                    <Menu
+                      variant="ghost"
+                      size="xs"
+                      iconOnly
+                      label={<Ellipsis aria-hidden="true" />}
+                      accessibleLabel={`More actions for ${d.name}`}
+                      items={[
+                        {
+                          label: 'Replace…',
+                          onSelect: () => {
+                            setReplacing(d);
+                            replaceInput.current?.click();
+                          },
+                        },
+                        { label: 'Delete', onSelect: () => void remove(d), danger: true },
+                      ]}
+                    />
                   </div>
                 </Td>
               </Tr>
@@ -278,13 +283,18 @@ export function SkillsSection({ items, suites, tests, onChanged }: SectionProps)
                 </Td>
                 <Td>{s.usedBy?.length ? s.usedBy.map((u) => usedByLabels[u]).join(' · ') : <span className="text-text-muted">Not used</span>}</Td>
                 <Td className="whitespace-nowrap text-right">
-                  <div className="inline-flex gap-2">
-                    <Button icon={SlidersHorizontal} size="sm" onClick={() => setScoping(s)}>
+                  <div className="inline-flex gap-1.5">
+                    <Button icon={SlidersHorizontal} size="xs" onClick={() => setScoping(s)}>
                       Edit scope<span className="sr-only"> of {s.name}</span>
                     </Button>
-                    <Button icon={Trash2} size="sm" variant="danger" onClick={() => void remove(s)}>
-                      Delete<span className="sr-only"> {s.name}</span>
-                    </Button>
+                    <Menu
+                      variant="ghost"
+                      size="xs"
+                      iconOnly
+                      label={<Ellipsis aria-hidden="true" />}
+                      accessibleLabel={`More actions for ${s.name}`}
+                      items={[{ label: 'Delete', onSelect: () => void remove(s), danger: true }]}
+                    />
                   </div>
                 </Td>
               </Tr>

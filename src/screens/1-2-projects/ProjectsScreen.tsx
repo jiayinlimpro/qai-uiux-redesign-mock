@@ -452,7 +452,7 @@ function CloudLine({ sync, checking }: { sync?: ProjectSyncStatus; checking: boo
   // D119: not signed in: what waits, said once, in the same quiet line.
   if (sync.session) {
     return (
-      <span className={cn(line, 'text-text-muted')}>
+      <span className={cn(line, 'flex-nowrap whitespace-nowrap text-text-muted')}>
         <CloudOff aria-hidden="true" className="size-3.5 shrink-0" />
         {sync.session === 'expired' ? 'Sign in again to sync' : 'Sign in to sync'}
         {sync.lastSyncedAt && <span>· synced {formatStarted(sync.lastSyncedAt)}</span>}
@@ -460,8 +460,9 @@ function CloudLine({ sync, checking }: { sync?: ProjectSyncStatus; checking: boo
     );
   }
   return (
-    <span className={line}>
-      <span className={cn('inline-flex flex-wrap items-center gap-1 font-medium', conflicts ? 'text-cc-text' : something ? 'text-text' : 'text-passed-text')}>
+    // D121: one line: the state and "synced <when>" read together (the column makes room).
+    <span className={cn(line, 'flex-nowrap whitespace-nowrap')}>
+      <span className={cn('inline-flex items-center gap-1 font-medium', conflicts ? 'text-cc-text' : something ? 'text-text' : 'text-passed-text')}>
         <Icon aria-hidden="true" className="size-3.5 shrink-0" />
         {something ? <SyncDirections counts={projectSyncCounts(sync)} /> : projectSyncText(sync)}
       </span>

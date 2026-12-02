@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bug, Code, Ellipsis, Folder, ListChecks, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Bug, Code, Ellipsis, Folder, ListChecks, Pencil, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
 import type { Browser, KnowledgeItem, Result, ResultOverride, Run, TestCase } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -188,9 +188,12 @@ export function ResultDetail({
       </div>
 
       {r?.flags.worthALook && (
-        <div role="note" className="rounded-card border border-accent-soft bg-accent-soft px-4 py-2 text-accent-soft-text">
-          Worth a look: {r.flags.worthALook}
-        </div>
+        <p role="note" className="flex items-start gap-2 text-dense text-accent-soft-text">
+          <Sparkles aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            <span className="font-medium">Worth a look:</span> {r.flags.worthALook}
+          </span>
+        </p>
       )}
       {r && latest && (
         <OverrideCard

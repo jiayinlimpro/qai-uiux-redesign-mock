@@ -143,7 +143,7 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-LIST-05** All list/detail screens have a draggable split (min list 280 px, min detail 420 px; keyboard ←/→ on the handle).
 
 ## Worth a look (BR-WORTH) [PROPOSAL]
-Flag when any: passed using ≥ 90% of max AI steps; agent and judge disagree; low confidence verdict; Needs confirmation; Script re-recorded. Shown as a dot in lists and a banner with the reason in detail.
+Flag when any: passed using ≥ 90% of max AI steps; agent and judge disagree; low confidence verdict; Needs confirmation; Script re-recorded. Shown as a small sparkle mark in lists and one line with the reason in detail (D121).
 
 ## Cloud sync (BR-SYNC) — D91, D95, `16-cloud.md`
 Pure functions in `src/lib/syncRules.ts`; the fake service in `src/data/mock/syncEngine.ts`.

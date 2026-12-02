@@ -136,7 +136,7 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   arrive with your Sync, without their screenshots: those download when you open the run online and stay (D108); offline
   the steps say "not downloaded". They never conflict.
 - **Upload state, the only sync UI outside Projects** (D101): the Runs list shows it under the state of this computer's
-  runs in a connected project (Uploaded · Uploading screenshots · Waiting to upload), the run's header shows the same, and an
+  runs in a connected project (Uploading screenshots · Waiting to upload; Uploaded, the normal case, only in the run's header, D121), the run's header shows the state, and an
   **"↑ 3 to send"** chip in the project's top bar counts library changes not synced yet (opens the Sync review). QAI Cloud ›
   Runs shows a run in progress ("Running 34/83", "Paused at 34/83") and one whose computer stopped reporting for 2 minutes as
   "Interrupted · last seen 10:42"; the dashboard counts the results that have arrived. A manual run (D113) uploads the same

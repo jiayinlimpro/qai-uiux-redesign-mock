@@ -71,7 +71,7 @@ export function ProjectShell() {
         <Breadcrumb items={crumbs} />
         <PrototypeMenu className="ml-auto" />
         <ToSendChip projectId={projectId} connected={Boolean(loaded?.cloud)} />
-        <Link to={to.explore(projectId)} state={{ from: pathname }} className={buttonClasses({ variant: 'primary', className: 'shrink-0' })}>
+        <Link to={to.explore(projectId)} state={{ from: pathname }} className={buttonClasses({ variant: 'soft', className: 'shrink-0' })}>
           <AiExploreIcon aria-hidden="true" className="h-4 w-4" />
           AI explore
         </Link>

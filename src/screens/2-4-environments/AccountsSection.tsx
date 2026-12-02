@@ -70,7 +70,7 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
                 <Td>{a.hasPassword ? <PasswordCell account={a} label={`${a.role}, ${platformName(project, a.platformId)}, ${envName(project, a.environmentId)}`} /> : <span className="text-text-muted">{notSetText}</span>}</Td>
                 <Td className="text-right">
                   {/* D106, D103: a Tester can't change the account, only enter its password on this computer. */}
-                  <Button icon={locked ? KeyRound : Pencil} size="sm" onClick={() => setEditing(a)}>
+                  <Button icon={locked ? KeyRound : Pencil} size="xs" onClick={() => setEditing(a)}>
                     {locked ? 'Set password' : 'Edit'}
                     <span className="sr-only"> account {a.role}</span>
                   </Button>
