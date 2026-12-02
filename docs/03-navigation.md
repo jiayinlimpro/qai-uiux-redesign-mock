@@ -84,7 +84,7 @@ Replaces the whole window: header `≡ · ← Back to project · AI explore · <
 | 6.3 | Override (dialog) | modal | screens/07-results.md |
 | 6.4 | Bug report (dialog) | modal | screens/07-results.md |
 
-**First launch**: if no AI provider is configured → `/welcome`, then `/projects`. D113: Skip for now on Welcome also goes to `/projects` and Welcome is not shown again.
+**First launch**: if no AI provider is configured → `/welcome`, then `/projects`. D113: Skip for now on Welcome also goes to `/projects` and Welcome is not shown again. D120: removing the last provider doesn't bring Welcome back either; Reset settings does.
 **Startup with an interrupted run**: Overview shows the resume banner (no forced dialog).
 
 ## Key cross-links (must work)

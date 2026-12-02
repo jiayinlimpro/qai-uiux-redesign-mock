@@ -67,7 +67,7 @@ return value were decided by the prototype and need the backend's agreement.
 | `getGlobalSettings()` | `GlobalSettings` | Stable | Loaded once at start-up. Secrets never returned. |
 | `saveGlobalSettings(settings, { typeSafeKey? })` | `GlobalSettings` | **Shape to confirm** | Secrets write-only (BR-PROVIDER-01). |
 | `saveProvider(input, secrets)` | `AiProvider` | **Shape to confirm** | Add or edit; empty secrets keep the saved ones; no partial AWS keys. |
-| `removeProvider(id)` | `{ switched: ModelSwitch[] }` | **Shape to confirm** | Never the last one; projects switch model (BR-PROVIDER-02/03). |
+| `removeProvider(id)` | `{ switched: ModelSwitch[] }` | **Shape to confirm** | Any provider, the last one too (D120); projects switch model, or have none (`to: ''`) when no provider is left (BR-PROVIDER-02/03). |
 | `listModels(kind)` | `string[]` | **Shape to confirm** | Mock: fixed list per provider. |
 | `backUpEverything()` / `restoreFromBackup(file)` | `Blob` / `void` | **Shape to confirm** | 2.3 › Data. |
 | `resetSettings()` / `factoryReset()` | `GlobalSettings` / `void` | **Shape to confirm** | 2.3 › Data. |
@@ -154,6 +154,7 @@ return value were decided by the prototype and need the backend's agreement.
 | 22 | How to read Excel imports | CSV only; Excel simulated | BR-IMPORT-01, D48 · 3.3 |
 | 23 | Can the engine return changed screenshot regions? | Optional `changedRegions` | BR-VISUAL-02/03, D64 · 6.2 |
 | 24 | Per-browser evidence in multi-browser runs? | Optional `perBrowser[].steps` etc.; lead browser at result level | BR-STATUS-03 · 6.1 Browser switcher, 3.1 By browser |
+| 25 | A provider removed while an AI run uses it | The step in progress finishes; the remaining tests end as Couldn't complete ("AI provider removed"). The mock engine needs no key, so the prototype doesn't show it | BR-PROVIDER-02, D120 · 5.2, 6.1 |
 
 ## 5. Known limitations of the prototype
 

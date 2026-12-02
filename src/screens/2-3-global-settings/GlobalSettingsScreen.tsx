@@ -11,7 +11,7 @@ import { StatusLine, type SaveStatus } from '@/components/StatusLine';
 import { SectionHeading } from '@/components/SectionCard';
 import { useGlobalSettings } from '@/app/settings';
 import { to } from '@/app/routes';
-import { canRemoveProvider, isCostSavingComplete, type CostSavingForm } from '@/lib/providers';
+import { isCostSavingComplete, type CostSavingForm } from '@/lib/providers';
 import { validateProfileName } from '@/lib/people';
 import { ProviderDialog } from './ProviderDialog';
 import { RemoveProviderDialog } from './RemoveProviderDialog';
@@ -51,8 +51,6 @@ export function GlobalSettingsScreen() {
     return run;
   };
 
-  const removable = canRemoveProvider(settings.providers.length); // BR-PROVIDER-02
-
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-topbar shrink-0 items-center gap-4 border-b border-border bg-surface px-5">
@@ -78,41 +76,42 @@ export function GlobalSettingsScreen() {
               </Button>
             }
           >
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Provider</Th>
-                  <Th>Key</Th>
-                  <Th>Default model</Th>
-                  <Th>
-                    <span className="sr-only">Actions</span>
-                  </Th>
-                </tr>
-              </thead>
-              <tbody>
-                {settings.providers.map((p) => (
-                  <Tr key={p.id}>
-                    <Td>{p.label}</Td>
-                    <Td>{p.hasSecret ? <span aria-label="Saved">••••••••</span> : <span className="text-text-muted">Not set</span>}</Td>
-                    <Td>{p.defaultModel}</Td>
-                    <Td className="whitespace-nowrap text-right">
-                      <div className="inline-flex gap-2">
-                        <Button icon={Pencil} size="sm" onClick={() => setEditing(p)}>
-                          Edit<span className="sr-only"> {p.label}</span>
-                        </Button>
-                        <Button icon={Trash2} size="sm" variant="danger" disabled={!removable} aria-describedby={removable ? undefined : 'last-provider-note'} onClick={() => setRemoving(p)}>
-                          Remove<span className="sr-only"> {p.label}</span>
-                        </Button>
-                      </div>
-                    </Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-            {!removable && (
-              <p id="last-provider-note" className="mt-2 text-label font-normal text-text-muted">
-                QAI needs at least one AI provider, so the last one can’t be removed.
-              </p>
+            {settings.providers.length > 0 && (
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Provider</Th>
+                    <Th>Key</Th>
+                    <Th>Default model</Th>
+                    <Th>
+                      <span className="sr-only">Actions</span>
+                    </Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {settings.providers.map((p) => (
+                    <Tr key={p.id}>
+                      <Td>{p.label}</Td>
+                      <Td>{p.hasSecret ? <span aria-label="Saved">••••••••</span> : <span className="text-text-muted">Not set</span>}</Td>
+                      <Td>{p.defaultModel}</Td>
+                      <Td className="whitespace-nowrap text-right">
+                        <div className="inline-flex gap-2">
+                          <Button icon={Pencil} size="sm" onClick={() => setEditing(p)}>
+                            Edit<span className="sr-only"> {p.label}</span>
+                          </Button>
+                          <Button icon={Trash2} size="sm" variant="danger" onClick={() => setRemoving(p)}>
+                            Remove<span className="sr-only"> {p.label}</span>
+                          </Button>
+                        </div>
+                      </Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+            {settings.providers.length === 0 && (
+              // D120: no AI provider (Skip for now, or the last one removed): manual testing still works.
+              <p className="text-text-muted">No AI provider yet. You can still test manually; running with AI and AI explore need one.</p>
             )}
             <StatusLine status={providerStatus} />
           </Section>
@@ -199,6 +198,7 @@ export function GlobalSettingsScreen() {
 function removedMessage(label: string, switched: ModelSwitch[]): string {
   if (switched.length === 0) return `Removed ${label}.`;
   const names = switched.map((s) => s.projectName).join(', ');
+  if (!switched[0]!.to) return `Removed ${label}. ${names} ${switched.length === 1 ? 'has' : 'have'} no default AI model until you add a provider.`;
   return `Removed ${label}. ${names} ${switched.length === 1 ? 'now uses' : 'now use'} ${switched[0]!.to} as the default model.`;
 }
 

@@ -12,7 +12,7 @@ const modelsOf = async (p: AiProvider) => ({ provider: p, models: p.kind === 'aw
 
 /**
  * Remove provider (2.3), with confirmation. Shows which projects will switch to another provider's default model
- * before removing (BR-PROVIDER-03). The last provider never gets here (BR-PROVIDER-02).
+ * before removing (BR-PROVIDER-03). D120: the last one can be removed too; manual testing works without AI.
  */
 export function RemoveProviderDialog({
   provider,
@@ -56,6 +56,9 @@ export function RemoveProviderDialog({
       }
     >
       <p>Its saved key is deleted from this computer.</p>
+      {remaining.length === 0 && (
+        <p className="mt-2 text-text-muted">It's your last AI provider. Without one you can still test manually; running with AI and AI explore need a provider.</p>
+      )}
       {preview.status === 'loading' && <LoadingState label="Checking which projects use it…" />}
       {preview.status === 'error' && (
         <p role="alert" className="mt-3 text-failed-text">
@@ -64,10 +67,14 @@ export function RemoveProviderDialog({
       )}
       {preview.status === 'ready' && preview.data.length > 0 && (
         <div className="mt-3 rounded-control border border-cc-border bg-cc-fill px-3 py-2 text-cc-text">
-          <p>
-            These projects use a model from {provider.label}. Their default model will change to {remaining[0]?.label}’s default,{' '}
-            <span className="font-semibold">{preview.data[0]!.newModel}</span>:
-          </p>
+          {remaining[0] ? (
+            <p>
+              These projects use a model from {provider.label}. Their default model will change to {remaining[0].label}’s default,{' '}
+              <span className="font-semibold">{preview.data[0]!.newModel}</span>:
+            </p>
+          ) : (
+            <p>These projects will have no default AI model until you add a provider:</p>
+          )}
           <ul className="mt-1 list-disc pl-5">
             {preview.data.map((x) => (
               <li key={x.project.id}>
