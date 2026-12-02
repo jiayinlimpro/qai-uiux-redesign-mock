@@ -203,7 +203,8 @@ npm run build      # typecheck + production build
 Default state of every screen and dialog, fresh sample data, 1440 px wide, named by screen ID (03):
 1-1 Welcome · 1-2 Projects · 1-3 New project · 1-4 Overview · 2-1 Knowledge · 2-2 Project settings · 2-3 Global settings · 2-4 Environments ·
 3-1 Suites (and test detail: Definition, Test data, Visual check, History) · 3-2 New test, Edit test · 3-3 Import ·
-3-4 AI explore (new chat, a chat) · 3-5 Ready for Suites · 5-1 Run dialog · 5-2 Live run · 5-3 Paused / interrupted run ·
-5-4 Runs · 6-1 Run results (default, and a failed result) · 6-2 Visual compare · 6-3 Override · 6-4 Bug report.
+3-4 AI explore (new chat, a chat) · 3-5 Ready for Suites · 5-1 Run dialog (Run with AI, and Test manually) · 5-2 Live run ·
+5-3 Paused / interrupted run · 5-4 Runs · 5-5 Manual testing · 6-1 Run results (default, a failed result, a manual result) ·
+6-2 Visual compare · 6-3 Override · 6-4 Bug report. Retaken 2 Dec 2026.
 Unlike `reference/wireframes/`, these show the built prototype; where they differ from a wireframe, the docs and the
 prototype win.
