@@ -219,3 +219,9 @@ Default state of every screen and dialog, fresh sample data, 1440 px wide, named
 6-2 Visual compare · 6-3 Override · 6-4 Bug report. Retaken 2 Dec 2026.
 Unlike `reference/wireframes/`, these show the built prototype; where they differ from a wireframe, the docs and the
 prototype win.
+
+**QAI Cloud screens** (`reference/cloud-screens/`, this branch): Projects (up to date, something to sync, signed out, update to
+sync) · account menu · Prototype menu · sign-in (intro, the company's page) · 1-5 Sync review (a conflict) · 1-6 Sync history ·
+Global settings (Account with QAI Cloud, Data on this computer) · C.1 Projects · C.2 Suites · C.3 Members · C.4 Users ·
+C.5 Project dashboard · C.6 Environments · C.7 Knowledge · C.8 Sync history · C.9 Runs · C.10 Audit log. Demo scenario 1
+(and 3 for syncing), 1440 px wide. Taken 2 Dec 2026.
