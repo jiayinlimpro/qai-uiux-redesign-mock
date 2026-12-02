@@ -208,6 +208,7 @@ npm run build      # typecheck + production build
   Both last for the browser tab (session storage), so start-up states can be seen after a reload.
 - **Sample run #14** runs slowly on purpose (about 30 minutes) so the Running state stays visible (07 § Sample data).
 - **Line endings** are LF for every text file (`.gitattributes`).
+- **Checks on GitHub**: every push and pull request runs the type check, the tests and the build (`.github/workflows/checks.yml`).
 
 ## 7. Screenshots (`reference/prototype-screens/`)
 
@@ -225,3 +226,21 @@ sync) · account menu · Prototype menu · sign-in (intro, the company's page) �
 Global settings (Account with QAI Cloud, Data on this computer) · C.1 Projects · C.2 Suites · C.3 Members · C.4 Users ·
 C.5 Project dashboard · C.6 Environments · C.7 Knowledge · C.8 Sync history · C.9 Runs · C.10 Audit log. Demo scenario 1
 (and 3 for syncing), 1440 px wide. Taken 2 Dec 2026.
+
+## 8. Remove with the fake data
+
+Everything below exists only so the prototype can be demoed without an engine or a server. Remove it when the real data
+layer arrives; nothing else depends on it.
+
+| What | Where | Why it exists |
+|---|---|---|
+| The whole fake data layer | `src/data/mock/` (store, seed, simulated run engine, evidence, sync engine, cloud seed, demo scenarios) | Stands in for the engine, the computer's storage and QAI Cloud |
+| Load sample data (Developer mode) | `src/screens/2-3-global-settings/SampleDataAction.tsx`, `api.loadSampleData()` | Resets the demo projects |
+| Simulate an update ready (Developer mode) | `AboutSection.tsx` (the dashed "Prototype only" box), `api.simulateUpdateReady()` | The real updater reports updates |
+| Test speed and fault switches | `api.setRunSpeedForTests()`, `setMockLatency()`, `setMockFailure()` in `mock/store.ts` | Tests and loading / error states |
+| Grey screenshot placeholders | `src/components/Screenshot.tsx` (`ScreenshotPlaceholder`) | Real screenshots come from the engine; keep the sizes (thumb, preview, panel) |
+| Canned AI replies | AI explore's simulated turns (`simulatedTurns` in `api.ts` / `mock/seed.ts`) | No AI is called |
+| **Cloud branch:** the Prototype menu | `src/app/shell/PrototypeMenu.tsx` (dashed button in every top bar) | Switch person, go offline, demo scenarios, end a sign-in, make a desktop out of date |
+| **Cloud branch:** prototype calls | `cloud.ts`: `getPrototypeState`, `switchUser`, `setOffline`, `applyDemoScenario`, `expireSession`, `setDesktopOutdated` | Drive the Prototype menu |
+| **Cloud branch:** the stand-in company login page | `src/components/CloudSession.tsx` (step 2 of Sign in, "login.example.com") | The real app opens the company's page in the system browser |
+| **Cloud branch:** QAI Cloud pages inside the desktop app | `src/screens/c-*`, `src/app/shell/CloudShell.tsx`, routes under `/cloud` | The real QAI Cloud is its own website; these pages move there (reusing types, rules and components) |

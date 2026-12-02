@@ -1,6 +1,7 @@
 # 15 · Decisions since the plan that change or add scope
 
 Decisions D24–D128 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
+This is the short version of `12-decision-log.md`: one line per decision; the log has the reasons and rejected options.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 

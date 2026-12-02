@@ -1,5 +1,8 @@
 # 11 · Build plan
 
+> **History.** Slices 0 to 9 were built and accepted (Nov 2026). Everything since was decided one change at a time: see
+> `12-decision-log.md` (from D24) and `15-decisions-since-plan.md`. Kept as a record of how the prototype was built.
+
 Build in slices. After each slice: run the app, check the acceptance list, stop and report to the user. Do not start the next slice without approval.
 
 ## Slice 0 · Foundation

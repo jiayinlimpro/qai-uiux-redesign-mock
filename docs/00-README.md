@@ -2,7 +2,7 @@
 
 Source of truth for the QAI redesign prototype. Written for three readers:
 1. **Claude Code** (builds the prototype) — follow `CLAUDE.md`.
-2. **Developers** (will build the real product on it) — read 01, 05, 07, 10, 12, 13.
+2. **Developers** (will build the real product on it) — start with the repo's `README.md`, then 14, 05, 07; then 01, 10, 12, 13.
 3. **Product / QA reviewers** — read 01, 03, 04, screens/.
 
 ## Files
@@ -18,7 +18,7 @@ Source of truth for the QAI redesign prototype. Written for three readers:
 | 08 | `08-design-system.md` | Design system: tokens (light and dark), type, components (D79) |
 | 09 | `09-parked.md` | Ideas NOT to build now |
 | 10 | `10-open-questions.md` | Questions for the engine developers |
-| 11 | `11-build-plan.md` | Build slices, order, acceptance checks, prompts |
+| 11 | `11-build-plan.md` | History: the build slices 0–9 as planned and accepted |
 | 12 | `12-decision-log.md` | Decisions, reasons, rejected alternatives |
 | 13 | `13-legacy-mapping.md` | Every old QAI feature → where it lives now |
 | 14 | `14-handover.md` | For engineering: real vs mocked, replacing the data layer, api status, limits, dev switches |
