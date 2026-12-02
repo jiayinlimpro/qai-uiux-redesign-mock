@@ -131,6 +131,9 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-UPDATE-03** Updates download in the background; QAI installs one when the person chooses Restart to update, never while an AI run is running on this computer ("Run #14 is running. Restart QAI to update when it finishes."). A manual run is saved as you go, so it doesn't block.
 - **BR-UPDATE-04** (QAI Cloud) A desktop older than QAI Cloud's minimum version doesn't sync: Sync, Check again, Get project from cloud, Connect and uploads wait ("Update QAI to sync. QAI Cloud needs QAI 3.1.0 or newer; this computer has 3.0.0."); everything local keeps working; after Restart to update what waited goes up. The minimum is raised by the QAI team only for changes older desktops can't handle; desktops keep fields they don't know (16-cloud § Updates).
 
+## Keeping data (BR-KEEP, D123)
+- **BR-KEEP-01** Nothing is removed automatically. Runs, results, decisions and library history are frozen records (rule 10) and stay; every run's screenshots stay on the computer that ran it, in local and connected projects alike. Global settings › Data on this computer shows the space screenshots use. Limits on how long data is kept are parked (09) for when QAI scales up.
+
 ## Projects (BR-PROJECT)
 - **BR-PROJECT-01** Project names are unique on this computer, compared case-insensitively and ignoring surrounding spaces. Create and rename block a taken name inline. On import, a different project whose name is taken is added as "<name> (2)". (D35)
 - **BR-PROJECT-02** Importing a project that is already on this computer (same project): Replace it (runs and changes made here since the export are lost) · Import as a copy ("<name> (copy)", "(copy 2)"…, new IDs) · Cancel. (D34)

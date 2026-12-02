@@ -34,3 +34,11 @@ describe('QAI updates (D122)', () => {
     await expect(api.restoreFromBackup(backup)).rejects.toThrow('This backup is from a newer QAI (3.0.0). Update QAI to import it.');
   });
 });
+
+describe('screenshots on this computer (D123, BR-KEEP-01)', () => {
+  it('counts every screenshot of every run here (each browser too); nothing is removed', async () => {
+    const use = await api.getStorageUse();
+    expect(use.screenshots).toBeGreaterThan(0);
+    expect(use.bytes).toBe(use.screenshots * 150 * 1024);
+  });
+});

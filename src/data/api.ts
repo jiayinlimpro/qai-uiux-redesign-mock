@@ -277,6 +277,32 @@ const BACKUP_FORMAT = 'qai-backup';
 const BACKUP_FORMAT_VERSION = 1;
 const PROJECT_FORMAT_VERSION = 1;
 
+// ---------- screenshots on this computer (D123) ----------
+/** Mock: each screenshot counts as an average 1920×1080 step screenshot. Real: measured on disk. */
+const MOCK_SCREENSHOT_BYTES = 150 * 1024;
+export interface StorageUse {
+  /** Screenshots of runs on this computer (BR-KEEP-01: every run's are kept). */
+  screenshots: number;
+  bytes: number;
+}
+/** Every screenshot a set of results points to (each browser's steps too). */
+export function screenshotIdsOf(results: Result[]): Set<ID> {
+  const ids = new Set<ID>();
+  for (const r of results) {
+    for (const s of r.steps) if (s.screenshotId) ids.add(s.screenshotId);
+    for (const b of r.perBrowser) for (const s of b.steps ?? []) if (s.screenshotId) ids.add(s.screenshotId);
+  }
+  return ids;
+}
+export const screenshotBytes = (count: number): number => count * MOCK_SCREENSHOT_BYTES;
+/** D123: how much space screenshots take on this computer (Global settings › Data on this computer). */
+export async function getStorageUse(): Promise<StorageUse> {
+  return respond(() => {
+    const count = screenshotIdsOf(getDb().results).size;
+    return { screenshots: count, bytes: screenshotBytes(count) };
+  });
+}
+
 // ---------- QAI version and updates (D122) ----------
 export interface AppVersion {
   /** This computer's QAI version. */

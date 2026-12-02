@@ -19,7 +19,7 @@ The prototype assumes the answers in "Assumed". Each links to the rules that dep
 | 13 | Failure reason detection: signals for each reason (e.g. Product bug vs Needs confirmation using linked documents). | As listed in BR-REASON | BR-REASON-* |
 | 14 | Multi-browser runs create duplicate data. Agreed approach: unique values per execution; some cases need the AI to handle data smartly (e.g. recognise "already exists"). | Unique values | — |
 | 15 | Duplicate detection for AI-proposed tests: method (AI comparison or text similarity)? | AI comparison | BR-EXPLORE-04 |
-| 16 | Storage and retention of screenshots (local disk) | Keep latest 10 runs per test | BR-VISUAL-02 |
+| 16 | Storage and retention of screenshots (local disk) | Answered (D123): kept for every run; space shown in Global settings; limits parked | BR-KEEP-01, BR-VISUAL-02 |
 | 17 | What exactly does Browser Use + Jev do and cost? Confirm settings (TypeSafe key, model, reasoning). | Optional cost saving | 1.1, 2.3 |
 | 18 | Where is cost computed and can it be shown live during a run? | Yes | BR-RUN-05 |
 | 20 | Will users choose the screen size (viewport) for a run, and which sizes? | No: every run is 1920×1080; `Run.viewport` exists and is shown read-only (D27) | BR-VISUAL-02 |
