@@ -114,6 +114,65 @@ never relies on colour alone: each status has its own icon shape (✓ circle, �
 **Prototype markers** (removed with the fake data): Prototype only (dashed box in Global settings), Simulated (prototype)
 (AI explore), the dashed Prototype menu (cloud branch), Later · low priority (parked Pin a reference, BR-VISUAL-06).
 
+## Badges, chips and status lines (what each one means)
+
+Every short label the UI shows next to a test, result, run, project or setting, what it means and when it appears. Status
+never relies on colour alone: each status has its own icon shape (✓ circle, ✕ circle, ! triangle, empty ring).
+
+**Results and tests**
+
+| Label | Where | Means / appears when | Rule |
+|---|---|---|---|
+| Passed · Failed · Couldn't complete · Not run | Everywhere a result or test status shows | The four statuses. Couldn't complete = QAI could not finish (blocked, environment down, service problem), not a product failure | BR-STATUS-01 |
+| Product bug · Needs confirmation · Test data problem · Test case unclear | Failed results | Why it failed (one reason per failed result) | BR-REASON-01 |
+| Blocked · Environment down · QAI or AI service · AI couldn't finish | Couldn't-complete results | Why it couldn't complete | BR-REASON-02 |
+| AI · Script · Data rows · Manual | Result rows, run dialog, history | How the test ran: an AI run, a script replay, a replay per data row, or a person testing by hand | Glossary Mode, D113 |
+| Overridden | Result rows, history, dashboard | A person changed the outcome (with reason and proof); the AI's verdict stays visible | BR-ACTION-01, D99 |
+| Not the latest result | Override card | A newer result of the test exists, so this override no longer sets the test's status | D100, screens/07 |
+| Known issue (· ticket) | Run results, Suites (read-only), dashboard, manual testing | The latest result's failure is a known, reported problem; carried to the next failure until a run passes | BR-ACTION-02, BR-STATUS-06, D116 |
+| Worth a look (sparkle mark) · Proposal | Result rows, result detail, filter | QAI suggests a person checks this result (e.g. low confidence, script re-recorded); the filter is a proposal | BR-WORTH [PROPOSAL], D121 |
+| Low confidence | Result detail | The AI was unsure of its verdict | BR-REASON-06 [PROPOSAL] |
+| Script re-recorded | Result detail | A replay couldn't find an element, so QAI re-ran with AI and recorded a new script | BR-RUN-07 [DEV-CONFIRM] |
+| AI-derived | Steps and evidence | The test was one paragraph, so the AI split it into steps for the result | D58, screens/07 |
+| Looks fine · <who> · <date> | Visual comparison | A person dismissed a visual change; the change is kept | BR-VISUAL-03, D117 |
+| <n> areas changed since the previous run · No change since the previous run | Visual comparison | Result of comparing with the previous replay (team-wide on QAI Cloud) | BR-VISUAL-02, D126 |
+| Not recorded | Any evidence slot | That piece of evidence wasn't written when the result was created | CLAUDE.md rule 10 |
+| v<n> · old version · Ran v1 · now v2 | Test detail, history, dashboard | The test's version; a result that ran on an older version than the test has now | BR-VERSION-01 |
+| New | Suites tree | A test just moved in from Ready for Suites; cleared when opened (personal) | BR-TEST-04 |
+| Not checked · Checked · Needs fixing | AI explore, Ready for Suites, Suites | How far AI explore validated an AI case | Glossary Validation status |
+| Similar to <test> | Ready for Suites | The case may duplicate a library test | BR-EXPLORE-04 |
+| Suggested | Test data rows | A row the AI proposed (Suggest rows) | BR-DATA-06 |
+| Script: recorded · none yet · reset after edit · none (last AI run failed) | Test detail | Whether the test has a replayable script | BR-SCRIPT-01/02 |
+| Source: CSV import · Written · AI explore · Clone of <ID> | Test detail | Where the test came from | D41, screens/04 |
+
+**Runs**
+
+| Label | Where | Means / appears when | Rule |
+|---|---|---|---|
+| Running x/y · In progress x/y · Paused · Interrupted at x/y | Runs, Overview, Projects | Runs that need someone, as chips; In progress = a manual run a person is testing | D55, D113, D121 |
+| Completed · Stopped at x/y | Runs | Ended runs, as quiet text (not chips) | D55, D121 |
+| Queued · Running | Live run queue | A test waiting / running now in the run | 5.2 |
+| Uploading screenshots · Waiting to upload | Runs (QAI Cloud) | This computer's run hasn't fully reached QAI Cloud yet; Uploaded shows only in the run's header | D101, D121 |
+| All passed | Projects › Needs attention | The last completed run had no failures | 1.2 |
+
+**QAI Cloud and sync** (cloud branch)
+
+| Label | Where | Means / appears when | Rule |
+|---|---|---|---|
+| Up to date · ↑ n to send · ↓ n to get · n conflicts | Projects sync line, top-bar chip | What the next Sync would do | BR-SYNC-02, D114 |
+| Sign in to sync · Sign in again to sync | Projects | Not signed in, or the company ended the session; local work goes on | BR-SYNC-23, D119 |
+| No access to this cloud project | Projects | You were removed from the project; the local copy stays | D119 |
+| Update QAI to sync | Projects | This QAI is older than QAI Cloud accepts; Restart to update | BR-UPDATE-04, D122 |
+| Shared with your team · This computer only | Project settings | Whether a setting syncs to the team or stays on this computer | D104 |
+| Admin · Editor · Tester · Viewer | Members, project cards | Project roles | BR-SYNC-15, D106 |
+| Workspace admin · Workspace viewer · Member | Users | Workspace roles | BR-SYNC-15, D97 |
+| Read-only | QAI Cloud pages | QAI Cloud shows, never edits; work happens in QAI Desktop | D92 |
+| Stale | Dashboard | The test's latest result is older than 14 days (still counts) | BR-DASH-04 |
+| Added · Changed · Removed | Sync review, Sync history | What a Sync does to an item | BR-SYNC-06 |
+
+**Prototype markers** (removed with the fake data): Prototype only (dashed box in Global settings), Simulated (prototype)
+(AI explore), the dashed Prototype menu (cloud branch), Later · low priority (parked Pin a reference, BR-VISUAL-06).
+
 ## Never use in the UI (legacy terms → new term)
 | Legacy | Use instead |
 |---|---|
