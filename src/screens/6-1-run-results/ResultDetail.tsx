@@ -14,6 +14,7 @@ import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
 import { ManualEvidence } from './ManualEvidence';
 import { TechnicalTab } from './TechnicalTab';
+import { useNameOf } from '@/app/people';
 
 type DetailTab = 'steps' | 'technical';
 
@@ -63,6 +64,7 @@ export function ResultDetail({
 }) {
   const [tab, setTab] = useState<DetailTab>('steps');
   const [proof, setProof] = useState<ResultOverride | null>(null);
+  const nameOf = useNameOf();
   const r = row.result;
   const multi = (r?.perBrowser.length ?? 0) > 1;
   const idPrefix = `result-${row.key}`;
@@ -185,7 +187,7 @@ export function ResultDetail({
             {known && (
               <p>
                 Known issue{known.note ? `: ${known.note}` : ''}
-                {known.by ? ` · marked by ${known.by} · ${formatDate(known.markedAt)}` : ` · ${formatDate(known.markedAt)}`}
+                {known.by ? ` · marked by ${nameOf(known.by, known.byId)} · ${formatDate(known.markedAt)}` : ` · ${formatDate(known.markedAt)}`}
                 {known.carriedFrom && ' · kept from the previous failure'}
               </p>
             )}
@@ -195,7 +197,7 @@ export function ResultDetail({
                 <ul className="mt-1 space-y-0.5 text-label font-normal">
                   {[...history].reverse().map((h, i) => (
                     <li key={i}>
-                      {h.removed ? 'Removed' : `Marked${h.ticketRef ? ` · ${h.ticketRef}` : ''}${h.note ? `: ${h.note}` : ''}`} · {h.by} · {formatDate(h.at)}
+                      {h.removed ? 'Removed' : `Marked${h.ticketRef ? ` · ${h.ticketRef}` : ''}${h.note ? `: ${h.note}` : ''}`} · {nameOf(h.by, h.byId)} · {formatDate(h.at)}
                     </li>
                   ))}
                 </ul>

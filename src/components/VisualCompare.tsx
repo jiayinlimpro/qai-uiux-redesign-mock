@@ -14,6 +14,7 @@ import { browserLabels } from '@/lib/labels';
 import { formatDate, plural } from '@/lib/format';
 import { allBrowserSteps, browserEvidence, clampRect, notComparedText, rectFromCorners, type Rect } from '@/lib/resultRules';
 import { cn } from '@/lib/utils';
+import { useNameOf } from '@/app/people';
 
 const DEFAULT_RECT: Rect = { x: 0.35, y: 0.35, width: 0.3, height: 0.2 };
 /** D64: outline the regions the engine returned; without them, the prototype's placeholder positions. */
@@ -54,6 +55,7 @@ export function VisualCompare({
   onResultChange?: (r: Result) => void;
   onTestChange?: (t: TestCase) => void;
 }) {
+  const nameOf = useNameOf();
   const stepsOf = (r: Result) => browserEvidence(r, chosen).steps ?? r.steps;
   const ran = stepsOf(result).filter((s) => s.screenshotId);
   const [index, setIndex] = useState(stepIndex);
@@ -175,7 +177,7 @@ export function VisualCompare({
           {v?.dismissed && (
             <>
               <Chip tone="passed">
-                Looks fine · {v.dismissed.by} · {formatDate(v.dismissed.at)}
+                Looks fine · {nameOf(v.dismissed.by, v.dismissed.byId)} · {formatDate(v.dismissed.at)}
               </Chip>
               <Button size="sm" variant="ghost" onClick={() => void setLooksFine(false)}>
                 Undo<span className="sr-only"> looks fine</span>

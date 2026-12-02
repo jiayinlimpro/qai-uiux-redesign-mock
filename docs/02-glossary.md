@@ -4,6 +4,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 
 | Term | Definition | Notes |
 |---|---|---|
+| **Profile** | The person using QAI on this computer: their name, shown on the runs, results and marks they make. | Global settings › Account. One person, one name (D118). |
 | **Project** | One client system under test (may contain several platforms). Top-level container for everything below. | Created by the user. Exported/imported for handover. |
 | **Platform** | One application inside a project, e.g. "Customer website", "Admin portal". | Defined in **Environments** (2.4) with a URL per environment. Called "App" before D73. |
 | **Environment** | A named deployment of the project's platforms, e.g. Dev, UAT, Prod. **Names and number are user-defined per project.** | Each Platform has a URL per Environment (may be empty). A run uses exactly one environment. |

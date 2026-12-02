@@ -29,6 +29,7 @@
 **Layout** Header "← Back" (to Projects or previous screen) + "Global settings · Applies to all projects"; sections stacked, max-width 900 px.
 **Saving** (D32) Toggles save at once with a small "Saved" confirmation: theme, developer mode, Browser Use + Jev on/off. Adding/editing a provider and the Browser Use + Jev key fields use explicit **Save / Cancel**. Partial secrets are never saved (e.g. only one of the two AWS access keys).
 **Sections**
+0. D118: **Account**: "Your name" (the profile, used on your runs, results and marks; Save / Cancel; "Saved. Your runs, results and marks show the new name."). Records keep who made them, so a new name shows on earlier ones too.
 1. AI providers: table Provider · Key (masked) · Default model · Edit · **Remove**; "Add provider". Edit opens provider-specific fields (as 1.1). No status/test connection.
    **Remove** (D33) asks for confirmation. The last provider cannot be removed (BR-PROVIDER-02). Projects whose default model only the removed provider offers switch to the next provider's default model; the confirmation lists them and the result message tells the user (BR-PROVIDER-03).
 2. Cost saving (optional): checkbox "Browser Use + Jev"; fields as 1.1 shown only when ticked. Help: "A cheaper, faster agent for AI runs and failure classification." Unticking saves at once. Ticking saves at once if a TypeSafe key is already saved; otherwise the fields show and the setting is turned on with **Save** once the key is entered. Key, model and reasoning changes use Save / Cancel.

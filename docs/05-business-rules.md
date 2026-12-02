@@ -121,6 +121,10 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-PROVIDER-02** The last AI provider cannot be removed. (D33)
 - **BR-PROVIDER-03** Removing a provider: projects whose default model only that provider offers switch to the default model of the first remaining provider; the confirmation lists them and the user is told afterwards. (D33)
 
+## People (BR-PEOPLE, D118)
+- **BR-PEOPLE-01** One person, one name. Each computer has a **profile** (created at first launch from the computer's user name). Every record of a person's action stores who (`byId`) next to the name at the time (`by`): overrides, Known issue marks and their history, Looks fine, manual results (`recordedBy`), moves and discards of AI cases. Screens show the person's **current** name when they know the person, else the stored name. Records are never rewritten (rule 10); only the shown name is looked up.
+- **BR-PEOPLE-02** Global settings › Account › Your name: required, at most 60 characters. Reset settings keeps the profile; a factory reset starts a new one.
+
 ## Projects (BR-PROJECT)
 - **BR-PROJECT-01** Project names are unique on this computer, compared case-insensitively and ignoring surrounding spaces. Create and rename block a taken name inline. On import, a different project whose name is taken is added as "<name> (2)". (D35)
 - **BR-PROJECT-02** Importing a project that is already on this computer (same project): Replace it (runs and changes made here since the export are lost) · Import as a copy ("<name> (copy)", "(copy 2)"…, new IDs) · Cancel. (D34)

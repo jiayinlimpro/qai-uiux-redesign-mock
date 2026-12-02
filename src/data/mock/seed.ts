@@ -32,7 +32,7 @@ import { sumCost } from '@/lib/status';
 import { leadBrowser, notComparedReason } from '@/lib/resultRules';
 import { actionsFor, aiThoughtFor, deriveSteps, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 
-export const SEED_VERSION = 20; // 20: Known issue lives on results (D116); 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: override proof image and link (D99)
+export const SEED_VERSION = 21; // 21: profile (D118); // 20: Known issue lives on results (D116); 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: override proof image and link (D99)
 
 /**
  * Mock engine pace for seeded demo runs: timer ticks per work tick (normal runs: 1). Run #14 has 14 work ticks left
@@ -77,6 +77,8 @@ const IMPORTED_AT = '2026-09-01T10:00:00.000Z';
 const DEFAULT_MODEL = 'gpt-4.1';
 /** Prototype: the person using QAI (who overrides, marks known issues, dismisses visual flags). */
 export const CURRENT_USER = 'Jia Yin';
+/** D118: this computer's profile (first launch takes the computer's user name). */
+export const LOCAL_PROFILE_ID = 'person-local';
 const SCRIPT_REPLAY_COST = 0.02;
 const DEFAULT_VIEWPORT = { width: 1920, height: 1080 }; // D27: every run, until users can choose
 const VP = `${DEFAULT_VIEWPORT.width}x${DEFAULT_VIEWPORT.height}`;
@@ -97,6 +99,7 @@ const globalSettings: GlobalSettings = {
   costSaving: { enabled: false, typeSafeModel: 'jev-latest', reasoning: 'none', hasKey: false },
   theme: 'system',
   developerMode: false,
+  profile: { id: LOCAL_PROFILE_ID, name: CURRENT_USER },
 };
 
 // ---------- projects and accounts ----------
@@ -520,6 +523,7 @@ simulateRun({
         proofFile: { type: 'image/svg+xml', size: CONFIRMATION_PROOF.length, data: CONFIRMATION_PROOF },
         proofLink: 'https://app.clickup.com/t/86ex7cnt04',
         by: CURRENT_USER,
+        byId: LOCAL_PROFILE_ID,
         at: '2026-10-14T11:00:00.000Z',
       },
     },
@@ -655,7 +659,7 @@ const aiExploreTest = (testId: string, p: typeof T01, extra: Partial<TestCase>):
   projectId: P_QC,
   suiteId: null,
   location: 'suites', // moved from Ready for Suites (D65)
-  locationChange: { by: CURRENT_USER, at: AI_EXPLORE_AT },
+  locationChange: { by: CURRENT_USER, byId: LOCAL_PROFILE_ID, at: AI_EXPLORE_AT },
   aiOrigin: { chatId: CHAT_T_TESTS, messageIndex: CHAT_T_TESTS_READY_INDEX },
   testId,
   ...p,

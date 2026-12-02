@@ -10,7 +10,9 @@ type ID = string;
 interface AiProvider { id: ID; kind: 'openai'|'anthropic'|'gemini'|'deepseek'|'kimi'|'siraya'|'openai_compatible'|'aws_bedrock';
   label: string; defaultModel: string; baseUrl?: string; region?: string; hasSecret: boolean } // secrets never exposed to UI
 interface CostSaving { enabled: boolean; typeSafeModel: string; reasoning: 'none'|'low'|'medium'|'high'; hasKey: boolean } // Browser Use + Jev
+interface Profile { id: ID; name: string }   // D118: the person using QAI on this computer
 interface GlobalSettings { providers: AiProvider[]; costSaving: CostSaving; theme: 'system'|'light'|'dark'; developerMode: boolean;
+  profile: Profile;   // D118
   setupSkipped?: boolean }   // D113: Welcome › Skip for now (QAI without an AI provider)
 
 interface Project { id: ID; name: string; createdAt: string; defaultModel: string;
@@ -102,6 +104,7 @@ interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mod
   evidence?: { name: string; type: string; size: number; data?: string }[] }
 // BR-ACTION-01 (D99): proof is a file, a link, or both. proofFile is written when saved; absent on older overrides → "Not stored".
 // proofFile.data: the file as a data URL (an image scaled down); absent when too large for the prototype (the real product stores every file).
+// D118: every `by` on a record has an optional `byId` next to it (who); screens show that person's current name.
 interface ResultOverride { status: 'passed'|'failed'; reason: string;
   proofName?: string; proofFile?: { type: string; size: number; data?: string }; proofLink?: string; by: string; at: string }
 interface ResultStep { index: number; text: string; status: Status; durationMs: number; screenshotId?: ID;

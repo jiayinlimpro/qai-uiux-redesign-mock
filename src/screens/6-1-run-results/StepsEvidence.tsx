@@ -13,6 +13,7 @@ import { browserLabels, reasonLabels, statusLabels } from '@/lib/labels';
 import { browserEvidence, browserNotRunNote, dataRowsBreakdown, defaultExpandedStep, failureHeadline, isOverruled, latestOverride, leadBrowser, reasonGuidance, visualMark } from '@/lib/resultRules';
 import { rowsPassed } from '@/lib/suiteRules';
 import { cn } from '@/lib/utils';
+import { useNameOf } from '@/app/people';
 
 const NOT_RECORDED = 'Not recorded';
 const stepDuration = (ms: number) => (ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : formatDuration(ms));
@@ -58,6 +59,7 @@ export function StepsEvidence({
   // status shown; once a person's override changed the status it is muted and the recommendation (already acted on) goes.
   const overruled = isOverruled(result);
   const override = latestOverride(result);
+  const nameOf = useNameOf();
   const guidance = reason && !overruled;
   const tone = overruled ? 'muted' : failed ? 'failed' : 'cc';
   const rows = result.dataRows ? dataRowsBreakdown(result.dataRows, test?.testData) : null;
@@ -92,7 +94,7 @@ export function StepsEvidence({
             </span>{' '}
             <span className="text-text-muted">
               {override
-                ? `The result is ${statusLabels[result.status]} because ${override.by} overrode it.`
+                ? `The result is ${statusLabels[result.status]} because ${nameOf(override.by, override.byId)} overrode it.`
                 : `The result is ${statusLabels[result.status]} because ${browserLabels[lead]} ${result.status === 'failed' ? 'failed' : result.status === 'couldnt_complete' ? "couldn't complete" : statusLabels[result.status].toLowerCase()}.`}
             </span>
           </span>

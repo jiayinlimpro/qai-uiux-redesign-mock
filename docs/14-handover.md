@@ -109,6 +109,7 @@ return value were decided by the prototype and need the backend's agreement.
 | `setRunSpeedForTests(ms)` | | Test only | |
 | **Results actions** | | | |
 | `overrideResult(resultId, input)` | `Result` | Stable | Appends to `overrides[]`; newest applies (D62). D99: proof is `proofName` + `proofFile` (type, size, data URL) and/or `proofLink`. **Mock:** the file lives in browser storage (images scaled, other files ≤ 300 KB); the real product uploads it to file storage and keeps a reference. |
+| `saveProfile({ name })` | `GlobalSettings` | Stable | D118: your name; records store `byId`, screens show the current name (`nameOfFrom`). |
 | `markKnownIssue(resultIds, input)` · `removeKnownIssue(resultIds)` | `Result[]` | Stable | D116: the mark lives on results; who and when, with history; carried to the test's next failure by the engine (`carriedKnownIssue`). |
 | `startManualRun(options)` · `saveManualResult(runId, testId, input)` · `finishManualRun(runId)` | `Run` / `Result` / `Run` | Stable | D113 manual runs: no engine; results replaceable until Finish, frozen after. |
 | `buildBugReport(resultId, { visualStepIndex? })` | `BugReport` | **Shape to confirm** | Editable fields; `formatBugReport` in `lib/resultRules.ts` makes the text (D60). |
