@@ -221,10 +221,10 @@ function ResultRowItem({ row, checked, onToggle, selected, href, onRerun }: { ro
           <span className={cn('truncate font-medium', selected && 'font-semibold text-accent-soft-text')}>{row.title}</span>
           {row.deleted && <span className="shrink-0 text-label font-normal text-text-muted">(deleted)</span>}
           {row.worthALook && (
-            <span className="shrink-0" title={`Worth a look: ${row.worthALook}`}>
-              <Chip tone="info" className="h-[18px] px-1.5 text-[11px]">
-                Worth a look
-              </Chip>
+            // BR-WORTH: a small mark in the list (the same sparkle as the filter); the reason is in the detail.
+            <span className="shrink-0 text-accent" title={`Worth a look: ${row.worthALook}`}>
+              <Sparkles aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">Worth a look</span>
             </span>
           )}
           {row.knownIssue && (

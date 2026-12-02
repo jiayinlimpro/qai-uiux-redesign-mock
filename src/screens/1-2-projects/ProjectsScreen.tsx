@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, Outlet } from 'react-router-dom';
-import { ArrowRight, CircleCheck, Download, Ellipsis, FolderKanban, Plus, Upload } from 'lucide-react';
+import { ArrowRight, CircleCheck, Ellipsis, FolderKanban, Plus, Upload } from 'lucide-react';
 import { importProject, InvalidFileError, ProjectExistsError, type ExistingProjectChoice } from '@/data/api';
 import { copyName } from '@/lib/projectRules';
 import { ImportExistingDialog } from './ImportExistingDialog';
@@ -216,9 +216,6 @@ function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRo
       </Td>
       <Td className="whitespace-nowrap text-right">
         <div className="inline-flex gap-1.5">
-          <Button size="xs" icon={Download} onClick={onExport}>
-            Export<span className="sr-only"> {project.name}</span>
-          </Button>
           <Link to={to.overview(project.id)} className={buttonClasses({ size: 'xs' })}>
             Open<span className="sr-only"> {project.name}</span>
             <ArrowRight aria-hidden="true" />
@@ -230,6 +227,7 @@ function ProjectTableRow({ row, onExport, onRename, onDelete }: { row: ProjectRo
             label={<Ellipsis aria-hidden="true" />}
             accessibleLabel={`More actions for ${project.name}`}
             items={[
+              { label: 'Export', onSelect: onExport },
               { label: 'Rename', onSelect: onRename },
               { label: 'Delete', onSelect: onDelete, danger: true },
             ]}

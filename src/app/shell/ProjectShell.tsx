@@ -66,7 +66,7 @@ export function ProjectShell() {
       {/* D74: the menu button and brand stay in one spot whether the sidebar is full or a rail. */}
       <Masthead collapsed={collapsed} menu={<SidebarToggle collapsed={collapsed} onToggle={toggleCollapsed} />} lead={<BrandLink />}>
         <Breadcrumb items={crumbs} />
-        <Link to={to.explore(projectId)} state={{ from: pathname }} className={buttonClasses({ variant: 'primary', className: 'ml-auto shrink-0' })}>
+        <Link to={to.explore(projectId)} state={{ from: pathname }} className={buttonClasses({ variant: 'soft', className: 'ml-auto shrink-0' })}>
           <AiExploreIcon aria-hidden="true" className="h-4 w-4" />
           AI explore
         </Link>

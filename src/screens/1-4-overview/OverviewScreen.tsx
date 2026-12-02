@@ -111,7 +111,6 @@ export function OverviewScreen() {
     <div className="flex flex-col gap-5 p-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1.5">
-          <p className="text-label font-normal text-text-muted">Project</p>
           <h1 className="text-h1">{project.name}</h1>
           <ul aria-label="Project details" className="flex flex-wrap gap-x-5 gap-y-1 text-text-muted">
             <li className="inline-flex items-center gap-1.5">

@@ -26,12 +26,12 @@ Table: Role · Platform · Environment · Username · Password (masked, reveal o
 **Layout** Single scrolling page with anchor chips: Documents · Skills.
 
 ### Documents
-Table: Name · Type (FRS, User stories, Other) · Applies to (Project-wide / Suite: X / Test: Y) · Uploaded · actions Replace · Edit scope · Delete. "Upload".
+Table: Name · Type (FRS, User stories, Other) · Applies to (Project-wide / Suite: X / Test: Y) · Uploaded · actions Edit scope · ⋯ (Replace…, Delete; D121). "Upload".
 - **Upload** (D39): accepted files .pdf .docx .md .txt .xlsx .csv .json .png .jpg; limits 20 MB for pdf/docx/xlsx, 2 MB for text files (md, txt, csv, json). Anything else is refused with the reason. The dialog asks Name · **Type (required, no default)** · Applies to. Reason: an FRS is treated as authoritative (BR-REASON-05).
 - **Replace** applies the same file rules and keeps type and scope. **Delete** asks for confirmation and unlinks the document from tests.
 
 ### Skills
-Table: Name · Kind (Instructions / Codebase / Reference) · Applies to · Used by (Runs, AI explore) · Edit scope · Delete. "Load skill".
+Table: Name · Kind (Instructions / Codebase / Reference) · Applies to · Used by (Runs, AI explore) · Edit scope · ⋯ (Delete; D121). "Load skill".
 - **Load skill**: choose a file or a folder. Kind follows what was loaded (legacy rule): a .md/.txt/.pdf/.docx file → Instructions; a folder → Codebase; any other single file → Reference. New skills are used by both Runs and AI explore (changeable).
 - Folder loads skip dependency/build folders (node_modules, .git, dist, build, out, .next, coverage, vendor, __pycache__, venv/.venv, target, bin, obj), binaries and logs, and files that may contain secrets (.env*, *.pem, *.key, *.p12, *.pfx, *.keystore, id_rsa, id_ed25519) (legacy rule kept). The dialog shows "N files to load · M files skipped" and an expandable **list of what was skipped** with the reason (a skipped folder once, other files by path). Limit after skipping: 5000 files / 100 MB.
 - **Edit scope** also changes Used by. **Delete** asks for confirmation (D40).

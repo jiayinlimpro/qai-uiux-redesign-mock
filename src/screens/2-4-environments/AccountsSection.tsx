@@ -57,7 +57,7 @@ export function AccountsSection({ accounts, onChanged }: { accounts: Account[]; 
                 <Td>{a.username}</Td>
                 <Td>{a.hasPassword ? <PasswordCell account={a} label={`${a.role}, ${platformName(project, a.platformId)}, ${envName(project, a.environmentId)}`} /> : <span className="text-text-muted">Not set</span>}</Td>
                 <Td className="text-right">
-                  <Button icon={Pencil} size="sm" onClick={() => setEditing(a)}>
+                  <Button icon={Pencil} size="xs" onClick={() => setEditing(a)}>
                     Edit<span className="sr-only"> account {a.role}</span>
                   </Button>
                 </Td>

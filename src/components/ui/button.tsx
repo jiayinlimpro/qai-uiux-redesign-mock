@@ -2,8 +2,8 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** inverse: on an inverse surface (the floating bulk bar). */
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'inverse';
+/** inverse: on an inverse surface (the floating bulk bar). soft: a shortcut present on every screen (masthead AI explore), quieter than the page's primary. */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'inverse' | 'soft';
 /** xs 28 px: actions inside list rows and tables · sm 32 px: toolbars, list headers, bulk bar · md 36 px: page and dialog actions. */
 export type ButtonSize = 'xs' | 'sm' | 'md';
 
@@ -18,6 +18,7 @@ const variants: Record<ButtonVariant, string> = {
   ghost: 'text-text hover:bg-hover',
   danger: 'border border-failed-border bg-surface text-failed-text shadow-lift hover:bg-failed-fill',
   inverse: 'text-inverse-text hover:bg-inverse-hover',
+  soft: 'bg-accent-soft text-accent-soft-text ring-1 ring-inset ring-transparent hover:ring-accent',
 };
 
 const sizes: Record<ButtonSize, string> = {

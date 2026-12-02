@@ -167,7 +167,7 @@ export function RunsScreen() {
                           Resume<span className="sr-only"> run #{run.number}</span>
                         </Button>
                       ) : (
-                        <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
+                        <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs', variant: 'ghost' })}>
                           Open<span className="sr-only"> run #{run.number}</span>
                           <ArrowRight aria-hidden="true" />
                         </Link>
