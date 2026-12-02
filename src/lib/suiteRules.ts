@@ -163,7 +163,8 @@ export function changeEffect(before: TestCase, after: TestCase): ChangeEffect {
   };
   if (!same(row1(before), row1(after))) resetBecause.push('the recorded row');
 
-  const otherRows = (t: TestCase) => withoutUse((t.testData?.rows ?? []).filter((r) => r.index !== 1));
+  // BR-VERSION-01 (D130): any other row change, and row 1's note, is a new version without a script reset.
+  const otherRows = (t: TestCase) => withoutUse(t.testData?.rows ?? []);
   const versionOnly =
     !same(before.title, after.title) ||
     !same(before.description, after.description) ||

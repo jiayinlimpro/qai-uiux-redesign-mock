@@ -23,7 +23,8 @@ export function countRunStatuses(runTestIds: ID[], results: Pick<Result, 'testId
   return counts;
 }
 
-// BR-STATUS-01: a test's latest status is the status of its result in the highest-numbered run.
+// BR-STATUS-01: a test's latest status is the status of its result in the newest run (on one computer run numbers
+// follow start order).
 // A test that has never run is Not run, never blank.
 export function latestStatus(results: { status: Status; runNumber: number }[]): Status {
   let latest: { status: Status; runNumber: number } | undefined;

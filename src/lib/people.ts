@@ -15,6 +15,6 @@ export function nameOfFrom(people: Pick<Profile, 'id' | 'name'>[]): NameOf {
 export function validateProfileName(name: string): string | undefined {
   const t = name.trim();
   if (!t) return 'Enter your name.';
-  if (t.length > 60) return 'Keep it under 60 characters.';
+  if (t.length > 60) return 'Use 60 characters or fewer.';
   return undefined;
 }

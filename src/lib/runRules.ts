@@ -27,6 +27,20 @@ export function knowledgeForRun<K extends Pick<KnowledgeItem, 'id' | 'kind' | 's
 }
 
 /**
+ * BR-DATA-06 (D130): the FRS Suggest rows uses: the most specific one that applies to the test: linked to it, scoped to it,
+ * to its suite, then project-wide.
+ */
+export function frsForTest<K extends Pick<KnowledgeItem, 'id' | 'scope' | 'docType'>>(test: Pick<TestCase, 'id' | 'suiteId' | 'linkedKnowledge'>, knowledge: K[]): K | undefined {
+  const frs = knowledge.filter((k) => k.docType === 'frs');
+  return (
+    frs.find((k) => test.linkedKnowledge.includes(k.id)) ??
+    frs.find((k) => k.scope.kind === 'test' && k.scope.testId === test.id) ??
+    frs.find((k) => k.scope.kind === 'suite' && k.scope.suiteId === test.suiteId) ??
+    frs.find((k) => k.scope.kind === 'project')
+  );
+}
+
+/**
  * BR-ENV-04: a run stores a snapshot of its environment (name + every platform's URL in it) when it starts,
  * so history shows what was used even after the environment is renamed or deleted, or a URL changes.
  */

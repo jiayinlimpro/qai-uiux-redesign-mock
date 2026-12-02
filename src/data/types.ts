@@ -134,7 +134,7 @@ export interface ResultStep { index: number; text: string; status: Status; durat
     changedRegions?: { x: number; y: number; w: number; h: number }[];   // where they changed (share of the screenshot, 0–1); absent → placeholder outlines (D64)
     ignoredAreas?: number;              // drawn ignore areas on this step left out of this comparison, written when compared (D89)
     dismissed?: { by: string; byId?: ID; at: string };     // "Looks fine" in Visual compare: kept, not counted as a flag (D59)
-    reopened?: { by: string; byId?: ID; at: string } };    // its Undo, with who and when (D99); the newer of the two applies when results merge
+    reopened?: { by: string; byId?: ID; at: string } };    // its Undo, with who and when (D99, D130); both kept, the newer of the two applies (also when results merge)
   notCompared?: NotComparedReason }     // a step with a screenshot and no `visual`: why it was not compared, written when the result
                                         // is created (D88); absent on older results → "reason not recorded"
 

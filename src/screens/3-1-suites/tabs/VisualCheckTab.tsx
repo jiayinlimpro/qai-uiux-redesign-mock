@@ -184,7 +184,7 @@ export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest 
 
       <section className="rounded-card border border-border bg-surface p-4">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-semibold">Ignored areas</h3>
+          <h3 className="font-semibold">Ignore areas</h3>
           <Button size="sm" icon={Plus} onClick={() => setAdding(true)}>
             Add area
           </Button>
@@ -204,7 +204,7 @@ export function VisualCheckTab({ test, save }: { test: TestCase; save: SaveTest 
                 )}
                 <button
                   type="button"
-                  aria-label={`Remove ignored area ${a.label}`}
+                  aria-label={`Remove ignore area ${a.label}`}
                   className="ml-1 rounded-pill hover:text-text"
                   onClick={() =>
                     void apply((t) => ({ ...t, visual: { ...t.visual, ignoreAreas: t.visual.ignoreAreas.filter((x) => x.id !== a.id) } }), `Removed ${a.label}.`)
@@ -269,7 +269,7 @@ function AddAreaDialog({ steps, onClose, onAdd }: { steps: string[]; onClose: ()
   const [label, setLabel] = useState('');
   return (
     <Dialog
-      title="Add ignored area"
+      title="Add ignore area"
       size="sm"
       onClose={onClose}
       onSubmit={() => label.trim() && onAdd(step, label.trim())}

@@ -2,7 +2,7 @@
  * Run results rules (screens/07-results.md, 6.1–6.4): rows, sorting, filters, reason guidance, version line,
  * override, visual flags, bug report. Pure functions; the rule ID is in each comment.
  */
-import type { Platform, Browser, CcReason, FailReason, ID, Mode, NotComparedReason, Result, ResultOverride, ResultStep, Run, Status, Suite, TestCase, TestData } from '@/data/types';
+import type { Platform, Browser, CcReason, FailReason, ID, Mode, NotComparedReason, Result, ResultOverride, ResultStep, Run, Status, Suite, TestCase, TestData, Viewport } from '@/data/types';
 import { browserLabels, browserShortLabels, modeLabels, reasonLabels } from './labels';
 import { compareTestIds } from './suiteRules';
 import { formatDate, plural } from './format';
@@ -77,24 +77,29 @@ export function knownIssueChangedAt(r: Pick<Result, 'knownIssue' | 'knownIssueHi
   return [last, mark].filter(Boolean).sort().pop();
 }
 
+type ReplayRun = Pick<Run, 'id' | 'startedAt' | 'number' | 'environmentId'> & { viewport?: Viewport };
 /**
  * BR-VISUAL-02 (D126): the replay a script replay is compared with: the latest earlier script replay of the same test in
- * the same environment, ordered by run start (as BR-STATUS-06), by anyone whose runs are on this computer, and recorded
- * since the current script (`scriptFromRunId`). `usable` leaves out replays whose screenshots can't be had here.
+ * the same environment, browser and viewport, ordered by run start (as BR-STATUS-06), by anyone whose runs are on this
+ * computer, and recorded since the current script (`scriptFromRunId`). `browser`: the browser whose screenshots are
+ * compared (the earlier replay must have run on it); `usable` leaves out replays whose screenshots can't be had here.
  */
-export function previousReplayOf<R extends Pick<Result, 'testId' | 'runId' | 'status' | 'mode'>>(
+export function previousReplayOf<R extends Pick<Result, 'testId' | 'runId' | 'status' | 'mode'> & { perBrowser?: Result['perBrowser'] }>(
   results: R[],
-  runs: Pick<Run, 'id' | 'startedAt' | 'number' | 'environmentId'>[],
+  runs: ReplayRun[],
   testId: ID,
-  run: Pick<Run, 'id' | 'startedAt' | 'number' | 'environmentId'>,
+  run: ReplayRun,
   scriptFromRunId?: ID,
   usable: (r: R) => boolean = () => true,
+  browser?: Browser,
 ): R | undefined {
   const byId = new Map(runs.map((r) => [r.id, r]));
   const from = scriptFromRunId ? byId.get(scriptFromRunId)?.startedAt : undefined;
+  const sameViewport = (rr: ReplayRun) => !run.viewport || !rr.viewport || (rr.viewport.width === run.viewport.width && rr.viewport.height === run.viewport.height);
+  const ranOn = (r: R) => !browser || !r.perBrowser || r.perBrowser.some((b) => b.browser === browser && b.status !== 'not_run');
   const candidates = results.filter((r) => {
     const rr = byId.get(r.runId);
-    return r.mode === 'script' && rr?.environmentId === run.environmentId && (!from || rr.startedAt >= from) && usable(r);
+    return r.mode === 'script' && rr?.environmentId === run.environmentId && sameViewport(rr) && ranOn(r) && (!from || rr.startedAt >= from) && usable(r);
   });
   return latestResultBefore(candidates, runs, testId, run);
 }
@@ -396,8 +401,9 @@ export function newerResultThan<R extends Pick<Result, 'id' | 'testId'>>(result:
 
 // ---------- result decisions (BR-SYNC-19, D99) ----------
 const overrideKey = (o: Pick<ResultOverride, 'by' | 'at'>) => `${o.at}|${o.by}`;
-/** When a step's visual decision was made: Looks fine or its Undo ('' when none). */
-const visualDecidedAt = (v: ResultStep['visual']) => v?.dismissed?.at ?? v?.reopened?.at ?? '';
+const newerDecision = (a: VisualDecision | undefined, b: VisualDecision | undefined) => (!a ? b : !b ? a : b.at > a.at ? b : a);
+/** When a step's latest visual decision was made: Looks fine or its Undo ('' when none). */
+const visualDecidedAt = (v: ResultStep['visual']) => newerDecision(v?.dismissed, v?.reopened)?.at ?? '';
 
 /**
  * BR-SYNC-19: every result decision on a result, as keys: each override, and each step's Looks fine or Undo (per browser
@@ -409,7 +415,7 @@ export function decisionKeys(r: Result): string[] {
   const add = (label: string, steps: ResultStep[] | undefined) => {
     for (const s of steps ?? []) {
       const at = visualDecidedAt(s.visual);
-      if (at) keys.push(`visual|${label}|${s.index}|${s.visual!.dismissed ? 'fine' : 'back'}|${at}`);
+      if (at) keys.push(`visual|${label}|${s.index}|${looksFineOf(s.visual) ? 'fine' : 'back'}|${at}`);
     }
   };
   add('lead', r.steps);
@@ -447,14 +453,16 @@ export function decisionDiff(mine: string[], theirs: string[]): { toSend: number
   return { toSend, toGet };
 }
 
-/** Each step takes the other copy's visual decision when it is newer (BR-SYNC-19). */
+/** Each step keeps the newer Looks fine and the newer Undo of the two copies (BR-SYNC-19, D130); the newer of those applies. */
 function mergeVisual(steps: ResultStep[], other: ResultStep[] | undefined): ResultStep[] {
   if (!other) return steps;
   return steps.map((s) => {
     const o = other.find((x) => x.index === s.index);
-    if (!s.visual || !o?.visual || visualDecidedAt(o.visual) <= visualDecidedAt(s.visual)) return s;
+    if (!s.visual || !o?.visual) return s;
+    const dismissed = newerDecision(s.visual.dismissed, o.visual.dismissed);
+    const reopened = newerDecision(s.visual.reopened, o.visual.reopened);
     const { dismissed: _d, reopened: _r, ...visual } = s.visual;
-    return { ...s, visual: { ...visual, ...(o.visual.dismissed ? { dismissed: o.visual.dismissed } : {}), ...(o.visual.reopened ? { reopened: o.visual.reopened } : {}) } };
+    return { ...s, visual: { ...visual, ...(dismissed ? { dismissed } : {}), ...(reopened ? { reopened } : {}) } };
   });
 }
 
@@ -556,9 +564,18 @@ export function latestByBrowser<R extends Pick<Result, 'perBrowser'>>(history: R
 }
 
 // ---------- visual flags (BR-VISUAL-03, D59) ----------
+type VisualDecision = { by: string; byId?: ID; at: string };
+/**
+ * BR-VISUAL-03 (D59, D130): the Looks fine that applies to a step, if any. Looks fine and its Undo are both kept with who
+ * and when (CLAUDE.md rule 10); the newer of the two applies.
+ */
+export function looksFineOf(v: ResultStep['visual']): VisualDecision | undefined {
+  if (!v?.dismissed) return undefined;
+  return !v.reopened || v.reopened.at < v.dismissed.at ? v.dismissed : undefined;
+}
 /** Changed areas still flagged: steps with a comparison, changes, and no "Looks fine". */
 export function visualFlagCount(steps: Pick<ResultStep, 'visual'>[]): number {
-  return steps.reduce((n, s) => n + (s.visual && !s.visual.dismissed ? s.visual.changedAreas : 0), 0);
+  return steps.reduce((n, s) => n + (s.visual && !looksFineOf(s.visual) ? s.visual.changedAreas : 0), 0);
 }
 
 /** Steps that have a comparison with a previous run (Previous step / Next step in 6.2 move between these). */
@@ -604,7 +621,7 @@ export type VisualMark = { kind: 'changed'; areas: number } | { kind: 'looks_fin
 export function visualMark(step: Pick<ResultStep, 'visual'>): VisualMark {
   const v = step.visual;
   if (!v?.previousScreenshotId || v.changedAreas === 0) return null;
-  return v.dismissed ? { kind: 'looks_fine' } : { kind: 'changed', areas: v.changedAreas };
+  return looksFineOf(v) ? { kind: 'looks_fine' } : { kind: 'changed', areas: v.changedAreas };
 }
 
 /**
@@ -617,12 +634,13 @@ export function visualResultText(step: Pick<ResultStep, 'visual' | 'screenshotId
   const v = step.visual;
   if (!step.screenshotId) return { text: 'Not run', tone: 'neutral' };
   if (!v?.previousScreenshotId) return { text: 'No previous run', tone: 'neutral' };
-  if (v.changedAreas > 0) return v.dismissed ? { text: `Looks fine · ${nameOf(v.dismissed.by, v.dismissed.byId)} · ${formatDate(v.dismissed.at)}`, tone: 'passed' } : { text: `${plural(v.changedAreas, 'area')} changed`, tone: 'cc' };
+  const fine = looksFineOf(v);
+  if (v.changedAreas > 0) return fine ? { text: `Looks fine · ${nameOf(fine.by, fine.byId)} · ${formatDate(fine.at)}`, tone: 'passed' } : { text: `${plural(v.changedAreas, 'area')} changed`, tone: 'cc' };
   return { text: v.ignoredAreas ? `No change · ${plural(v.ignoredAreas, 'area')} ignored` : 'No change', tone: 'passed' };
 }
 
 /**
- * "Looks fine" (dismiss) or Undo: the decision is stored with who and when (CLAUDE.md rule 10; D99: Undo too, as
+ * "Looks fine" (dismiss) or Undo: the decision is stored with who and when (CLAUDE.md rule 10; D99, D130: Undo too, as
  * `reopened`). `browser` (D86): the browser whose step it is (default: the lead browser); its stored steps change, and
  * the result-level steps when it leads.
  */
@@ -630,8 +648,8 @@ export function setVisualDismissed(result: Result, stepIndex: number, looksFine:
   const mark = (steps: ResultStep[]) =>
     steps.map((s) => {
       if (s.index !== stepIndex || !s.visual) return s;
-      const { dismissed: _d, reopened: _r, ...visual } = s.visual;
-      return { ...s, visual: looksFine ? { ...visual, dismissed: who } : { ...visual, reopened: who } };
+      // Both decisions stay recorded; the newer applies (looksFineOf).
+      return { ...s, visual: looksFine ? { ...s.visual, dismissed: who } : { ...s.visual, reopened: who } };
     });
   const lead = leadBrowser(result.perBrowser);
   const which = browser ?? lead;

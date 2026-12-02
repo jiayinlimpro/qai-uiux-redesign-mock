@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D129 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
+Decisions D24–D130 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
 This is the short version of `12-decision-log.md`: one line per decision; the log has the reasons and rejected options.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
@@ -14,7 +14,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D29 | Changed | Proposal outcomes recorded after Add (superseded by D65) | BR-EXPLORE-05 · 3.4 |
 | D30 | Changed | Add approves each proposed test once, pending ones can be added later (superseded by D65) | BR-EXPLORE-05 · 3.4 |
 | D32 | Added | Global settings: toggles save at once, providers and keys with Save / Cancel; model list needs the key | BR-PROVIDER-01 · 2.3, 1.1 |
-| D33 | Added | Remove an AI provider (never the last); affected projects switch model | BR-PROVIDER-02/03 · 2.3 |
+| D33 | Added | Remove an AI provider (never the last; superseded by D120: the last can be removed); affected projects switch model | BR-PROVIDER-02/03 · 2.3 |
 | D34 | Added | Importing a project that already exists: Replace · Import as a copy · Cancel | BR-PROJECT-02 · 1.2 |
 | D35 | Added | Unique project names; an imported clash becomes "<name> (2)" | BR-PROJECT-01 · 1.2, 1.3, 2.2 |
 | D36 | Added | Runs keep a snapshot of their environment (name + app URLs) | BR-ENV-04 · 5.4, 6.1 |
@@ -76,7 +76,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D99 | Changed | Override proof is a file, a link, or both, and the file is kept; image proof opens next to what the AI saw; Overridden chip, override card (Decision next to AI verdict), muted "AI verdict" failure card; result decisions (override, Looks fine, Undo) sync and never conflict (BR-SYNC-19); teammates' results can be overridden; a newer result is noted, not used to drop the override | 05 BR-ACTION-01, BR-STATUS-05, BR-VISUAL-03, BR-SYNC-01/11/19 · 02 · 07 · 09 · 16 · screens 07 |
 | D100 | Changed | One override card format for every case: header, AI verdict line, reason, one proof row shape; evidence card always titled AI verdict, muted without recommendation once overridden; multi-browser note names the person | 05 BR-ACTION-01, BR-STATUS-05 · screens 07 |
 | D105 | Changed | Run names with the person's run code in connected projects ("Run ST-12"); User.runCode, Run.runCode | 05 BR-SYNC-11 · 02 · 07 · 16 · screens 06 |
-| D109 | Changed | Failing results record the test's Known issue mark when created (Result.knownIssue) | 05 BR-STATUS-06 · 02 · 07 · screens 07 |
+| D109 | Changed | Failing results record the test's Known issue mark when created (Result.knownIssue; superseded by D116: the mark lives on results only) | 05 BR-STATUS-06 · 02 · 07 · screens 07 |
 | D103 | Changed | Account passwords never sync; entered once per computer; pre-flight warns when missing | 16 · 05 BR-SYNC-01/15/17, BR-RUN-09 · 07 · 09 |
 | D104 | Changed | Project settings split: visual comparison and AI limits shared; model, headless, parallel, workers, extension path local | 05 BR-SYNC-01 · 16 · 07 · 09 · screens 02 |
 | D106 | Changed | Project roles Admin · Editor (was QA) · Tester (no library changes, locked on the desktop) · Viewer; scenario 12 | 16 · 05 BR-SYNC-15 · 02 · 07 · 09 |
@@ -86,7 +86,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D110 | Changed | Create a cloud project from a local one on the desktop (workspace setting); Invite teammates opens QAI Cloud › Members | 16 · 05 BR-SYNC-15/17 |
 | D102 | Changed | Each test case syncs as its own item; suites travel as name and prefix; no false conflicts within a suite | 16 · 05 BR-SYNC-01/02/08/13 · 07 |
 | D111 | Changed | Dashboard tiles: Not tested in 14 days; Tests run in the last 7 days counts each test once | 16 · 05 BR-DASH-04/07 · 02 |
-| D112 | Changed | Known issue shows only from the mark saved on a result; marking from Run results saves it on the selected failing results; passes never labelled; a saved mark syncs as a result decision | 05 BR-STATUS-06, BR-ACTION-02, BR-SYNC-19 · 02 · 07 · 16 · screens 07 |
+| D112 | Changed | Known issue shows only from the mark saved on a result; marking from Run results saves it on the selected failing results; passes never labelled; a saved mark syncs as a result decision (refined by D116) | 05 BR-STATUS-06, BR-ACTION-02, BR-SYNC-19 · 02 · 07 · 16 · screens 07 |
 | D113 | Changed | Manual testing: Test manually in the run dialog, 5.5 Manual testing screen, Manual results with the Tester's verdict; QAI usable without an AI provider | 05 BR-MANUAL, BR-REASON-03, BR-RUN-01 · 02 · 03 · 07 · 09 · screens 01, 06, 07 |
 | D114 | Changed | Sync review: tick boxes on You'll send to keep unfinished changes on this computer; dependent items move together; Tester can get changes; ↑ / ↓ next to the words | 16 · 05 BR-SYNC-22, BR-SYNC-06 |
 | D115 | Changed | Cross-check fixes: teammates' runs (finished only, read-only), manual re-saves, held scripts and removals, Tester Keep mine and screens, Known issue on passes; docs brought up to date | 16 · 05 BR-SYNC-01/07/11/22, BR-STATUS-06, BR-DASH-01 · 02 · 03 · 07 · 09 · screens 01, 07 |
@@ -104,6 +104,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D127 | Added | Passwords never written into scripts, results, bug reports or synced data (a reference to the account instead); AI sees a placeholder | 05 BR-SECRET · 14 |
 | D128 | Added | QAI Cloud › Audit log for Workspace admins: people, roles, projects, settings, connections, syncs, sign-ins; filters and CSV | 05 BR-AUDIT · 02 · 07 · 14 · 16 |
 | D129 | Changed | Cross-check: only Admin or Editor connects; decisions never number a Sync; baseline screenshots count in the cache; badges reference; docs aligned | 05 BR-SYNC-05/17 · 02 · 03 · 07 · 14 · 16 · screens 02, 06, 07 |
+| D130 | Changed | Second cross-check: Undo of Looks fine kept next to it; comparison matches browser and viewport; Known issue skips deleted tests; row 1 note is a version; Suggest rows uses the most specific FRS; reset leaves no default model; provider Remove in the row menu; docs corrected | 05 BR-VISUAL-02/03, BR-DATA-06 · 02 · 07 · 10 · 14 · screens 01, 03, 04, 05, 07 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).

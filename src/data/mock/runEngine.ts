@@ -256,11 +256,13 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
     const stopAt = status === 'passed' ? a.steps.length + 1 : forced ? Math.min(a.step + 1, a.steps.length) : Math.min(failure?.stepIndex ?? a.steps.length, a.steps.length);
     // BR-VISUAL-01/02: script replays compare with the previous replay, when the project and the test have it on.
     const comparisonOn = db.projects.find((p) => p.id === run.projectId)?.settings.visualComparison ?? true;
-    const prevReplay = a.plan.mode === 'script' && comparisonOn && !test.visual.excluded ? previousReplay(db, test.id, run, test.script.fromRunId) : undefined;
+    const prevReplay = a.plan.mode === 'script' && comparisonOn && !test.visual.excluded ? previousReplay(db, test.id, run, test.script.fromRunId, comparedBrowser(a.plan.browsers)) : undefined;
     if (prevReplay) fetchBaseline(db, prevReplay);
     const notCompared = prevReplay
       ? undefined
-      : notComparedReason({ mode: a.plan.mode, dataRowsReplayed: test.script.state === 'recorded' && !run.forceAi, comparisonOn, excluded: test.visual.excluded, hasPrevious: a.plan.mode === 'script' && !!previousReplay(db, test.id, run, test.script.fromRunId) });
+      : notComparedReason({ mode: a.plan.mode, dataRowsReplayed: test.script.state === 'recorded' && !run.forceAi, comparisonOn, excluded: test.visual.excluded, hasPrevious: a.plan.mode === 'script' && !!previousReplay(db, test.id, run, test.script.fromRunId, comparedBrowser(a.plan.browsers)) });
+    // D130: the earlier replay's screenshots on the same browser (its own steps when it kept them, else the result's).
+    const prevSteps = (prevReplay && prevReplay.perBrowser.find((b) => b.browser === comparedBrowser(a.plan.browsers))?.steps) ?? prevReplay?.steps ?? [];
     // Evidence written when the result is created (D58): URL, actions with locators, AI thought, usage, knowledge, logs.
     const platformUrl = run.environment.platforms.find((x) => x.url)?.url ?? null;
     const urls = urlsFor(a.steps, startUrl(test, platformUrl));
@@ -280,7 +282,7 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
       if (ran && a.plan.mode !== 'script') step.aiThought = aiThoughtFor(step, a.steps.length); // a script replay has no AI
       if (ran && prevReplay) {
         const ignored = test.visual.ignoreAreas.filter((x) => x.stepIndex === index && x.rect).length; // D89: frozen with the comparison
-        step.visual = { previousScreenshotId: prevReplay.steps[i]?.screenshotId ?? `shot-prev-${index}`, changedAreas: 0, ...(ignored > 0 ? { ignoredAreas: ignored } : {}) };
+        step.visual = { previousScreenshotId: prevSteps[i]?.screenshotId ?? `shot-prev-${index}`, changedAreas: 0, ...(ignored > 0 ? { ignoredAreas: ignored } : {}) };
       }
       if (ran && !prevReplay && notCompared) step.notCompared = notCompared; // D88
       return step;
@@ -355,8 +357,10 @@ function finish(runId: ID, a: Active, forced?: 'not_run', note?: string): void {
 }
 
 /** BR-VISUAL-02/05: the previous replay of this test on the same environment, after its script was recorded. */
+/** D130: the browser whose screenshots are the result's own (Chrome when it ran, as the narration), compared with BR-VISUAL-02. */
+const comparedBrowser = (browsers: Browser[]): Browser | undefined => (browsers.includes('chrome') ? 'chrome' : browsers[0]);
 /** BR-VISUAL-02 (D126): the latest earlier script replay of this test in this environment, by run start. */
-function previousReplay(db: ReturnType<typeof getDb>, testId: ID, run: Run, scriptFromRunId?: ID): Result | undefined {
+function previousReplay(db: ReturnType<typeof getDb>, testId: ID, run: Run, scriptFromRunId?: ID, browser?: Browser): Result | undefined {
   // D126: a teammate's replay counts too. Its screenshots download when needed; offline, only replays whose screenshots
   // are already here (this computer's runs, teammates' runs opened before) can be compared with.
   const online = !cloudBlock(db, getWorld());
@@ -365,7 +369,7 @@ function previousReplay(db: ReturnType<typeof getDb>, testId: ID, run: Run, scri
     const rr = runOf.get(r.runId);
     return !rr?.pulledAt || Boolean(rr.screenshotsAt) || online;
   };
-  return previousReplayOf(db.results, db.runs, testId, run, scriptFromRunId, usable);
+  return previousReplayOf(db.results, db.runs, testId, run, scriptFromRunId, usable, browser);
 }
 /** D126: the replay compared with is a teammate's run whose screenshots aren't here yet: download them (quietly). */
 function fetchBaseline(db: ReturnType<typeof getDb>, replay: Result): void {

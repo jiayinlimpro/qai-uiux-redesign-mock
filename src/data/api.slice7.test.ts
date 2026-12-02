@@ -107,8 +107,7 @@ describe('dismissVisualFlag (D59)', () => {
     expect(r.steps[1]!.visual).toMatchObject({ changedAreas: 3, dismissed: { by: 'Sam Tan' } });
     expect(r.flags.visualChanges).toBeUndefined();
     const u = await api.dismissVisualFlag('res-12-nav-01', 2, false);
-    expect(u.steps[1]!.visual!.dismissed).toBeUndefined();
-    expect(u.steps[1]!.visual!.reopened).toMatchObject({ by: 'Sam Tan' });
+    expect(u.steps[1]!.visual).toMatchObject({ dismissed: { by: 'Sam Tan' }, reopened: { by: 'Sam Tan' } }); // both kept (D130)
     expect(u.flags.visualChanges).toBe(3);
   });
 });

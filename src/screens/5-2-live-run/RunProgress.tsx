@@ -13,7 +13,7 @@ export function RunProgress({ run, results, variant }: { run: Run; results: Pick
     variant === 'live'
       ? `Test ${Math.min(done + 1, total)} of ${total}`
       : `${done} of ${total} done`;
-  const parts = [`${c.passed} passed`, `${c.failed} failed`, ...(c.couldnt_complete ? [`${c.couldnt_complete} couldn't complete`] : []), ...(variant === 'paused' ? [`${total - done} not run`] : [])];
+  const parts = [`${c.passed} passed`, `${c.failed} failed`, ...(c.couldnt_complete ? [`${c.couldnt_complete} couldn't complete`] : []), ...(variant === 'paused' ? [`${c.not_run} not run`] : [])];
   return (
     <section aria-label="Progress" className="rounded-card border border-border bg-surface px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-3">

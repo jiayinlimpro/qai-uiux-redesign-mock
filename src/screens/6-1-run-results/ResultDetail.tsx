@@ -117,7 +117,7 @@ export function ResultDetail({
                 Override
               </Button>
             )}
-            {r && !all && canCarryKnownIssue(r.status) && (
+            {r && !all && test && canCarryKnownIssue(r.status) && (
               // D116: Known issue is marked on a failed or couldn't-complete result, here in Run results (shared triage).
               <Menu
                 label={<Ellipsis aria-hidden="true" />}

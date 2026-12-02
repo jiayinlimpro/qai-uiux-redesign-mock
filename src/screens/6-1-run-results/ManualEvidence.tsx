@@ -65,7 +65,7 @@ export function ManualEvidence({ result, run, test, onCopyBugReport }: { result:
             {"Tester's verdict"}: {statusLabels[result.aiVerdict.status]}
           </span>
           <span className="text-text-muted">
-            · {by} · {facts}
+            {overruled ? '· overridden ' : ''}· {by} · {facts}
           </span>
         </p>
       )}

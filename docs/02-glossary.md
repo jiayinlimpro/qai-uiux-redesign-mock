@@ -34,7 +34,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 | **Override** | A user's manual change of a result's status, with a mandatory reason and proof (a file, a link, or both, D99). The AI verdict is kept. | Shown as "Overridden" with an override card. |
 | **Result decision** | A person's decision on a result: an **Override** (only the person who ran it, D117), **Looks fine** (and its Undo) on a visual change, or a **Known issue** mark (both shared triage: anyone who runs tests, on any result, D116, D117). Stored with who and when; follows its result to every computer and QAI Cloud (BR-SYNC-19). | Never changes the evidence. To change a teammate's result, re-run the test. |
 | **Known issue** | A mark on a failed or couldn't-complete result: it fails for a known, reported reason (note, ticket). Marked in Run results; the next failures of the test keep it until a run passes. A test is a known issue while its latest result is (D116). | Still runs and is recorded; status unchanged. Not the same as *mute* (Allure TestOps: failures not counted), *flaky* (Cypress Cloud: passes and fails on the same code) or *mask* (visual tools; ours is **Ignore area**). |
-| **Visual comparison** | Project-level option: script replays compare screenshots at the end of each step with the **previous run** of the same test. Differences are **flagged, never failed**. | Per-test exclusion; ignore areas. |
+| **Visual comparison** | Project-level option: script replays compare screenshots at the end of each step with the **latest earlier replay** of the same test, environment, browser and viewport (D126). Differences are **flagged, never failed**. | Per-test exclusion; ignore areas. |
 | **Ignore area** | A region of a step's screenshot excluded from visual comparison (rotating banners, counters). | Per test. |
 | **AI explore** | The workspace where the user chats with the AI to explore a platform or plan from documents; the AI writes **AI cases**. | Chats belong to a project. |
 | **AI case** | A test case written by AI explore. Same fields as an imported test. Starts in **Ready for Suites**; becomes a normal library test when moved. | No approval in the chat, no Draft status (D65). |
@@ -64,9 +64,9 @@ never relies on colour alone: each status has its own icon shape (✓ circle, �
 
 | Label | Where | Means / appears when | Rule |
 |---|---|---|---|
-| Passed · Failed · Couldn't complete · Not run | Everywhere a result or test status shows | The four statuses. Couldn't complete = QAI could not finish (blocked, environment down, service problem), not a product failure | BR-STATUS-01 |
-| Product bug · Needs confirmation · Test data problem · Test case unclear | Failed results | Why it failed (one reason per failed result) | BR-REASON-01 |
-| Blocked · Environment down · QAI or AI service · AI couldn't finish | Couldn't-complete results | Why it couldn't complete | BR-REASON-02 |
+| Passed · Failed · Couldn't complete · Not run | Everywhere a result or test status shows | The four statuses. Couldn't complete = QAI could not reach a verdict (environment down, QAI or AI service problem), not a product failure; Blocked is a Failed reason | BR-STATUS-01 |
+| Product bug · Needs confirmation · Test data problem · Test case unclear · Blocked | Failed results | Why it failed (one reason per failed result); Blocked = something in the platform stopped the test (counts in the pass rate as a failure) | BR-REASON-01 |
+| Environment down · QAI or AI service · AI couldn't finish | Couldn't-complete results | Why it couldn't complete | BR-REASON-02 |
 | AI · Script · Data rows · Manual | Result rows, run dialog, history | How the test ran: an AI run, a script replay, a replay per data row, or a person testing by hand | Glossary Mode, D113 |
 | Overridden | Result rows, history, dashboard | A person changed the outcome (with reason and proof); the AI's verdict stays visible | BR-ACTION-01, D99 |
 | Not the latest result | Override card | A newer result of the test exists, so this override no longer sets the test's status | D100, screens/07 |
@@ -78,7 +78,7 @@ never relies on colour alone: each status has its own icon shape (✓ circle, �
 | Looks fine · <who> · <date> | Visual comparison | A person dismissed a visual change; the change is kept | BR-VISUAL-03, D117 |
 | <n> areas changed since the previous run · No change since the previous run | Visual comparison | Result of comparing with the previous replay (team-wide on QAI Cloud) | BR-VISUAL-02, D126 |
 | Not recorded | Any evidence slot | That piece of evidence wasn't written when the result was created | CLAUDE.md rule 10 |
-| v<n> · old version · Ran v1 · now v2 | Test detail, history, dashboard | The test's version; a result that ran on an older version than the test has now | BR-VERSION-01 |
+| v<n> · old version · Ran on test vN (current) · Ran on test vN (old) · now vM | Test detail, history, result detail | The test's version; a result that ran on an older version than the test has now | BR-VERSION-01/02 |
 | New | Suites tree | A test just moved in from Ready for Suites; cleared when opened (personal) | BR-TEST-04 |
 | Not checked · Checked · Needs fixing | AI explore, Ready for Suites, Suites | How far AI explore validated an AI case | Glossary Validation status |
 | Similar to <test> | Ready for Suites | The case may duplicate a library test | BR-EXPLORE-04 |

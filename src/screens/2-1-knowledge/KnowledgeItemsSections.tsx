@@ -61,7 +61,7 @@ export function DocumentsSection({ items, suites, tests, onChanged }: SectionPro
 
   async function replace(item: KnowledgeItem, file: File) {
     try {
-      await saveKnowledge({ ...item, name: file.name }, file);
+      await saveKnowledge(item, file); // keeps its name, type and scope; only the file changes (screens/03)
       done(`Replaced ${item.name} with ${file.name}.`);
     } catch (e) {
       setStatus({ tone: 'error', text: `Couldn't replace: ${errorText(e)}` });
@@ -91,7 +91,7 @@ export function DocumentsSection({ items, suites, tests, onChanged }: SectionPro
       <HiddenFileInput inputRef={uploadInput} accept={DOCUMENT_ACCEPT} onFiles={(files) => files[0] && accepted(files[0]) && setUploading(files[0])} />
       <HiddenFileInput inputRef={replaceInput} accept={DOCUMENT_ACCEPT} onFiles={(files) => replacing && files[0] && accepted(files[0]) && void replace(replacing, files[0])} />
       <p className="mb-3 text-label font-normal text-text-muted">
-        Accepted: .pdf, .docx, .xlsx (up to 20 MB), .md, .txt, .csv, .json (up to 2 MB), .png, .jpg.
+        Accepted: .pdf, .docx, .xlsx (up to 20 MB), .md, .txt, .csv, .json (up to 2 MB), .png, .jpg (up to 10 MB).
       </p>
       {docs.length === 0 ? (
         <SectionEmpty>No documents yet. Upload FRS, user stories or other documents the AI should read.</SectionEmpty>

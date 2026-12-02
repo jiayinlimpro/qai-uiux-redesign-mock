@@ -38,7 +38,7 @@ import { readImportFile, sampleImportFile } from './mock/importFile';
 import * as engine from './mock/runEngine';
 import type { EngineEvent, Narration } from './mock/runEngine';
 import { planTest, preflight, scopeLabel, type PreflightCheck, type TestPlan } from '@/lib/runPlan';
-import { snapshotEnvironment } from '@/lib/runRules';
+import { frsForTest, snapshotEnvironment } from '@/lib/runRules';
 export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
@@ -230,7 +230,7 @@ export async function saveProvider(input: ProviderInput, secrets: ProviderSecret
 }
 export interface ModelSwitch { projectId: ID; projectName: string; from: string; to: string }
 /**
- * Removes a provider (with its secrets). BR-PROVIDER-02: never the last one.
+ * Removes a provider (with its secrets). BR-PROVIDER-02 (D120): the last one can be removed too.
  * BR-PROVIDER-03: projects whose default model only that provider offered switch to the first remaining provider's
  * default model; the switches are returned so the UI can tell the user. Shape to confirm.
  */
@@ -393,6 +393,8 @@ export async function resetSettings(): Promise<GlobalSettings> {
     mutate((db) => {
       // D118: your profile stays (records point to it); a factory reset starts a new one.
       db.globalSettings = { ...structuredClone(DEFAULT_GLOBAL_SETTINGS), profile: db.globalSettings.profile ?? structuredClone(DEFAULT_GLOBAL_SETTINGS.profile) };
+      // BR-PROVIDER-03 (D120): with no provider every project has no default model; the first provider added sets it.
+      for (const p of db.projects) p.defaultModel = '';
       return db.globalSettings;
     }),
   );
@@ -950,7 +952,7 @@ export async function restoreTests(tests: TestCase[]): Promise<TestCase[]> {
     ),
   );
 }
-/** Latest result of every test in the project, by test id (BR-STATUS-01: highest run number). Tests never run are absent. Shape to confirm. */
+/** Latest result of every test in the project, by test id (BR-STATUS-01: the newest run; on one computer run numbers follow start order). Tests never run are absent. Shape to confirm. */
 export async function listLatestResults(projectId: ID): Promise<Record<ID, Result>> {
   return respond(() => latestResultsOf(getDb(), projectId));
 }
@@ -983,12 +985,7 @@ export async function suggestTestDataRows(testId: ID, techniques: Technique[], h
   const db = getDb();
   const test = find(db.tests, testId, 'Test');
   if (!test.testData) return { rows: [], basedOn: null };
-  const frs = db.knowledge.find(
-    (k) =>
-      k.projectId === test.projectId &&
-      k.docType === 'frs' &&
-      (test.linkedKnowledge.includes(k.id) || (k.scope.kind === 'suite' && k.scope.suiteId === test.suiteId) || (k.scope.kind === 'test' && k.scope.testId === test.id)),
-  );
+  const frs = frsForTest(test, db.knowledge.filter((k) => k.projectId === test.projectId));
   return structuredClone({ rows: suggestRows(test.testData, techniques, () => newId('row')), basedOn: frs?.name ?? (hint?.trim() ? 'your hint' : null) });
 }
 
@@ -1407,7 +1404,8 @@ export async function markKnownIssue(resultIds: ID[], input: KnownIssueInput): P
   const at = new Date().toISOString();
   const out = structuredClone(
     mutate((db) => {
-      const picked = new Set(resultIds);
+      // screens/07: results of deleted tests are left out.
+      const picked = new Set(resultIds.filter((id) => db.tests.some((t) => t.id === db.results.find((r) => r.id === id)?.testId)));
       db.results = db.results.map((r) => (picked.has(r.id) ? markResult(r, input, me().name, at, me().id) : r));
       return db.results.filter((r) => picked.has(r.id));
     }),

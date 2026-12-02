@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 type Step = 1 | 2 | 3;
 
 const choices: { value: ImportDuplicateChoice; label: string }[] = [
-  { value: 'update', label: 'Update them (new version, script reset if steps changed)' },
+  { value: 'update', label: 'Update them (new version; script reset if what it replays changed)' },
   { value: 'skip', label: 'Skip them' },
   { value: 'import_as_new', label: 'Import as new tests' },
 ];
@@ -206,7 +206,7 @@ export function ImportDialog() {
           </section>
           {check.duplicates.length > 0 && (
             <section aria-label="Existing tests" className="rounded-card border border-border p-4">
-              <Chip tone="cc">{plural(check.duplicates.length, 'row')} match existing tests by Test ID</Chip>
+              <Chip tone="cc">{plural(check.duplicates.length, 'test ID')} already in the library</Chip>
               <div className="mt-3">
                 <RadioGroup legend="For rows whose test ID already exists" hideLegend name="duplicates" value={choice} options={choices} onChange={setChoice} />
               </div>
@@ -253,7 +253,7 @@ export function ImportDialog() {
           {preview.skipped > 0 && <p className="text-text-muted">{plural(preview.skipped, 'row')} skipped.</p>}
           {choice === 'update' && preview.fieldsCleared > 0 && <p className="text-cc-text">{plural(preview.fieldsCleared, 'field')} will be cleared (empty cells in the file).</p>}
           {choice === 'update' && check && check.duplicates.length > 0 && (
-            <p className="text-label font-normal text-text-muted">Updated tests get a new version only when something changed; changed steps or expected results reset their script (BR-SCRIPT-02).</p>
+            <p className="text-label font-normal text-text-muted">Updated tests get a new version only when something changed; changed steps, preconditions, expected result or expected keywords reset their script.</p>
           )}
         </div>
       )}

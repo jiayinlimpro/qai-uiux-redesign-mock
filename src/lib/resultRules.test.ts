@@ -351,7 +351,8 @@ describe('visual flags (BR-VISUAL-03, D59)', () => {
     expect(dismissed.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, dismissed: { by: 'Sam Tan', at: 't' } });
     expect(dismissed.flags.visualChanges).toBeUndefined();
     const undone = setVisualDismissed(dismissed, 2, false, { by: 'Ali', at: 't2' });
-    expect(undone.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, reopened: { by: 'Ali', at: 't2' } });
+    // Rule 10 (D130): the Looks fine stays recorded; the newer Undo applies.
+    expect(undone.steps[1]!.visual).toEqual({ previousScreenshotId: 'p2', changedAreas: 3, dismissed: { by: 'Sam Tan', at: 't' }, reopened: { by: 'Ali', at: 't2' } });
     expect(undone.flags.visualChanges).toBe(3);
   });
 });
@@ -386,7 +387,8 @@ describe('result decisions follow their result (BR-SYNC-19, D99)', () => {
     const reopened = setVisualDismissed(merged, 2, false, { by: 'Sam Tan', at: '2026-11-29T08:00:00Z' });
     const again = mergeResultDecisions(merged, reopened);
     expect(again.steps[1]!.visual!.reopened).toEqual({ by: 'Sam Tan', at: '2026-11-29T08:00:00Z' });
-    expect(again.steps[1]!.visual!.dismissed).toBeUndefined();
+    expect(again.steps[1]!.visual!.dismissed).toEqual({ by: 'Ali', at: '2026-11-27T11:00:00Z' }); // kept (rule 10, D130)
+    expect(visualFlagCount(again.steps)).toBeGreaterThan(0); // the newer Undo applies
     expect(again.flags.visualChanges).toBe(1);
   });
   it('the same decisions on both copies: nothing to send or get', () => {
@@ -559,5 +561,13 @@ describe('BR-VISUAL-02 previousReplayOf (D126)', () => {
     expect(previousReplayOf(results, runs, 't', runs[3]!, 'a4')?.id).toBe('x4');
     expect(previousReplayOf(results, runs, 't', runs[3]!, undefined, (r) => r.runId !== 'a4')?.id).toBe('x1');
     expect(previousReplayOf([res('x1', 'r1')], runs, 't', runs[3]!, 'a4')).toBeUndefined();
+  });
+  it('needs the same browser and viewport (D130)', () => {
+    const vp = { width: 1920, height: 1080 };
+    const sized = runs.map((r) => ({ ...r, viewport: r.id === 'a4' ? { width: 1280, height: 720 } : vp }));
+    expect(previousReplayOf(results, sized, 't', sized[3]!)?.id).toBe('x1');
+    const firefoxOnly = [{ ...res('x1', 'r1'), perBrowser: [{ browser: 'firefox' as const, status: 'passed' as const }] }];
+    expect(previousReplayOf(firefoxOnly, runs, 't', runs[3]!, undefined, undefined, 'chrome')).toBeUndefined();
+    expect(previousReplayOf(firefoxOnly, runs, 't', runs[3]!, undefined, undefined, 'firefox')?.id).toBe('x1');
   });
 });
