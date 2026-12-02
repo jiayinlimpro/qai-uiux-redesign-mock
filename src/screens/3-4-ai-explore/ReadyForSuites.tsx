@@ -17,6 +17,7 @@ import { plural } from '@/lib/format';
 import { moveBlockerLabels, moveBlockers, trayCounts, VALIDATION_STATUSES, type ValidationStatus } from '@/lib/exploreRules';
 import { cn } from '@/lib/utils';
 import { useLibraryLock } from '@/components/LibraryLockedNote';
+import { useProject } from '@/app/projectContext';
 
 export const validationTone: Record<ValidationStatus, ChipTone> = { not_checked: 'neutral', checked: 'passed', needs_fixing: 'cc' };
 /** Validation status icons (D80): dashed circle = not checked yet, check = checked, wrench = needs fixing. */
@@ -43,6 +44,7 @@ export function ReadyForSuites({
   onChanged: () => void;
 }) {
   const [showDiscarded, setShowDiscarded] = useState(false);
+  const connected = Boolean(useProject().cloud);
   const lock = useLibraryLock();
   const data = useAsync(
     async () => {
@@ -155,7 +157,11 @@ export function ReadyForSuites({
             </span>
           </div>
         )}
-        <p className="text-text-muted">Test cases the AI wrote in this project’s chats. Move them into Suites (they arrive in Not in a suite, marked New), or discard them.</p>
+        <p className="text-text-muted">
+          Test cases the AI wrote in this project’s chats. Move them into Suites (they arrive in Not in a suite, marked New), or discard them.
+          {/* D125: chats and these cases stay on this computer; Suites is how they reach the team. */}
+          {connected && ' Chats and these cases stay on this computer; once in Suites, they reach your team with Sync.'}
+        </p>
 
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl

@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D124 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
+Decisions D24–D125 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 
@@ -98,6 +98,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D122 | Added | Updates: background download, Restart to update in Global settings › About QAI (never during an AI run); files carry a format number and a newer format is refused | 05 BR-UPDATE · 02 · 07 · 14 · screens 01 |
 | D123 | Added | Keeping data: nothing removed automatically; every run's screenshots stay on its computer; space shown in Global settings; retention parked with research | 05 BR-KEEP · 07 · 09 · 10 #16 · 14 · screens 01 |
 | D124 | Changed | Knowledge: images 10 MB; all size limits proposals for the engine developer to confirm; removing replaced files parked with research | 09 · 10 #25 · 14 · screens 03 |
+| D125 | Changed | AI explore chats and Ready for Suites stay on the computer (now and likely later); Ready for Suites says so in a connected project; sharing parked | 16 · 09 · screens 05 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).

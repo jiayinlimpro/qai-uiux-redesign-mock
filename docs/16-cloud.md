@@ -20,7 +20,8 @@ and BR-DASH (`05-business-rules.md`); terms are in the glossary.
   visual comparison, max AI steps per test, max actions per step; they change what results mean. **This computer only**:
   project name, default model (tied to each person's AI key), headless, parallel, workers (machine power), extension path.
   Project settings marks each section with a chip ("Shared with your team" / "This computer only") in a connected project.
-- What does not sync: AI explore chats, Ready for Suites, the New and Needs fixing badges (personal), the "this computer
+- What does not sync: AI explore chats, Ready for Suites (D125: they stay on the computer, now and most likely later; Ready for Suites says "Chats and
+  these cases stay on this computer; once in Suites, they reach your team with Sync."; a new computer gets them with Back up everything / Restore), the New and Needs fixing badges (personal), the "this computer
   only" settings, account passwords and AI provider keys. A teammate's run that hasn't finished stays off other desktops.
 - Not built: real backend, real authentication (D119 simulates the sign-in), hosting, locking, merging a local project with content into a
   cloud project that has content, ClickUp, downloading knowledge files from QAI Cloud (the prototype keeps no file

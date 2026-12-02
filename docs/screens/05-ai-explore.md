@@ -19,7 +19,7 @@
 
 ## 3.5 Ready for Suites (modal over AI explore)
 **Purpose** The project-level tray where every test case the AI produces waits until the tester moves it into Suites (D65). AI cases have the same fields as imported tests and behave like an import.
-**Layout** Large centre modal (70–80% of the screen), title "Ready for Suites", lists cases from **all chats** of the project.
+**Layout** Large centre modal (70–80% of the screen), title "Ready for Suites", lists cases from **all chats** of the project. D125: in a connected project the intro adds "Chats and these cases stay on this computer; once in Suites, they reach your team with Sync."
 - Top: status filter **All · Not checked · Checked · Needs fixing** (segmented control with counts and status icons: dashed circle · check · wrench, D80) · **Show discarded** (toggle: lists discarded cases instead, each with **Restore to tray**) · "Select all shown (n)".
 - Rows: checkbox · title · validation status chip · from chat (name, **Open in chat**) · warnings: a case without test steps shows a warning icon and "Missing: steps" (text, not colour or symbol alone) and cannot be moved · possible duplicate: "Similar to CNT-02" with inline **Keep both · Replace existing · Discard** (must be chosen before the case can move) · row action **Discard** (every case, BR-EXPLORE-09).
 - Expanding a row shows the fields (title, preconditions, steps, expected result, expected keywords, start page, browser preference). **Small fields are edited inline** (title, expected result, expected keywords, start page, browser preference); steps and preconditions are changed by asking in the chat (**Open in chat**). No dialogs open from this modal (**no nested modals**).
