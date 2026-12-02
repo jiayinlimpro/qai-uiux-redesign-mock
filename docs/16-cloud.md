@@ -177,6 +177,10 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   counts use the newest result across the team (BR-SYNC-10). Runs lists everyone's runs with Ran by (D98); a teammate's run
   arrives once it has finished.
 - **Linked knowledge** travels by id with the test, and the knowledge item itself syncs, so links stay links (D95).
+- **Visual comparison uses the team's latest replay** (D126, BR-VISUAL-02): the latest earlier replay of the same test,
+  environment, browser and viewport by anyone, ordered by run start. A teammate's replay downloads its screenshots quietly
+  before comparing (they then count in the 2 GB cache, D123); offline, the latest replay with screenshots on this computer is
+  used. Nothing on screen says whose run it was. Assumes the company tests on one kind of computer (14 § 4, #27).
 - **Skills sync like documents, codebase folders included** (D124): Load skill in a connected project says "This project syncs with QAI
   Cloud: the skill and its files go to your team with your next Sync, like documents." Developer note: a changed codebase sends only
   the files that changed; Get project from cloud downloads knowledge files with a progress bar (the AI needs them before a run).

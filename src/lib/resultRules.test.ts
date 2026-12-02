@@ -50,6 +50,7 @@ import {
   visualMark,
   visualResultText,
   withStatus,
+  previousReplayOf,
 } from './resultRules';
 
 const step = (index: number, status: ResultStep['status'], extra: Partial<ResultStep> = {}): ResultStep => ({ index, text: `Step ${index} text.`, status, durationMs: 1000, actions: [], ...extra });
@@ -539,5 +540,24 @@ describe('evidence per browser (D86)', () => {
     expect(r.actual).toBe('No menu in Safari');
     expect(r.screenshot?.screenshotId).toBe('w2');
     expect(r.earlierScreenshots.map((x) => x.screenshotId)).toEqual(['w1']);
+  });
+});
+
+describe('BR-VISUAL-02 previousReplayOf (D126)', () => {
+  const runs = [
+    { id: 'r1', number: 1, startedAt: '2026-11-01T09:00:00Z', environmentId: 'uat' },
+    { id: 'a4', number: 4, startedAt: '2026-11-03T09:00:00Z', environmentId: 'uat' }, // a teammate's run: its own numbers
+    { id: 'r2', number: 2, startedAt: '2026-11-02T09:00:00Z', environmentId: 'prod' },
+    { id: 'r3', number: 3, startedAt: '2026-11-04T09:00:00Z', environmentId: 'uat' },
+  ];
+  const res = (id: string, runId: string, mode: 'script' | 'ai' = 'script') => ({ id, runId, testId: 't', status: 'passed' as const, mode });
+  const results = [res('x1', 'r1'), res('x4', 'a4'), res('x2', 'r2'), res('ai', 'a4', 'ai')];
+  it('takes the latest earlier replay by run start, by anyone, in the same environment', () => {
+    expect(previousReplayOf(results, runs, 't', runs[3]!)?.id).toBe('x4');
+  });
+  it('skips replays from before the current script and ones that cannot be used here', () => {
+    expect(previousReplayOf(results, runs, 't', runs[3]!, 'a4')?.id).toBe('x4');
+    expect(previousReplayOf(results, runs, 't', runs[3]!, undefined, (r) => r.runId !== 'a4')?.id).toBe('x1');
+    expect(previousReplayOf([res('x1', 'r1')], runs, 't', runs[3]!, 'a4')).toBeUndefined();
   });
 });
