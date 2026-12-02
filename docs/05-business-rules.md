@@ -130,6 +130,9 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 - **BR-UPDATE-02** Project exports and backups carry a file format number and the QAI version that made them. A file in a newer format than this QAI reads is refused whole: "This project file is from a newer QAI (3.4.0). Update QAI to import it." Nothing is half-imported. A file without a number is format 1. The format number is raised only when a file's shape changes.
 - **BR-UPDATE-03** Updates download in the background; QAI installs one when the person chooses Restart to update, never while an AI run is running on this computer ("Run #14 is running. Restart QAI to update when it finishes."). A manual run is saved as you go, so it doesn't block.
 
+## Keeping data (BR-KEEP, D123)
+- **BR-KEEP-01** Nothing is removed automatically. Runs, results, decisions and library history are frozen records (rule 10) and stay; every run's screenshots stay on the computer that ran it, in local and connected projects alike. Global settings › Data on this computer shows the space screenshots use. Limits on how long data is kept are parked (09) for when QAI scales up.
+
 ## Projects (BR-PROJECT)
 - **BR-PROJECT-01** Project names are unique on this computer, compared case-insensitively and ignoring surrounding spaces. Create and rename block a taken name inline. On import, a different project whose name is taken is added as "<name> (2)". (D35)
 - **BR-PROJECT-02** Importing a project that is already on this computer (same project): Replace it (runs and changes made here since the export are lost) · Import as a copy ("<name> (copy)", "(copy 2)"…, new IDs) · Cancel. (D34)

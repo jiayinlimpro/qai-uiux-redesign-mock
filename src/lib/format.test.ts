@@ -1,4 +1,4 @@
-import { formatDate, formatDuration, formatPassRate, formatStarted, plural } from './format';
+import { formatDate, formatDuration, formatFileSize, formatPassRate, formatStarted, plural } from './format';
 
 describe('format', () => {
   it('formats dates the same everywhere', () => {
@@ -30,5 +30,14 @@ describe('formatPassRate (BR-STATUS-02)', () => {
     expect(formatPassRate(71 / 79)).toBe('89.87%');
     expect(formatPassRate(1)).toBe('100.00%');
     expect(formatPassRate(null)).toBe('–');
+  });
+});
+
+describe('formatFileSize', () => {
+  it('uses B, KB, MB and GB', () => {
+    expect(formatFileSize(512)).toBe('512 B');
+    expect(formatFileSize(150 * 1024)).toBe('150 KB');
+    expect(formatFileSize(5 * 1024 * 1024)).toBe('5.0 MB');
+    expect(formatFileSize(2 * 1024 * 1024 * 1024)).toBe('2.0 GB');
   });
 });

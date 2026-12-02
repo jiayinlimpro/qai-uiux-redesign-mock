@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { ArchiveRestore, DatabaseBackup, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { backUpEverything, factoryReset, resetSettings, restoreFromBackup } from '@/data/api';
+import { backUpEverything, factoryReset, getStorageUse, resetSettings, restoreFromBackup } from '@/data/api';
+import { useAsync } from '@/app/hooks/useAsync';
+import { formatFileSize } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useGlobalSettings } from '@/app/settings';
@@ -84,7 +86,8 @@ export function DataActions() {
           e.target.value = '';
         }}
       />
-      <div className="flex flex-wrap gap-2">
+      <StorageLine />
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button icon={DatabaseBackup} onClick={() => void backUp()}>Back up everything</Button>
         <Button icon={ArchiveRestore} onClick={() => fileInput.current?.click()}>Restore from backup</Button>
       </div>
@@ -128,5 +131,19 @@ export function DataActions() {
         </Dialog>
       )}
     </>
+  );
+}
+
+/** D123 (BR-KEEP-01): what screenshots take on this computer; every run's screenshots are kept. */
+function StorageLine() {
+  const use = useAsync(getStorageUse, []);
+  if (use.status !== 'ready') return <p className="text-text-muted">{use.status === 'loading' ? 'Checking space used…' : "Couldn't check the space used."}</p>;
+  return (
+    <p>
+      <span className="text-label text-text-muted">Screenshots on this computer</span>
+      <span className="block">
+        {formatFileSize(use.data.bytes)} <span className="text-text-muted">· {use.data.screenshots.toLocaleString()} screenshots · every run's screenshots are kept</span>
+      </span>
+    </p>
   );
 }

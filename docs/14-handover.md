@@ -70,6 +70,7 @@ return value were decided by the prototype and need the backend's agreement.
 | `removeProvider(id)` | `{ switched: ModelSwitch[] }` | **Shape to confirm** | Any provider, the last one too (D120); projects switch model, or have none (`to: ''`) when no provider is left (BR-PROVIDER-02/03). |
 | `listModels(kind)` | `string[]` | **Shape to confirm** | Mock: fixed list per provider. |
 | `backUpEverything()` / `restoreFromBackup(file)` | `Blob` / `void` | **Shape to confirm** | 2.3 › Data. D122: the file carries `version` (format number) and `qaiVersion`; a newer format is refused (`NewerFileError`, BR-UPDATE-02). |
+| `getStorageUse()` | `StorageUse` | Mock | D123: space screenshots use on this computer. **Real:** measured on disk; the mock counts each screenshot as 150 KB. Nothing is removed automatically (BR-KEEP-01). |
 | `getAppVersion()` · `restartToUpdate()` | `AppVersion` | Mock | D122: this computer's version and an update ready to install; restart refuses during an AI run (`RunInProgressError`, BR-UPDATE-03). **Real:** the desktop updater (e.g. Electron's) checks and downloads in the background and relaunches on Restart. Companies that install software centrally need a managed setup (updates through their own tools, the in-app updater off); not designed here. `simulateUpdateReady()` is prototype only. |
 | `resetSettings()` / `factoryReset()` | `GlobalSettings` / `void` | **Shape to confirm** | 2.3 › Data. |
 | **Projects** | | | |
@@ -146,7 +147,7 @@ return value were decided by the prototype and need the backend's agreement.
 | 13 | Signals for each failure reason | As in BR-REASON | BR-REASON-* · 6.1 failure card |
 | 14 | Duplicate data in multi-browser runs | Unique values per execution | — |
 | 15 | Duplicate detection for AI cases: method? | AI comparison | BR-EXPLORE-04 · 3.5 |
-| 16 | Screenshot storage and retention | Latest 10 runs per test | BR-VISUAL-02 · 6.1, 6.2 |
+| 16 | Screenshot storage and retention | Answered (D123): every run's screenshots stay on the computer that ran it; no automatic removal yet | BR-KEEP-01, BR-VISUAL-02 · 2.3 |
 | 17 | Browser Use + Jev: what it does, its settings | Optional cost saving | 1.1, 2.3 |
 | 18 | Where cost is computed; live during a run? | Yes | BR-RUN-05 · 5.2 cost so far, 6.1 |
 | 19 | Result storage: own model, Allure optional export | Own model | 07 |
