@@ -6,17 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useAsync } from '@/app/hooks/useAsync';
-import { formatStarted, plural } from '@/lib/format';
-import { decisionsText, itemsText, kindLabels, moduleLabels, moduleOf } from '@/lib/syncRules';
+import { formatStarted } from '@/lib/format';
+import { itemsText, kindLabels, moduleLabels, moduleOf } from '@/lib/syncRules';
 import { ItemDiffView } from './ItemDiffView';
 
 const changeLabels: Record<SyncChange['change'], string> = { added: 'Added', changed: 'Changed', removed: 'Removed' };
 
-/** "1 suite, Environments · 29 results · 2 result decisions" (what one sync sent). */
-const entrySummary = (e: SyncHistoryEntry) => [itemsText(e.changes), e.results && plural(e.results, 'result'), e.decisions && decisionsText(e.decisions)].filter(Boolean).join(' · ') || 'Nothing';
-/** A sync that sent no item changes: only results and result decisions (D99). */
-const onlyText = (e: SyncHistoryEntry) =>
-  [e.results && `${plural(e.results, 'result')} from runs that ended`, e.decisions && `${decisionsText(e.decisions)} (overrides, Looks fine)`].filter(Boolean).join(' · ');
+/** "1 suite, Environments" (what one sync sent; only library changes make a numbered Sync, D101, D117). */
+const entrySummary = (e: SyncHistoryEntry) => itemsText(e.changes) || 'Nothing';
 
 /**
  * D95 Sync history (BR-SYNC-16), newest first: one entry per sync that sent something, with who, when, the note and
@@ -34,7 +31,7 @@ export function SyncHistoryView({ cloudProjectId, focus, onBringBack }: { cloudP
 
   if (data.status === 'loading') return <LoadingState label="Loading Sync history…" />;
   if (data.status === 'error') return <ErrorState title="Couldn't load Sync history" message={data.error.message} onRetry={data.retry} />;
-  if (data.data.length === 0) return <EmptyState icon={History} title="Nothing synced yet">Every sync that sends changes or results is listed here.</EmptyState>;
+  if (data.data.length === 0) return <EmptyState icon={History} title="Nothing synced yet">Every Sync that sends library changes is listed here.</EmptyState>;
 
   return (
     <ol className="flex flex-col gap-3">
@@ -67,15 +64,11 @@ export function SyncHistoryView({ cloudProjectId, focus, onBringBack }: { cloudP
             </button>
             {isOpen && (
               <div id={panel} className="flex flex-col gap-2 border-t border-border px-4 py-3">
-                {e.changes.length === 0 ? (
-                  <p className="text-text-muted">{e.results ? 'Only results' : 'Only result decisions'}: {onlyText(e)}.</p>
-                ) : (
-                  <ul className="flex flex-col divide-y divide-border">
-                    {e.changes.map((c) => (
-                      <ChangeRow key={c.key} cloudProjectId={cloudProjectId} entry={e} change={c} onBringBack={onBringBack} />
-                    ))}
-                  </ul>
-                )}
+                <ul className="flex flex-col divide-y divide-border">
+                  {e.changes.map((c) => (
+                    <ChangeRow key={c.key} cloudProjectId={cloudProjectId} entry={e} change={c} onBringBack={onBringBack} />
+                  ))}
+                </ul>
               </div>
             )}
           </li>

@@ -34,10 +34,16 @@ export function OverviewScreen() {
   const project = useProject();
   const data = useAsync(
     async () => {
-      const [tests, suites, latest, runs] = await Promise.all([listLibraryTests(project.id), listSuites(project.id), listLatestResults(project.id), listRuns(project.id)]);
+      const [tests, suites, latest, runs, everyonesRuns] = await Promise.all([
+        listLibraryTests(project.id),
+        listSuites(project.id),
+        listLatestResults(project.id),
+        listRuns(project.id),
+        listRuns(project.id, { includeTeammates: true }), // BR-SYNC-10: a suite's last run can be a teammate's
+      ]);
       const last = lastCompletedRun(runs);
       const lastResults = last ? await listResults(last.id) : [];
-      return { tests, suites, latest, runs, last, lastResults };
+      return { tests, suites, latest, runs, everyonesRuns, last, lastResults };
     },
     [project.id],
     { keepPrevious: true },
@@ -48,7 +54,7 @@ export function OverviewScreen() {
 
   if (data.status === 'loading') return <LoadingState label="Loading overview…" />;
   if (data.status === 'error') return <ErrorState title="Couldn't load the overview" message={data.error.message} onRetry={data.retry} />;
-  const { tests, suites, latest, runs, last, lastResults } = data.data;
+  const { tests, suites, latest, runs, everyonesRuns, last, lastResults } = data.data;
   const exploreState = { from: to.overview(project.id) };
 
   if (tests.length === 0 && runs.length === 0) {
@@ -90,7 +96,7 @@ export function OverviewScreen() {
   const resume = runToResume(runs);
   const looseCount = notInASuiteCount(tests);
   const attention = last ? needsAttention(last, lastResults) : null;
-  const rows = suiteRows(suites, tests, latest, runs);
+  const rows = suiteRows(suites, tests, latest, everyonesRuns);
 
   async function stop(runId: ID, name: string) {
     const ok = await confirm({
@@ -151,11 +157,11 @@ export function OverviewScreen() {
           </div>
           <div className="flex gap-2">
             <Button icon={CircleStop} onClick={() => void stop(resume.id, runName(resume))}>
-              Stop run<span className="sr-only"> #{resume.number}</span>
+              Stop run<span className="sr-only"> {runShortName(resume)}</span>
             </Button>
             <Link to={to.run(project.id, resume.id)} className={buttonClasses({ variant: 'primary' })}>
               <Play aria-hidden="true" />
-              Resume<span className="sr-only"> run #{resume.number}</span>
+              Resume<span className="sr-only"> {runName(resume)}</span>
             </Link>
           </div>
         </section>
@@ -190,7 +196,7 @@ export function OverviewScreen() {
                 {plural(attention.worthALook, 'result')} worth a look <span className="text-label">(proposal)</span>
               </p>
               <Link to={to.run(project.id, last.id)} className={goClass}>
-                Open run #{last.number}
+                Open {runName(last).replace(/^Run/, 'run')}
                 <ArrowRight aria-hidden="true" />
               </Link>
             </>

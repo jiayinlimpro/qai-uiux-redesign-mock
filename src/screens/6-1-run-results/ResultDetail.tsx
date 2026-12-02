@@ -24,7 +24,7 @@ type DetailTab = 'steps' | 'technical';
  * 6.1 right: result detail (screens/07-results.md). Suite · "<ID> · <title>" · chips · version line with Open test /
  * View test history · Re-run (primary) · Copy bug report · Edit test · Override · override card (D99) · tabs.
  * `readOnly` (QAI Cloud): no actions; Open test and View test history go to `testHref`. A teammate's run on this computer
- * has every action: an override of it goes to the team at once (D99, D101, BR-SYNC-19).
+ * has every action except Override (D117: only the runner overrides); Known issue and Looks fine go to the team at once.
  */
 export function ResultDetail({
   row,

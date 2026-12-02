@@ -460,7 +460,7 @@ export function libraryToSend(s: Pick<ProjectSyncStatus, 'items'>): number {
 /** Something to sync at all. */
 export const hasSomethingToSync = (s: SyncCounts) => s.items.length > 0 || s.resultsToSend > 0 || s.resultsToGet > 0 || (s.decisionsToSend ?? 0) > 0 || (s.decisionsToGet ?? 0) > 0;
 
-/** D99: "2 result decisions" (overrides, Looks fine and its Undo). */
+/** D99: "2 result decisions" (overrides, Known issue marks, Looks fine and its Undo). */
 export const decisionsText = (n: number) => plural(n, 'result decision');
 
 /** "1 suite, 5 results and 2 result decisions": the parts that are there, the last joined with "and". */

@@ -6,7 +6,7 @@ import { disconnectProject, restartToUpdate, importProject, InvalidFileError, li
 import { useConfirm } from '@/components/useConfirm';
 import { useCloudSession } from '@/components/CloudSession';
 import { errorText } from '@/components/StatusLine';
-import { checkedText, hasSomethingToSync, projectSyncCounts, projectSyncText } from '@/lib/syncRules';
+import { checkedText, hasSomethingToSync, projectSyncCounts, projectSyncText, runName } from '@/lib/syncRules';
 import { formatStarted, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { copyName } from '@/lib/projectRules';
@@ -363,7 +363,7 @@ function ProjectTableRow({
       <Td>
         {lastRun ? (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="tabular-nums">Run #{lastRun.number}</span>
+            <span className="tabular-nums">{runName(lastRun)}</span>
             <RunStateChip run={lastRun} />
           </span>
         ) : (

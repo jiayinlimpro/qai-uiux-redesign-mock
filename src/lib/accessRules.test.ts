@@ -17,7 +17,7 @@ describe('access (BR-SYNC-15, D97)', () => {
     expect(managesWorkspace('member')).toBe(false);
   });
 
-  it('members are managed by a project Admin or a Workspace admin, never by a Workspace viewer or QA', () => {
+  it('members are managed by a project Admin or a Workspace admin, never by a Workspace viewer, Editor or Tester', () => {
     expect(canManageMembers('member', 'admin')).toBe(true);
     expect(canManageMembers('admin', null)).toBe(true);
     expect(canManageMembers('viewer', null)).toBe(false);

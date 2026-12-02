@@ -17,6 +17,7 @@ import { formatFileSize, formatStarted, plural } from '@/lib/format';
 import { reasonLabels, statusLabels } from '@/lib/labels';
 import { MANUAL_REASONS, MANUAL_STATUSES, nextUntested, suggestedStatus, validateManualResult } from '@/lib/manualRules';
 import { resultKnownIssue } from '@/lib/resultRules';
+import { runName } from '@/lib/syncRules';
 import { countByStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { readProofFile } from '../6-1-run-results/proofFile';
@@ -58,7 +59,7 @@ export function ManualRunScreen({ run, onFinished }: { run: Run; onFinished: () 
     const ok =
       untested === 0 ||
       (await confirm({
-        title: `Finish Run #${run.number}?`,
+        title: `Finish ${runName(run)}?`,
         confirmLabel: 'Finish run',
         body: <p>{plural(untested, 'test')} without a result will show as Not run. After you finish, results can only be changed by an override.</p>,
       }));
@@ -79,7 +80,7 @@ export function ManualRunScreen({ run, onFinished }: { run: Run; onFinished: () 
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border bg-surface px-6 pb-4 pt-5">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-h1">
-            Run #{run.number} · Testing manually
+            {runName(run)} · Testing manually
           </h1>
           <p className="text-text-muted">
             {run.scopeLabel} · {run.environment.name} · Tested on {run.manual?.testedOn} · Started {formatStarted(run.startedAt, new Date())}

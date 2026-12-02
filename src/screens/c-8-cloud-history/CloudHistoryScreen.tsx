@@ -17,7 +17,7 @@ export function CloudHistoryScreen() {
           <h2 className="text-h2">Sync history</h2>
           <Chip>Read-only</Chip>
         </div>
-        <p className="text-text-muted">Every sync that sent changes or results, newest first. To bring an earlier version back, use Sync history in QAI Desktop.</p>
+        <p className="text-text-muted">Every Sync that sent library changes, newest first. To bring an earlier version back, use Sync history in QAI Desktop.</p>
       </div>
       <SyncHistoryView cloudProjectId={view.project.id} focus={focus} />
     </div>

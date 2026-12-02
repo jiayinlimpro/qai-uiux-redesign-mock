@@ -6,7 +6,7 @@ import type { GlobalSettings, ID, Result, Run, Status, TestCase } from '../types
 import { snapshotEnvironment } from '@/lib/runRules';
 import type { MockDb } from './seed';
 import { QC, createWorld } from './cloudSeed';
-import { checkCloud, connectProject, desktopOf, syncProject } from './syncEngine';
+import { audit, checkCloud, connectProject, desktopOf, syncProject } from './syncEngine';
 import { ALI, MEI, NADIA, OMAR, SAM, userName, userRunCode, type MockWorld } from './world';
 import { aliPushesNewFailure } from './dashboardSeed';
 import { changeEffect } from '@/lib/suiteRules';
@@ -428,8 +428,12 @@ export function buildScenario(id: number, now: Date = new Date(), keepSettings?:
       break;
     case 12: {
       // D106: Ali becomes a Tester in qcfixer.com.
-      const m = w.cloud.projects.find((p) => p.id === 'cp-qcfixer')?.members.find((x) => x.userId === ALI);
-      if (m) m.role = 'tester';
+      const cp = w.cloud.projects.find((p) => p.id === 'cp-qcfixer');
+      const m = cp?.members.find((x) => x.userId === ALI);
+      if (cp && m) {
+        audit(w, cp.createdBy, now.toISOString(), { action: 'member_role_changed', cloudProjectId: cp.id, projectName: cp.name, targetId: ALI, targetName: userName(w, ALI), fromRole: m.role, role: 'tester' }); // D128
+        m.role = 'tester';
+      }
       break;
     }
   }

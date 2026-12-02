@@ -188,7 +188,7 @@ function NewCloudProjectDialog({ onClose, onCreated }: { onClose: () => void; on
         <Field label="Name" required error={error ?? undefined}>
           {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Client HRMS" data-autofocus />}
         </Field>
-        <p className="text-label font-normal text-text-muted">It starts empty. You become its Admin; add your team next. A QA then connects a local project to it in QAI Desktop.</p>
+        <p className="text-label font-normal text-text-muted">It starts empty. You become its Admin; add your team next. An Admin or Editor then connects a local project to it in QAI Desktop.</p>
       </div>
     </Dialog>
   );

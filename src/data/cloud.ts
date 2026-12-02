@@ -543,7 +543,6 @@ export async function getSyncHistory(cloudProjectId: ID): Promise<SyncHistoryEnt
         ...(x.note ? { note: x.note } : {}),
         changes: x.changes.map((c) => ({ ...c, key: itemKey(c.kind, c.itemId) })),
         results: x.results,
-        ...(x.decisions ? { decisions: x.decisions } : {}),
       })),
   );
 }
@@ -822,7 +821,7 @@ export async function listConnectableCloudProjects(): Promise<ConnectableCloudPr
 export async function getProjectCreation(): Promise<{ setting: 'admins' | 'everyone'; youCan: boolean }> {
   await delay();
   const w = getWorld();
-  const setting = w.cloud.settings?.projectCreation ?? 'admins';
+  const setting = w.cloud.settings?.projectCreation ?? 'everyone'; // D110: the default
   return { setting, youCan: canCreateProjects(workspaceRoleOf(w), setting) };
 }
 
@@ -831,7 +830,7 @@ export async function setProjectCreation(setting: 'admins' | 'everyone'): Promis
   await delay();
   mutateWorld((w) => {
     assertWorkspaceAdmin(w);
-    if ((w.cloud.settings?.projectCreation ?? 'admins') === setting) return;
+    if ((w.cloud.settings?.projectCreation ?? 'everyone') === setting) return;
     w.cloud.settings = { ...w.cloud.settings, projectCreation: setting };
     audit(w, w.currentUserId, now(), { action: 'project_creation_changed', setting });
   });
@@ -895,7 +894,7 @@ export async function listAuditEvents(): Promise<AuditEvent[]> {
 
 // ---------- Prototype controls (16-cloud.md § Prototype controls; developers remove these with the mock) ----------
 export interface PrototypeState {
-  /** Each demo user with what they are, e.g. "QA", "Viewer", "Workspace admin". */
+  /** Each demo user with what they are, e.g. "Editor", "Viewer", "Workspace admin". */
   users: (User & { roleLabel: string })[];
   currentUserId: ID;
   offline: boolean;

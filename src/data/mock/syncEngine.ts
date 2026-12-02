@@ -130,7 +130,7 @@ export class NotConnectedError extends Error {
 }
 export class NoSyncRoleError extends Error {
   constructor() {
-    super('You can view this project in QAI Cloud only. Ask an admin for the QA role to sync.');
+    super('You can view this project in QAI Cloud only. Ask a project Admin to make you an Editor or Tester to sync.');
     this.name = 'NoSyncRoleError';
   }
 }
@@ -773,13 +773,13 @@ export function syncProject(
   // Send: one numbered sync with every item changed here.
   const local = localItems(db, projectId);
   const toSend = resultsToSend(db, projectId);
-  // D101: results upload by themselves; only items and result decisions that waited make a numbered Sync.
-  // BR-SYNC-05 (D117): only library changes make a numbered Sync; result decisions go up by themselves, never numbered.
-  const number = outgoing.length ? w.cloud.syncs.filter((s) => s.cloudProjectId === cp.cloudProjectId).reduce((n, s) => Math.max(n, s.number), 0) + 1 : undefined;
+  // BR-SYNC-18: a script reset by a test this sync got doesn't go up (the cloud drops its own copy).
+  const sending = outgoing.filter((i) => !(i.kind === 'script' && !local.get(i.key)?.content));
+  // BR-SYNC-05 (D101, D117): only library changes make a numbered Sync; results and result decisions go up by themselves.
+  const number = sending.length ? w.cloud.syncs.filter((s) => s.cloudProjectId === cp.cloudProjectId).reduce((n, s) => Math.max(n, s.number), 0) + 1 : undefined;
   const changes: SyncChange[] = [];
-  for (const i of outgoing) {
+  for (const i of sending) {
     const here = local.get(i.key)?.content;
-    if (i.kind === 'script' && !here) continue; // BR-SYNC-18: reset by a suite this sync got; the cloud drops its own copy
     const revision = (heads.get(i.key)?.number ?? 0) + 1;
     w.cloud.revisions.push({
       id: `rev-${cp.cloudProjectId}-${i.key}-${revision}`,
@@ -796,7 +796,7 @@ export function syncProject(
     else delete sync.items[i.key];
     changes.push({ kind: i.kind, itemId: i.itemId, name: i.name, change: i.change, revision });
   }
-  if (number && outgoing.some((i) => i.kind === 'test')) {
+  if (number && sending.some((i) => i.kind === 'test')) {
     changes.push(...sendFittingScripts(w, cp.cloudProjectId, number, userId, now, sync, local, held));
     changes.push(...dropStaleScripts(w, cp.cloudProjectId, number, userId, now, sync));
   }
@@ -822,7 +822,7 @@ export function syncProject(
       ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
       changes,
       results: 0, // D101: results upload by themselves, never as part of a numbered Sync
-      ...(decided.sent ? { decisions: decided.sent } : {}),
+      // D117: result decisions leave no record on a Sync either (it would depend on timing).
     });
     audit(w, userId, now, { action: 'synced', cloudProjectId: cp.cloudProjectId, projectName: w.cloud.projects.find((p) => p.id === cp.cloudProjectId)?.name, syncNumber: number });
   }
@@ -838,7 +838,7 @@ export function syncProject(
   checkCloud(w, userId, projectId, now);
   const pick = (i: SyncItem) => ({ kind: i.kind, itemId: i.itemId, name: i.name, change: i.change });
   return {
-    sent: outgoing.map(pick),
+    sent: sending.map(pick),
     got: incoming.map(pick),
     resultsSent: toSend.length,
     resultsGot,
@@ -890,6 +890,8 @@ export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: n
   const db = desktopOf(w, userId);
   const cp = connection(db, projectId);
   assertCanSync(w, cp.cloudProjectId, userId);
+  // BR-SYNC-15 (D106): bringing a version back changes the library, which a Tester can't.
+  if (!canChangeLibrary(roleIn(w, cp.cloudProjectId, userId))) throw new Error("You're a Tester in this project, so you can't change the library. Ask a project Admin to make you an Editor.");
   const { kind, itemId } = parseItemKey(key);
   const rev = w.cloud.revisions.find((r) => r.cloudProjectId === cp.cloudProjectId && r.kind === kind && r.itemId === itemId && r.sync === syncNumber);
   if (!rev?.content) throw new Error('That sync removed it, so there is no version to bring back.');
@@ -943,7 +945,7 @@ export function getProjectFromCloud(w: MockWorld, userId: ID, cloudProjectId: ID
     id: newId(),
     name: isProjectNameTaken(cp.name, names) ? uniqueProjectName(cp.name, names) : cp.name, // BR-PROJECT-01: "<name> (2)"
     createdAt: now,
-    defaultModel: db.globalSettings.providers[0]?.defaultModel ?? 'gpt-4.1',
+    defaultModel: db.globalSettings.providers[0]?.defaultModel ?? '', // BR-PROVIDER-03 (D120): none yet; the first provider added sets it
     environments: [],
     platforms: [],
     settings: { visualComparison: true, runDefaults: { headless: false, parallel: false, workers: 2, maxAiSteps: 40, maxActionsPerStep: 10 } },

@@ -137,16 +137,10 @@ export function RunsScreen() {
                 return (
                   <Tr key={run.id}>
                     <Td className="whitespace-nowrap">
-                      {isPulledRun(run) && !run.runCode ? (
-                        <span className="text-text-muted" title="A teammate's run synced before run codes">
-                          <span aria-hidden="true">–</span>
-                          <span className="sr-only">No number (a teammate's run)</span>
-                        </span>
-                      ) : (
-                        <Link to={to.run(project.id, run.id)} className="font-semibold tabular-nums text-accent hover:underline">
-                          {runShortName(run)}
-                        </Link>
-                      )}
+                      {/* BR-SYNC-11: a teammate's run synced without a code reads "<date>, <time> · <name>" and opens like any run. */}
+                      <Link to={to.run(project.id, run.id)} className="font-semibold tabular-nums text-accent hover:underline">
+                        {runShortName(run)}
+                      </Link>
                       {/* When it started, and D113: which runs a person tested; under the run so the table fits (like QAI Cloud › Runs). */}
                       <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-label font-normal text-text-muted">
                         {formatStarted(run.startedAt)}
@@ -185,7 +179,7 @@ export function RunsScreen() {
                         // D113: a manual run in progress: the tester carries on where they left off.
                         <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>
                           <Hand aria-hidden="true" />
-                          Continue<span className="sr-only"> testing run #{run.number}</span>
+                          Continue<span className="sr-only"> testing {runShortName(run)}</span>
                         </Link>
                       ) : run.state === 'running' ? (
                         <Link to={to.run(project.id, run.id)} className={buttonClasses({ size: 'xs' })}>

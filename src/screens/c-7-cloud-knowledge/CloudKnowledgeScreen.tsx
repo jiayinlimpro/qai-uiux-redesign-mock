@@ -28,7 +28,7 @@ export function CloudKnowledgeScreen() {
       </div>
       {data.data.length === 0 ? (
         <EmptyState icon={BookOpen} title="No knowledge synced yet">
-          Documents and skills appear once a QA adds them in QAI Desktop and syncs.
+          Documents and skills appear once an Admin or Editor adds them in QAI Desktop and syncs.
         </EmptyState>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">

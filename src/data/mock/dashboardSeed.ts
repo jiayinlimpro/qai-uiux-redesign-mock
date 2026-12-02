@@ -17,7 +17,7 @@ const QC = 'p-qcfixer';
 export const RETAIL = 'p-retail';
 export const CLOUD_RETAIL = 'cp-retail';
 
-type Outcome = { status: Exclude<Status, 'not_run'>; reason?: FailReason | CcReason; found?: string; override?: { reason: string; proofName: string } };
+type Outcome = { status: Exclude<Status, 'not_run'>; reason?: FailReason | CcReason; found?: string; override?: { reason: string; proofLink: string } };
 
 const at = (now: Date, daysAgo: number, hour = 9, minute = 0): string => {
   const d = new Date(now.getTime() - daysAgo * DAY);
@@ -92,7 +92,7 @@ function teamRun(w: MockWorld, userId: ID, projectId: ID, id: ID, envName: strin
       durationMs: steps.length * STEP_MS,
       flags: {},
       stepsSource: 'test',
-      ...(o.override ? { overrides: [{ status: 'passed' as const, reason: o.override.reason, proofName: o.override.proofName, by: userName(w, userId), byId: userId, at: plus(startedAt, 90) }] } : {}),
+      ...(o.override ? { overrides: [{ status: 'passed' as const, reason: o.override.reason, proofLink: o.override.proofLink, by: userName(w, userId), byId: userId, at: plus(startedAt, 90) }] } : {}),
     };
     db.results.push(result);
   }
@@ -134,7 +134,7 @@ function qcfixerHistory(w: MockWorld, now: Date): void {
     'HOME-06': { status: 'failed', reason: 'product_bug', found: "'Founded In' stops at 2012" },
     'CNT-02': { status: 'failed', reason: 'product_bug', found: 'The form was sent with every field empty' },
     'CNT-04': { status: 'failed', reason: 'needs_confirmation', found: 'The phone link opens WhatsApp instead of a tel: link' },
-    'HOME-08': { status: 'passed', reason: 'product_bug', override: { reason: 'Step names were reworded on purpose; the client approved the new wording.', proofName: 'client-approval-process-steps.png' } },
+    'HOME-08': { status: 'passed', reason: 'product_bug', override: { reason: 'Step names were reworded on purpose; the client approved the new wording.', proofLink: 'https://docs.example.com/client-approval/process-steps' } },
   });
   push(plus(r4, 40));
 }

@@ -28,7 +28,7 @@ export const canSeeProject = (workspaceRole: WorkspaceRole, projectRole: Project
 export const managesWorkspace = (workspaceRole: WorkspaceRole): boolean => workspaceRole === 'admin';
 
 /** BR-SYNC-15 (D110): creates cloud projects: Workspace admins, and Members when the workspace allows it (a Workspace viewer only views). */
-export const canCreateProjects = (workspaceRole: WorkspaceRole, projectCreation: 'admins' | 'everyone' = 'admins'): boolean =>
+export const canCreateProjects = (workspaceRole: WorkspaceRole, projectCreation: 'admins' | 'everyone' = 'everyone'): boolean =>
   workspaceRole === 'admin' || (projectCreation === 'everyone' && workspaceRole === 'member');
 
 /** BR-SYNC-15: adds members, changes their roles and removes them (project Admin or Workspace admin). */

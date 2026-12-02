@@ -17,20 +17,23 @@ Read with: `07-data-model.md` (types and data layer), `05-business-rules.md` (ru
 | Domain types | `src/data/types.ts` | **Real**, exactly `07-data-model.md`. The engine maps its output into these. |
 | Data layer signatures | `src/data/api.ts` (exports, parameter/return types, error classes) | **Real contract.** Keep the signatures; see §3 for the ones still marked "shape to confirm". |
 | Data layer bodies | `src/data/api.ts` (function bodies) | **Mock.** They read and write the in-memory store. Replace with real calls (§2). |
-| Store, seed, sample data | `src/data/mock/store.ts`, `seed.ts`, `fixtures/qcfixer-tests-seed.csv` | **Mock.** One consistent fake world (07 § Sample data), persisted to `localStorage` (`qai.mockDb`). |
+| Store, seed, sample data | `src/data/mock/store.ts`, `seed.ts`, `fixtures/qcfixer-tests-seed.csv` | **Mock.** One consistent fake world (07 § Sample data), persisted to `localStorage` (`qai.mockWorld`; the older one-desktop `qai.mockDb` is migrated). |
 | Run engine | `src/data/mock/runEngine.ts` | **Mock.** Timer-driven runs (500 ms ticks) with simulated outcomes and narration. |
 | Result evidence | `src/data/mock/evidence.ts` | **Mock.** Fake actions, locators, URLs, AI thoughts, tokens and logs (D58). |
 | AI features | `mock/suggestRows.ts`, simulated chat turn in `api.ts`, `MOCK_MODELS` in `api.ts` | **Mock.** No AI provider is called anywhere. |
 | Import file reading | `mock/importFile.ts`; parsing in `lib/csv.ts` + `lib/importRules.ts` | CSV parsing and import rules are **real**; Excel is **simulated** with the seed CSV (D48). |
 | Current user | `currentUserName()` in `mock/store.ts`: the demo user chosen in Prototype › Acting as (default "Sam Tan", D91) | **Mock.** Used for "who" on overrides, Looks fine, known issues, tray moves and runs (rule 10). The real app takes it from the signed-in account. |
-| QAI Cloud and sync | `data/cloud.ts` (re-exported by `api.ts`) over `mock/syncEngine.ts`; world of desktops + cloud in `mock/world.ts`, `mock/cloudSeed.ts`, `mock/dashboardSeed.ts` (D93), `mock/scenarios.ts` (D91) | **Mock.** Replace with the QAI Cloud service; keep the BR-SYNC rules in `lib/syncRules.ts` and the BR-DASH dashboard rules in `lib/dashboardRules.ts` (the service can compute the same numbers server-side). Prototype controls (Acting as, Simulate offline, Demo scenarios) go with the mock. D95: the service syncs item by item (suites, environments, platforms, accounts, knowledge items) and stores numbered syncs; passwords travel in the prototype and need a real secret store. |
+| QAI Cloud and sync | `data/cloud.ts` (re-exported by `api.ts`) over `mock/syncEngine.ts`; world of desktops + cloud in `mock/world.ts`, `mock/cloudSeed.ts`, `mock/dashboardSeed.ts` (D93), `mock/scenarios.ts` (D91) | **Mock.** Replace with the QAI Cloud service; keep the BR-SYNC rules in `lib/syncRules.ts` and the BR-DASH dashboard rules in `lib/dashboardRules.ts` (the service can compute the same numbers server-side). Prototype controls (Acting as, Simulate offline, Demo scenarios) go with the mock. D95: the service syncs item by item (suites, environments, platforms, accounts, knowledge items) and stores numbered syncs; account passwords never travel (D103: each computer keeps its own in a secret store). |
 
 ## 2. Replacing `src/data/api.ts` with real calls
 
 1. **Keep every exported signature and error class.** Screens only import from `api.ts` (CLAUDE.md rule 1) and rely on:
    `NotFoundError`, `DuplicateProjectNameError`, `ProjectExistsError`, `InvalidFileError`, `UnsupportedImportFileError`,
    `DuplicateAccountError`, `InvalidSuiteError` (`errors.name` / `errors.idPrefix`),
-   `SuiteNotEmptyError`, `DuplicateTestIdError`, `AiTurnRunningError`. Throw these for the same situations; screens show
+   `SuiteNotEmptyError`, `DuplicateTestIdError`, `AiTurnRunningError`, `NewerFileError`, `RunInProgressError`, `LibraryLockedError`
+   (a Tester's library change), `NotBuiltYetError`; QAI Cloud: `OfflineError`, `SignedOutError`, `OutdatedAppError`,
+   `NotConnectedError`, `NoSyncRoleError`, `CloudProjectNotEmptyError`, `SyncChangedError`, `RoleCannotSendError`, `LastAdminError`
+   (screens test them with `isOfflineError`, `isSignedOutError`, `isOutdatedError`). Throw these for the same situations; screens show
    their messages and choose "not found" vs "Retry" from the class (03 § Not found).
 2. **The data layer owns these decisions** (callers never set them), so the real backend must make them too:
    - Test version and script reset from what changed: `saveTest` uses `changeEffect` in `lib/suiteRules.ts`
@@ -198,8 +201,8 @@ Signatures and returned shapes: `07-data-model.md` § Data layer.
 - **Import:** CSV is read for real; Excel is simulated with the sample CSV and labelled "Prototype" (D48).
 - **Fixed viewport:** every run is 1920×1080 (D27).
 - **Pre-flight** decisions are simulated from the settings (provider key, environment URLs).
-- **One user.** "Who" is always `CURRENT_USER`; there are no accounts, roles or sharing (handover is export/import).
-- **Storage:** everything lives in the browser's `localStorage` (`qai.mockDb`); clearing site data resets to the seed.
+- **People are faked.** "Who" is the demo user chosen in Prototype › Acting as (D91); every demo user has their own desktop and they share one fake QAI Cloud. The real app signs in (D119) and the server keeps accounts and roles.
+- **Storage:** everything lives in the browser's `localStorage` (`qai.mockWorld`); clearing site data resets to the seed.
   A seed change (`SEED_VERSION`) also resets it.
 - **Parked items** (`09-parked.md`) are not built, e.g. "View plan" / plan checklist (Sprint 3 item 3-03), pin a
   reference, more filters, Overview metrics, ClickUp integration.

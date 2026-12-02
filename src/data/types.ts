@@ -193,8 +193,8 @@ export interface ItemRevision { id: ID; cloudProjectId: ID; kind: SyncKind; item
 /** One change a sync sent (Sync history). */
 export interface SyncChange { kind: SyncKind; itemId: ID; name: string; change: 'added'|'changed'|'removed'; revision: number }
 /** One sync that sent something: "Sync #12" (D95). */
-export interface SyncRecord { id: ID; cloudProjectId: ID; number: number; by: ID; at: string; note?: string; changes: SyncChange[]; results: number;
-  decisions?: number }   // D99: result decisions sent (overrides, Looks fine and its Undo on results already in the cloud)
+export interface SyncRecord { id: ID; cloudProjectId: ID; number: number; by: ID; at: string; note?: string; changes: SyncChange[];
+  results: number }   // always 0: results and result decisions upload by themselves, never with a numbered Sync (D101, D117)
 
 /** D95: one item that differs between this computer and the cloud (BR-SYNC-02). Names, not user ids: ready to show. */
 export interface SyncItem {
@@ -214,7 +214,7 @@ export interface SyncItem {
 export interface ProjectSyncStatus {
   projectId: ID; cloudProjectId: ID; cloudProjectName: string;
   offline: boolean; lastCheckedAt?: string; lastSyncedAt?: string;
-  /** Admin and QA sync; a Viewer only views in QAI Cloud (BR-SYNC-15). */
+  /** Admin, Editor and Tester sync (a Tester gets changes and sends results and decisions); a Viewer only views in QAI Cloud (BR-SYNC-15, D106). */
   canSync: boolean;
   /** D119: not signed in to QAI Cloud on this computer ('expired': sign in again). Local work goes on; syncing waits. */
   session?: 'signed_out' | 'expired';

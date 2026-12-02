@@ -84,7 +84,7 @@ never relies on colour alone: each status has its own icon shape (✓ circle, �
 | Similar to <test> | Ready for Suites | The case may duplicate a library test | BR-EXPLORE-04 |
 | Suggested | Test data rows | A row the AI proposed (Suggest rows) | BR-DATA-06 |
 | Script: recorded · none yet · reset after edit · none (last AI run failed) | Test detail | Whether the test has a replayable script | BR-SCRIPT-01/02 |
-| Source: CSV import · Written · AI explore · Clone of <ID> | Test detail | Where the test came from | D41, screens/04 |
+| Source: CSV import · Written · AI explore · Clone of <ID> | Test detail (QAI Cloud shows "Source: Clone") | Where the test came from | D41, screens/04 |
 
 **Runs**
 

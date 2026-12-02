@@ -468,7 +468,7 @@ function mergeVisual(steps: ResultStep[], other: ResultStep[] | undefined): Resu
 
 /**
  * BR-SYNC-19 (D99): result decisions follow their result to every computer. Two copies of one result merge: every override
- * from both is kept (oldest first) and the newest applies; each step keeps the newer Looks fine or Undo; the newer saved Known
+ * from both is kept (oldest first) and the newest applies; each step keeps the newer Looks fine and the newer Undo (the newer of those applies, D130); the newer saved Known
  * issue mark is kept (D112). Never a conflict;
  * the evidence is never changed (CLAUDE.md rule 10). A newer run changes the test's status, not this result (BR-SYNC-10).
  */

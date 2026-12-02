@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { bringBackVersion, getSyncStatus, type SyncHistoryEntry } from '@/data/api';
+import { bringBackVersion, getProject, getSyncStatus, type SyncHistoryEntry } from '@/data/api';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { SyncHistoryView } from '@/components/SyncHistoryView';
 import { useConfirm } from '@/components/useConfirm';
 import { useAsync } from '@/app/hooks/useAsync';
 import { to } from '@/app/routes';
 import { kindLabels } from '@/lib/syncRules';
+import { canChangeLibrary } from '@/lib/accessRules';
 
 /**
  * 1.6 Sync history (D95, BR-SYNC-16): every sync of a connected project, newest first, from Projects › ⋯ › Sync history.
@@ -18,6 +19,7 @@ export function SyncHistoryScreen() {
   const [search] = useSearchParams();
   const focus = Number(search.get('sync')) || undefined;
   const status = useAsync(() => getSyncStatus(projectId), [projectId]);
+  const project = useAsync(() => getProject(projectId), [projectId]);
   const [confirm, confirmDialog] = useConfirm();
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
@@ -73,7 +75,7 @@ export function SyncHistoryScreen() {
           </p>
         )}
       </div>
-      <SyncHistoryView cloudProjectId={s.cloudProjectId} focus={focus} onBringBack={s.canSync ? (e, c) => void bringBack(e, c) : undefined} />
+      <SyncHistoryView cloudProjectId={s.cloudProjectId} focus={focus} onBringBack={s.canSync && project.status === 'ready' && canChangeLibrary(project.data.cloud?.role) ? (e, c) => void bringBack(e, c) : undefined} />
       {confirmDialog}
     </div>
   );

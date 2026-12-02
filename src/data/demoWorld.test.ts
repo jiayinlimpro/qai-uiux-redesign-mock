@@ -1,7 +1,8 @@
 /**
  * Cross-check (2026-12-02): the demo world obeys the rules in every demo scenario: Known issue only on failures (BR-ACTION-02),
  * who by id on every decision (D118), manual results record the tester (D113), teammates' runs finished (BR-SYNC-11),
- * screenshotsAt only on teammates' runs (D108), audit entries and members point at real people and projects (D128).
+ * screenshotsAt only on teammates' runs (D108), audit entries and members point at real people and projects (D128), and the
+ * audit log agrees with each member's current role (D130).
  */
 import { buildScenario, DEMO_SCENARIOS } from './mock/scenarios';
 import type { MockWorld } from './mock/world';
@@ -33,6 +34,13 @@ function problems(w: MockWorld): string[] {
     if (e.cloudProjectId && !w.cloud.projects.some((p) => p.id === e.cloudProjectId) && e.action !== 'project_disconnected') out.push(`audit ${e.id}: unknown project ${e.cloudProjectId}`);
   }
   for (const p of w.cloud.projects) for (const m of p.members) if (!users.has(m.userId)) out.push(`project ${p.id}: member ${m.userId} unknown`);
+  // D130: the audit log agrees with the members' current roles (the latest added / role-changed entry for each member).
+  for (const p of w.cloud.projects) {
+    for (const m of p.members.filter((x) => x.userId !== p.createdBy)) {
+      const last = (w.cloud.audit ?? []).filter((e) => e.cloudProjectId === p.id && e.targetId === m.userId && (e.action === 'member_added' || e.action === 'member_role_changed')).at(-1);
+      if (last && last.role !== m.role) out.push(`project ${p.id}: audit says ${m.userId} is ${last.role}, member is ${m.role}`);
+    }
+  }
   return out;
 }
 

@@ -816,7 +816,15 @@ export async function saveTest(test: TestCase): Promise<TestCase> {
   await delay();
   return structuredClone(
     mutate((db) => {
-      assertCanChangeLibrary(db, find(db.tests, test.id, 'Test').projectId);
+      const before = find(db.tests, test.id, 'Test');
+      // BR-SYNC-01, BR-TEST-04: the New badge stays on this computer, so clearing it isn't a library change (a Tester can too).
+      const { isNew: _a, ...was } = before;
+      const { isNew: _b, ...now } = test;
+      if (JSON.stringify(was) === JSON.stringify(now)) {
+        before.isNew = test.isNew;
+        return before;
+      }
+      assertCanChangeLibrary(db, before.projectId);
       return applySave(db, test);
     }),
   );
@@ -1366,7 +1374,8 @@ export async function getResult(resultId: ID): Promise<Result> {
 // ---------- result actions ----------
 /**
  * BR-ACTION-01 / BR-STATUS-05: new status with reason + proof (a file, a link, or both, D99); the AI verdict is kept; who
- * and when are stored. Any result on this computer, a teammate's too; it goes to the team at once (D101, BR-SYNC-19).
+ * and when are stored. Only the runner overrides (D117: a teammate's result is changed by re-running); it goes to the team at
+ * once (D101, BR-SYNC-19).
  */
 export async function overrideResult(resultId: ID, input: OverrideInput): Promise<Result> {
   await delay();

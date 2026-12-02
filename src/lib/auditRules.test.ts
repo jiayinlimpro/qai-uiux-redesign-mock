@@ -9,7 +9,7 @@ describe('BR-AUDIT-01 auditSentence', () => {
     expect(auditSentence(e({ action: 'member_added', targetId: 'u-ali', targetName: 'Ali Rahman', projectName: 'qcfixer.com', role: 'editor' }))).toBe('Added Ali Rahman to qcfixer.com as Editor');
     expect(auditSentence(e({ action: 'member_role_changed', targetName: 'Ali Rahman', projectName: 'qcfixer.com', fromRole: 'editor', role: 'tester' }))).toBe("Changed Ali Rahman's role in qcfixer.com: Editor → Tester");
     expect(auditSentence(e({ action: 'synced', projectName: 'qcfixer.com', syncNumber: 7 }))).toBe('Synced qcfixer.com (Sync #7)');
-    expect(auditSentence(e({ action: 'project_creation_changed', setting: 'everyone' }))).toBe('Set who can create cloud projects: everyone');
+    expect(auditSentence(e({ action: 'project_creation_changed', setting: 'everyone' }))).toBe('Set who can create cloud projects: Members and Workspace admins');
   });
   it('shows the current name of the person it was about', () => {
     expect(auditSentence(e({ action: 'user_added', targetId: 'u-ali', targetName: 'Ali' }), (n, id) => (id === 'u-ali' ? 'Ali Rahman' : (n ?? '')))).toBe('Added Ali Rahman to the workspace');

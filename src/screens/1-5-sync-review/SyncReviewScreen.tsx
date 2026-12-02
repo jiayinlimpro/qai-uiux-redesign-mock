@@ -59,6 +59,8 @@ export function SyncReviewScreen() {
   // D106: a Tester's Keep mine on a conflict can't go up (Take cloud can). Their changes to send simply stay here (D114).
   const refused = items.filter((i) => i.blocked && i.direction === 'conflict' && choices[i.key] === 'keep_mine');
   const sendsSomething = sending.length > 0 || status.resultsToSend > 0 || status.decisionsToSend > 0 || conflicts.some((c) => choices[c.key] === 'keep_mine');
+  // BR-SYNC-05 (D117): only library changes make a numbered Sync, so only then is there a note to write.
+  const numbered = sending.length > 0 || conflicts.some((c) => choices[c.key] === 'keep_mine' && !c.blocked);
   const getsSomething = gets.length > 0 || status.resultsToGet > 0 || status.decisionsToGet > 0 || conflicts.some((c) => choices[c.key] === 'take_cloud');
   // Results and result decisions (D99) ride along with the items: shown as "+ 5 results · 2 result decisions".
   const extras = (results: number, decisions: number) => [results && plural(results, 'result'), decisions && decisionsText(decisions)].filter(Boolean).join(' · ');
@@ -141,7 +143,7 @@ export function SyncReviewScreen() {
             extra={
               [
                 status.resultsToSend && `${plural(status.resultsToSend, 'result')} waiting to upload (results upload by themselves when you're online).`,
-                status.decisionsToSend && `${decisionsText(status.decisionsToSend)} (overrides, Looks fine) waiting to upload.`,
+                status.decisionsToSend && `${decisionsText(status.decisionsToSend)} (overrides, Known issue marks, Looks fine) waiting to upload.`,
               ]
                 .filter(Boolean)
                 .join(' ') || undefined
@@ -160,7 +162,7 @@ export function SyncReviewScreen() {
             extra={
               [
                 status.resultsToGet && `${plural(status.resultsToGet, 'result')} from teammates' runs.`,
-                status.decisionsToGet && `${decisionsText(status.decisionsToGet)} (overrides, Looks fine) teammates made on results you have.`,
+                status.decisionsToGet && `${decisionsText(status.decisionsToGet)} (overrides, Known issue marks, Looks fine) teammates made on results you have.`,
               ]
                 .filter(Boolean)
                 .join(' ') || undefined
@@ -179,7 +181,7 @@ export function SyncReviewScreen() {
               }}
             >
               <div className="min-w-[16rem] flex-1">
-                {sendsSomething ? (
+                {numbered ? (
                   <Field label="Note for your team (optional)">{(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Contact form checks for FRS v1.2" />}</Field>
                 ) : (
                   <p className="text-text-muted">You only get changes in this sync.</p>

@@ -132,7 +132,7 @@ type ChatMessage =
 ### QAI Cloud and project sync (D91, D95, `16-cloud.md`)
 Additions to the entities above (all optional, so older data stays valid):
 - `Project.cloud?: { cloudProjectId; name; connectedAt; role? }` (role: your project role from the last check, D106): connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
-- `Run.screenshotsAt?: string` (D108, this computer: a teammate's run whose screenshots are here, and when it was last opened; D123: the teammates' screenshot cache of 2 GB drops the runs opened longest ago first) · `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
+- `Run.screenshotsAt?: string` (D108, this computer: a teammate's run whose screenshots are here, and when it was last opened; D123: the teammates' screenshot cache of 2 GB drops the runs opened longest ago first) · `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action except Override, BR-SYNC-11, D98, D117).
 ```ts
 type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
 interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole; runCode: string }   // runCode: "ST" → "Run ST-12" (D105)
@@ -153,7 +153,7 @@ type KnowledgeContent = Omit<KnowledgeItem, 'id'|'projectId'>;
 interface ScriptContent { testId; version?; basis /* fingerprint of the BR-SCRIPT-02 fields */; at; by?; fromRunId? }   // D98, BR-SYNC-18
 interface ItemRevision { id; cloudProjectId; kind: SyncKind; itemId; number; sync: number; by: ID; at; deleted?: boolean; content? }
 interface SyncChange { kind; itemId; name; change: 'added'|'changed'|'removed'; revision }
-interface SyncRecord { id; cloudProjectId; number; by: ID; at; note?; changes: SyncChange[]; results: number; decisions?: number }   // "Sync #n"; results always 0 since D101; decisions: result decisions sent (D99)
+interface SyncRecord { id; cloudProjectId; number; by: ID; at; note?; changes: SyncChange[]; results: number }   // "Sync #n"; only library changes: results always 0 since D101, result decisions never recorded (D117, D130)
 interface SyncItem { key /* "<kind>:<itemId>" */; kind; module; itemId; name; direction: 'send'|'get'|'conflict';
   change; cloudChange?; cloud?: { by; at; sync }; blocked?: boolean }   // blocked: your role can't send it (D106)
 interface ProjectSyncStatus { projectId; cloudProjectId; cloudProjectName; offline; lastCheckedAt?; lastSyncedAt?; canSync;
@@ -168,7 +168,7 @@ interface AuditEvent { id; at; byId: ID; by /* name then */; action: AuditAction
   role?; fromRole?; setting?: 'admins'|'everyone'; syncNumber?; got? }   // D128: append-only; QAI Cloud › Audit log
 interface CloudSession { state: 'signed_in'|'signed_out'|'expired'; user: { id; name; email }; workspace: string; needsUpdate?: { minimum } }   // D119, D122
 ```
-Sent results carry what the Suites tabs show (no logs, actions, AI thoughts, token usage) with their run's summary (BR-SYNC-09).
+Sent results travel whole (steps, actions, locators, AI reasoning and thoughts, token usage, logs and screenshots; BR-SYNC-09, D98, D108) with their run's summary.
 
 ## Data layer (`src/data/api.ts`) — the only functions screens use
 ```
@@ -176,7 +176,7 @@ getGlobalSettings / saveGlobalSettings(settings, { typeSafeKey? })   // secrets 
 saveProfile({ name }) → GlobalSettings                               // D118: your name (Global settings › Account); refused once linked to QAI Cloud (D119)
 saveProvider(provider, { apiKey?, accessKeyId?, secretAccessKey? }) / removeProvider(id) → { switched[] } / listModels(providerKind)
                                                                      // Slice 2, shape to confirm (BR-PROVIDER-02/03; D120: the last one too, `to` = '' when none is left)
-getStorageUse() → { screenshots, bytes }   // D123: space screenshots use on this computer (mock: 150 KB each)
+getStorageUse() → { screenshots, bytes, teammates? }   // D123: space screenshots use on this computer (mock: 150 KB each); teammates: the 2 GB cache of teammates' screenshots
 getAppVersion() → { version, updateReady? } / restartToUpdate() / simulateUpdateReady()   // D122; files carry { format, version (format number), qaiVersion }
 backUpEverything / restoreFromBackup(file) / resetSettings / factoryReset                         // Slice 2, shape to confirm (2.3 › Data)
 listProjects / getProject / createProject / updateProject / deleteProject

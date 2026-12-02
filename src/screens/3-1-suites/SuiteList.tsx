@@ -165,10 +165,10 @@ export function SuiteList() {
       </div>
       {selected.length > 0 && (
         <BulkBar label={`${plural(selected.length, 'test')} selected`} count={selected.length} onClear={() => s.setSelection(new Set())}>
-          <Button size="sm" variant="inverse" icon={FolderInput} onClick={() => s.openMove(selected)}>
+          <Button size="sm" variant="inverse" icon={FolderInput} onClick={() => s.openMove(selected)} disabled={lock.locked} title={lock.reason}>
             Move to suite…
           </Button>
-          <Button size="sm" variant="inverse" icon={Copy} onClick={() => void s.clone(selected)}>
+          <Button size="sm" variant="inverse" icon={Copy} onClick={() => void s.clone(selected)} disabled={lock.locked} title={lock.reason}>
             Clone
           </Button>
           <Button size="sm" variant="primary" icon={Play} className="ml-1" onClick={() => s.openRun(selected)}>

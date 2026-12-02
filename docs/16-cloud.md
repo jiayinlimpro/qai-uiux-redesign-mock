@@ -1,7 +1,7 @@
 # 16 · QAI Cloud and project sync (D91 onward)
 
 Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
-data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128, D129 and the cloud parts of D122–D124 and D126 (`12-decision-log.md`); rules are BR-SYNC
+data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128, D129 and the cloud parts of D122–D124, D126 and D130 (`12-decision-log.md`); rules are BR-SYNC
 and BR-DASH (`05-business-rules.md`); terms are in the glossary.
 
 ## Product shape
@@ -249,8 +249,8 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
   run keeps its decision on every computer, so it shows the same status everywhere.
 - Sync review: "+ n result decisions" under You'll send / You'll get, with a line saying what they are; the module lists say
   "No suite, environment, knowledge or script changes." when only results or decisions travel. Projects line: decisions
-  count as one, like results. A Sync that sends only decisions is numbered; Sync history says "Only result decisions: n
-  result decisions (overrides, Looks fine)".
+  count as one, like results. Decisions never make a numbered Sync (D117), and a numbered Sync records only the library
+  changes it sent (no results or decisions count); its note field shows only when the Sync will be numbered.
 - QAI Cloud shows the override card and proof read-only (C.9 run detail).
 - Proof files: the prototype keeps them in browser storage (images scaled down, other files up to 300 KB). The real product
   stores proof files in QAI Cloud with the result.
@@ -403,10 +403,10 @@ failing tests and Client Retail Portal has not been tested for three weeks.
 - Item by item: two people changing different suites, environments, platforms, accounts or knowledge items never conflict.
 - Sync #n with who, when, note; Sync history with comparisons; Bring this version back.
 - QAI Cloud: Dashboard · Suites · Runs · Environments · Knowledge · History · Members, read-only; C.1, C.3, C.4.
-- Result decisions (D99): Ali overrides Sam's synced result (link as proof); Sync review shows "+ 1 result decision"; after
-  Ali's and Sam's syncs both computers and QAI Cloud show the same override; both overriding the same result keeps both,
-  the newest applies, no conflict.
-- Runs and scripts (D98): teammates' runs in Runs (Ran by, filter) and openable (every action, D99); QAI Cloud › Runs lists every
+- Result decisions (D99, D117): Sam overrides his own synced result (link as proof) and Ali marks a Known issue on it; after
+  their syncs both computers and QAI Cloud show the same override and mark; two copies of a result merge without
+  conflict (every override kept, the newest applies; the newer Known issue change wins). Ali can't override Sam's result.
+- Runs and scripts (D98): teammates' runs in Runs (Ran by, filter) and openable (every action except Override, D117); QAI Cloud › Runs lists every
   synced run and opens its full results read-only; scripts travel and never conflict (newest wins; dropped when the steps
   change); Not in a suite travels; badges stay on each computer; shared settings sync, the rest stay (D104).
 - Connect sends everything as Sync #1; Get project from cloud brings everything.

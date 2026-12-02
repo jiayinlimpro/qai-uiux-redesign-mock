@@ -11,7 +11,8 @@ export const auditCategories: { value: AuditCategory; label: string; actions: Au
   { value: 'sign_in', label: 'Sign-ins', actions: ['signed_in', 'signed_out'] },
 ];
 
-const role = (r?: string) => (r ? (projectRoleLabels[r as ProjectRole] ?? workspaceRoleLabels[r as WorkspaceRole] ?? r) : '');
+const role = (r?: string) => (r ? (projectRoleLabels[r as ProjectRole] ?? r) : '');
+const workspaceRole = (r?: string) => (r ? (workspaceRoleLabels[r as WorkspaceRole] ?? r) : '');
 
 /** BR-AUDIT-01 (D128): what happened, in one sentence (who is shown next to it). */
 export function auditSentence(e: AuditEvent, nameOf: (name: string | undefined, id?: ID) => string = (n) => n ?? ''): string {
@@ -23,7 +24,7 @@ export function auditSentence(e: AuditEvent, nameOf: (name: string | undefined, 
     case 'user_removed':
       return `Removed ${who} from the workspace`;
     case 'workspace_role_changed':
-      return `Changed ${who}'s workspace role: ${role(e.fromRole)} → ${role(e.role)}`;
+      return `Changed ${who}'s workspace role: ${workspaceRole(e.fromRole)} → ${workspaceRole(e.role)}`;
     case 'project_created':
       return `Created the cloud project ${project}`;
     case 'member_added':
@@ -33,7 +34,7 @@ export function auditSentence(e: AuditEvent, nameOf: (name: string | undefined, 
     case 'member_role_changed':
       return `Changed ${who}'s role in ${project}: ${role(e.fromRole)} → ${role(e.role)}`;
     case 'project_creation_changed':
-      return `Set who can create cloud projects: ${e.setting === 'everyone' ? 'everyone' : 'Workspace admins only'}`;
+      return `Set who can create cloud projects: ${e.setting === 'everyone' ? 'Members and Workspace admins' : 'Workspace admins only'}`;
     case 'project_connected':
       return e.got ? `Got ${project} from QAI Cloud on QAI Desktop` : `Connected a QAI Desktop project to ${project}`;
     case 'project_disconnected':

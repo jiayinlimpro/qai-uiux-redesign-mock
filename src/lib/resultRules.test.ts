@@ -375,7 +375,7 @@ describe('result decisions follow their result (BR-SYNC-19, D99)', () => {
     expect(mergeResultDecisions(merged, mine).overrides).toHaveLength(2); // the same override is never added twice
     expect(decisionDiff(decisionKeys(mine), decisionKeys(theirs))).toEqual({ toSend: 1, toGet: 1 });
   });
-  it('each step keeps the newer Looks fine or Undo; flags are counted again', () => {
+  it('each step keeps the newer Looks fine and the newer Undo; the newer applies, flags are counted again', () => {
     const mine = setVisualDismissed(visual(), 1, true, { by: 'Sam Tan', at: '2026-11-28T10:00:00Z' });
     const theirs = setVisualDismissed(setVisualDismissed(visual(), 1, true, { by: 'Ali', at: '2026-11-27T10:00:00Z' }), 2, true, { by: 'Ali', at: '2026-11-27T11:00:00Z' });
     const merged = mergeResultDecisions(mine, theirs);
