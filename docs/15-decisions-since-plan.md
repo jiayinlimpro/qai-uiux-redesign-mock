@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D90, D99–D100, D109, D112, D113, D116, D118, D120, D121, D122, D123, D124, D126 and D127 (`12-decision-log.md`; D91–D98, D101–D108, D110–D111, D114–D115, D117, D119 and D125 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
+Decisions D24–D90, D99–D100, D109, D112, D113, D116, D118, D120, D121, D122, D123, D124, D126 and D127 (`12-decision-log.md`; D91–D98, D101–D108, D110–D111, D114–D115, D117, D119, D125 and D128 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 

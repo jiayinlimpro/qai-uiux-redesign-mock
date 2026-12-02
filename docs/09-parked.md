@@ -16,7 +16,7 @@ Kept for later, after the core is stable. Do not add UI for these unless marked 
 | Release tags / run names | Free-text run note, later release comparison |
 | ClickUp integration | Ticket creation; export results for execution tasks (today: Copy bug report only) |
 | Scheduling / CI triggers | Runs are manual |
-| Mobile web / native app targets | Keep "target" (browser + viewport) generic in the model |
+| Mobile web / native app targets | Handled outside the prototype: the engine developer has added mobile to the QAI product (2026-12). The prototype doesn't show it; keep "target" (browser + viewport) generic in the model. With QAI Cloud, mobile tests travel like any other test (no sync conflict expected) |
 | Credential security hardening | Encryption, masking policy (on hold) |
 | Collaboration / shared workspace | Handover via export/import only |
 | Second-person approval of overrides | Someone else confirms an override before it applies (D99 considered it; product owner: not now) |
