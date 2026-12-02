@@ -19,7 +19,7 @@
 **Saving** (as D32) Toggles and choices save at once with "Saved" (visual comparison, headless, parallel, default model, extension folder). Typed values use Save / Cancel (project name, run default numbers).
 **Sections**
 1. General: Project name (unique, BR-PROJECT-01, shown inline).
-2. AI: Default model (overridable per run). A model no provider offers any more stays visible, marked "not offered by your AI providers".
+2. AI: Default model (overridable per run). A model no provider offers any more stays visible, marked "not offered by your AI providers". With no AI provider (D113, D120): "Default model: none yet. Add an AI provider in Global settings to run with AI; you can test manually now." instead of the select; the first provider added sets it.
 3. Browser: Browser extension folder (optional; needs chrome/firefox/safari sub-folders). A folder missing one of them is refused with the missing names. Remove clears it.
 4. **Visual comparison**: checkbox "Compare screenshots with the previous run for all tests" (default on). Help: "Script replays only. Individual tests can be excluded in their Visual check tab. Changes are flagged, never failed."
 5. Run defaults (advanced): Headless · Parallel + workers (default 2, **1–8**; disabled while Parallel is off) · Max AI steps per test (default 40, **1–500**; above 100 the warning "Higher values increase AI cost per test", not blocking) · Max actions per step (default 10, **1–50**). Pre-fill the run dialog's Advanced section (BR-RUN-12, D38).

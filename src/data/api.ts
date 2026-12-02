@@ -185,7 +185,7 @@ export async function saveProfile(input: { name: string }): Promise<GlobalSettin
     }),
   );
 }
-/** Adds a provider (no id) or updates one. Empty secrets keep the saved ones. Shape to confirm. */
+/** Adds a provider (no id) or updates one. BR-PROVIDER-01: secrets are write-only; empty secrets keep the saved ones. Shape to confirm. */
 export async function saveProvider(input: ProviderInput, secrets: ProviderSecrets): Promise<AiProvider> {
   await delay();
   const given = Object.values(secrets).some((s) => Boolean(s?.trim()));

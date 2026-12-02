@@ -130,6 +130,7 @@ type ChatMessage =
 ## Data layer (`src/data/api.ts`) — the only functions screens use
 ```
 getGlobalSettings / saveGlobalSettings(settings, { typeSafeKey? })   // secrets are write-only (BR-PROVIDER-01)
+saveProfile({ name }) → GlobalSettings                               // D118: your name (Global settings › Account); refused once linked to QAI Cloud (D119)
 saveProvider(provider, { apiKey?, accessKeyId?, secretAccessKey? }) / removeProvider(id) → { switched[] } / listModels(providerKind)
                                                                      // Slice 2, shape to confirm (BR-PROVIDER-02/03; D120: the last one too, `to` = '' when none is left)
 getStorageUse() → { screenshots, bytes }   // D123: space screenshots use on this computer (mock: 150 KB each)
