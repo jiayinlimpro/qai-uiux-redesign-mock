@@ -6,7 +6,7 @@
  */
 import { createSeed, LOCAL_PROFILE_ID, type MockDb } from './seed';
 import type { ID } from '../types';
-import { checkCloud, connectProject, desktopOf, syncProject } from './syncEngine';
+import { audit, checkCloud, connectProject, desktopOf, syncProject } from './syncEngine';
 import { ALI, DEMO_USERS, MEI, NADIA, OMAR, SAM, userName, type MockWorld } from './world';
 import { addTeamHistory } from './dashboardSeed';
 
@@ -89,7 +89,21 @@ export function createWorld(now: string = new Date().toISOString()): MockWorld {
 
   checkCloud(w, SAM, QC, now);
   checkCloud(w, ALI, QC, now);
+  seedAuditHistory(w);
   return w;
+}
+
+/** D128: each cloud project's creation and first members, dated when it was created (the rest is recorded as it happens). */
+function seedAuditHistory(w: MockWorld): void {
+  const before = w.cloud.audit ?? [];
+  w.cloud.audit = [];
+  for (const p of w.cloud.projects) {
+    audit(w, p.createdBy, p.createdAt, { action: 'project_created', cloudProjectId: p.id, projectName: p.name });
+    for (const m of p.members.filter((x) => x.userId !== p.createdBy)) {
+      audit(w, p.createdBy, p.createdAt, { action: 'member_added', cloudProjectId: p.id, projectName: p.name, targetId: m.userId, targetName: userName(w, m.userId), role: m.role });
+    }
+  }
+  for (const e of before) w.cloud.audit.push({ ...e, id: `audit-${String(w.cloud.audit.length + 1).padStart(6, '0')}` });
 }
 
 /** D118: link a computer's profile to a QAI Cloud user; records made by the unlinked profile become theirs (who, not name). */

@@ -167,6 +167,7 @@ Sent results carry what the Suites tabs show (no logs, actions, AI thoughts, tok
 getGlobalSettings / saveGlobalSettings(settings, { typeSafeKey? })   // secrets are write-only (BR-PROVIDER-01)
 saveProvider(provider, { apiKey?, accessKeyId?, secretAccessKey? }) / removeProvider(id) → { switched[] } / listModels(providerKind)
                                                                      // Slice 2, shape to confirm (BR-PROVIDER-02/03; D120: the last one too, `to` = '' when none is left)
+listAuditEvents() → AuditEvent[]   // D128 (QAI Cloud, Workspace admins): { id, at, byId, by, action, cloudProjectId?, projectName?, targetId?, targetName?, role?, fromRole?, setting?, syncNumber?, got? }
 getStorageUse() → { screenshots, bytes }   // D123: space screenshots use on this computer (mock: 150 KB each)
 getAppVersion() → { version, updateReady? } / restartToUpdate() / simulateUpdateReady()   // D122; files carry { format, version (format number), qaiVersion }
 backUpEverything / restoreFromBackup(file) / resetSettings / factoryReset                         // Slice 2, shape to confirm (2.3 › Data)

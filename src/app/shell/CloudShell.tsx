@@ -22,7 +22,7 @@ const initials = (name: string) =>
  * QAI Cloud shell (D91, D92: looks like a website, never like the desktop app). Like Office for the web, Power BI service,
  * Tableau Cloud and Axure Cloud next to their desktop apps:
  * - a full-width deep violet top bar (the desktop has a neutral masthead and a left sidebar);
- * - the brand as an app tile with "QAI Cloud", the sections as top tabs (Projects · Users), the signed-in person as an avatar;
+ * - the brand as an app tile with "QAI Cloud", the sections as top tabs (Projects · Users · Audit log), the signed-in person as an avatar;
  * - no sidebar: pages are centred web pages; inside a project, a project header with tabs and Open in QAI Desktop.
  */
 export function CloudShell() {
@@ -30,7 +30,8 @@ export function CloudShell() {
   const user = useAsync(getCurrentUser, []);
   const me = user.status === 'ready' ? user.data : null;
   const onUsers = Boolean(matchPath(paths.cloudUsers, pathname));
-  const onProjects = !onUsers; // Projects, and everything inside a project
+  const onAudit = Boolean(matchPath(paths.cloudAudit, pathname));
+  const onProjects = !onUsers && !onAudit; // Projects, and everything inside a project
 
   // The browser tab says where you are, as websites do.
   useEffect(() => {
@@ -66,6 +67,12 @@ export function CloudShell() {
           {me && managesWorkspace(me.workspaceRole) && (
             <Link to={to.cloudUsers()} aria-current={onUsers ? 'page' : undefined} className={tab(onUsers)}>
               Users
+            </Link>
+          )}
+          {me && managesWorkspace(me.workspaceRole) && (
+            // D128: who did what in the workspace (Workspace admins).
+            <Link to={to.cloudAudit()} aria-current={onAudit ? 'page' : undefined} className={tab(onAudit)}>
+              Audit log
             </Link>
           )}
         </nav>

@@ -227,3 +227,21 @@ export interface ProjectSyncStatus {
   /** D99: result decisions made on results already in the cloud, each way (BR-SYNC-19). */
   decisionsToSend: number; decisionsToGet: number;
 }
+
+/** D128: what an audit log entry records (BR-AUDIT-01). */
+export type AuditAction =
+  | 'user_added' | 'user_removed' | 'workspace_role_changed'
+  | 'project_created' | 'member_added' | 'member_removed' | 'member_role_changed'
+  | 'project_creation_changed' | 'project_connected' | 'project_disconnected'
+  | 'synced' | 'signed_in' | 'signed_out';
+/**
+ * D128: one entry of the workspace audit log (QAI Cloud › Audit log). Written when it happens and never changed (rule 10):
+ * who (`byId`, `by` = the name then), when, what, and what it was about. Content changes are in each project's Sync history.
+ */
+export interface AuditEvent { id: ID; at: string; byId: ID; by: string; action: AuditAction;
+  cloudProjectId?: ID; projectName?: string;    // the cloud project it was about (its name then)
+  targetId?: ID; targetName?: string;           // the person it was about (their name then)
+  role?: string; fromRole?: string;             // roles given / changed (project or workspace role ids)
+  setting?: 'admins' | 'everyone';              // project_creation_changed
+  syncNumber?: number;                          // synced
+  got?: boolean }                               // project_connected: got from QAI Cloud (not connected from a local project)

@@ -7,6 +7,7 @@
  * implementation. No store access here.
  */
 import type {
+  AuditEvent,
   AccountContent,
   EnvironmentContent,
   ID,
@@ -76,6 +77,12 @@ export class SignedOutError extends Error {
     this.name = 'SignedOutError';
   }
 }
+/** D128 (BR-AUDIT-01): add an entry to the workspace audit log: who (their name now), when, what. */
+export function audit(w: MockWorld, byId: ID, at: string, e: Omit<AuditEvent, 'id' | 'at' | 'byId' | 'by'>): void {
+  const log = (w.cloud.audit ??= []);
+  log.push({ id: `audit-${String(log.length + 1).padStart(6, '0')}`, at, byId, by: userName(w, byId), ...e });
+}
+
 /** D122: this desktop's QAI is older than QAI Cloud accepts (BR-UPDATE-04). Local work goes on; syncing waits. */
 export class OutdatedAppError extends Error {
   constructor(version: string, minimum: string) {
@@ -799,6 +806,7 @@ export function syncProject(
       results: 0, // D101: results upload by themselves, never as part of a numbered Sync
       ...(decided.sent ? { decisions: decided.sent } : {}),
     });
+    audit(w, userId, now, { action: 'synced', cloudProjectId: cp.cloudProjectId, projectName: w.cloud.projects.find((p) => p.id === cp.cloudProjectId)?.name, syncNumber: number });
   }
   // An item that already matches the cloud but has no base yet (e.g. a copied project) is now based on the cloud's version,
   // so a later change on either side is a send or a get, not a conflict.
@@ -897,6 +905,7 @@ export function connectProject(w: MockWorld, userId: ID, projectId: ID, cloudPro
   for (const r of db.runs) if (r.projectId === projectId && !r.pulledAt && !r.runCode) r.runCode = userRunCode(w, userId);
   db.sync ??= {};
   db.sync[projectId] = { items: {}, pushedResultIds: [] };
+  audit(w, userId, now, { action: 'project_connected', cloudProjectId, projectName: cp!.name });
   return syncProject(w, userId, projectId, { note: 'First sync' }, now);
 }
 
@@ -924,6 +933,7 @@ export function getProjectFromCloud(w: MockWorld, userId: ID, cloudProjectId: ID
   db.sync ??= {};
   db.sync[project.id] = { items: {}, pushedResultIds: [] };
   syncProject(w, userId, project.id, {}, now);
+  audit(w, userId, now, { action: 'project_connected', cloudProjectId, projectName: cp.name, got: true });
   return project;
 }
 
@@ -932,6 +942,7 @@ export function disconnectProject(w: MockWorld, userId: ID, projectId: ID): void
   const db = desktopOf(w, userId);
   const project = db.projects.find((p) => p.id === projectId);
   if (!project?.cloud) return;
+  audit(w, userId, new Date().toISOString(), { action: 'project_disconnected', cloudProjectId: project.cloud.cloudProjectId, projectName: w.cloud.projects.find((p) => p.id === project.cloud!.cloudProjectId)?.name ?? project.cloud.name });
   delete project.cloud;
   delete db.sync?.[projectId];
 }

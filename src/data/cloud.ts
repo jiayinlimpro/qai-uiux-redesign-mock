@@ -4,6 +4,7 @@
  * The real product replaces this with calls to the QAI Cloud service; the shapes are what the screens need.
  */
 import type {
+  AuditEvent,
   AccountContent,
   CloudProject,
   EnvironmentContent,
@@ -41,6 +42,7 @@ import {
   SignedOutError,
   appVersionOf,
   assertCloudReachable,
+  audit,
   cloudBlock,
   bringBack,
   canSync,
@@ -698,6 +700,7 @@ export async function addWorkspaceUser(input: { name: string; email: string }): 
       if (w.cloud.users.some((u) => u.email.toLowerCase() === email)) throw new Error('Someone with this email is already in the workspace.');
       const user: User = { id: `u-${crypto.randomUUID().slice(0, 8)}`, name, email, workspaceRole: 'member', runCode: runCodeFor(name, w.cloud.users.map((u) => u.runCode)) };
       w.cloud.users.push(user);
+      audit(w, w.currentUserId, now(), { action: 'user_added', targetId: user.id, targetName: user.name });
       return user;
     }),
   );
@@ -718,6 +721,7 @@ export async function removeWorkspaceUser(userId: ID): Promise<void> {
     }
     for (const p of w.cloud.projects) p.members = p.members.filter((x) => x.userId !== userId);
     w.cloud.users = w.cloud.users.filter((x) => x.id !== userId);
+    audit(w, w.currentUserId, now(), { action: 'user_removed', targetId: u.id, targetName: u.name });
   });
 }
 
@@ -729,6 +733,8 @@ export async function setWorkspaceRole(userId: ID, role: WorkspaceRole): Promise
     const u = w.cloud.users.find((x) => x.id === userId);
     if (!u) return;
     if (role !== 'admin' && u.workspaceRole === 'admin' && w.cloud.users.filter((x) => x.workspaceRole === 'admin').length === 1) throw new LastAdminError('workspace');
+    if (u.workspaceRole === role) return;
+    audit(w, w.currentUserId, now(), { action: 'workspace_role_changed', targetId: u.id, targetName: u.name, fromRole: u.workspaceRole, role });
     u.workspaceRole = role;
   });
 }
@@ -744,6 +750,7 @@ export async function createCloudProject(name: string): Promise<CloudProject> {
       if (w.cloud.projects.some((p) => p.name.toLowerCase() === n.toLowerCase())) throw new Error('A cloud project with this name already exists.');
       const project: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name: n, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
       w.cloud.projects.push(project);
+      audit(w, w.currentUserId, project.createdAt, { action: 'project_created', cloudProjectId: project.id, projectName: project.name });
       return project;
     }),
   );
@@ -756,6 +763,7 @@ export async function addProjectMember(cloudProjectId: ID, userId: ID, role: Pro
     if (!w.cloud.users.some((u) => u.id === userId)) throw new Error('Unknown person.');
     if (p.members.some((m) => m.userId === userId)) throw new Error('Already a member.');
     p.members.push({ userId, role });
+    audit(w, w.currentUserId, now(), { action: 'member_added', cloudProjectId: p.id, projectName: p.name, targetId: userId, targetName: userName(w, userId), role });
   });
 }
 
@@ -767,6 +775,8 @@ export async function setProjectMemberRole(cloudProjectId: ID, userId: ID, role:
     const m = p.members.find((x) => x.userId === userId);
     if (!m) return;
     if (m.role === 'admin' && role !== 'admin' && p.members.filter((x) => x.role === 'admin').length === 1) throw new LastAdminError('project');
+    if (m.role === role) return;
+    audit(w, w.currentUserId, now(), { action: 'member_role_changed', cloudProjectId: p.id, projectName: p.name, targetId: userId, targetName: userName(w, userId), fromRole: m.role, role });
     m.role = role;
   });
 }
@@ -780,6 +790,7 @@ export async function removeProjectMember(cloudProjectId: ID, userId: ID): Promi
     if (!m) return;
     if (m.role === 'admin' && p.members.filter((x) => x.role === 'admin').length === 1) throw new LastAdminError('project');
     p.members = p.members.filter((x) => x.userId !== userId);
+    audit(w, w.currentUserId, now(), { action: 'member_removed', cloudProjectId: p.id, projectName: p.name, targetId: userId, targetName: userName(w, userId) });
   });
 }
 
@@ -822,7 +833,9 @@ export async function setProjectCreation(setting: 'admins' | 'everyone'): Promis
   await delay();
   mutateWorld((w) => {
     assertWorkspaceAdmin(w);
+    if ((w.cloud.settings?.projectCreation ?? 'admins') === setting) return;
     w.cloud.settings = { ...w.cloud.settings, projectCreation: setting };
+    audit(w, w.currentUserId, now(), { action: 'project_creation_changed', setting });
   });
 }
 
@@ -844,6 +857,7 @@ export async function createCloudProjectFrom(projectId: ID): Promise<{ project: 
       const name = isProjectNameTaken(local.name, names) ? uniqueProjectName(local.name, names) : local.name;
       const cp: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
       w.cloud.projects.push(cp);
+      audit(w, w.currentUserId, cp.createdAt, { action: 'project_created', cloudProjectId: cp.id, projectName: cp.name });
       connectProject(w, w.currentUserId, projectId, cp.id, now());
       return { project: desktopOf(w, w.currentUserId).projects.find((p) => p.id === projectId)!, cloudProjectId: cp.id };
     }),
@@ -870,6 +884,15 @@ export async function getProjectFromCloud(cloudProjectId: ID): Promise<Project> 
 export async function disconnectProject(projectId: ID): Promise<void> {
   await delay();
   mutateWorld((w) => disconnectIn(w, w.currentUserId, projectId));
+}
+
+// ---------- D128: the workspace audit log (QAI Cloud › Audit log, Workspace admins) ----------
+/** BR-AUDIT-02: every entry, oldest first; only a Workspace admin may read it. */
+export async function listAuditEvents(): Promise<AuditEvent[]> {
+  await delay();
+  const w = getWorld();
+  assertWorkspaceAdmin(w);
+  return structuredClone(w.cloud.audit ?? []);
 }
 
 // ---------- Prototype controls (16-cloud.md § Prototype controls; developers remove these with the mock) ----------
@@ -1028,6 +1051,7 @@ export async function signIn(): Promise<CloudSession> {
     delete db.session;
     const u = me(w);
     db.globalSettings = { ...db.globalSettings, profile: { id: u.id, name: u.name } };
+    audit(w, w.currentUserId, now(), { action: 'signed_in' });
     flushUploads(w, w.currentUserId, now());
   });
   return getSession();
@@ -1037,6 +1061,7 @@ export async function signOut(): Promise<void> {
   await delay();
   mutateWorld((w) => {
     desktopOf(w, w.currentUserId).session = 'signed_out';
+    audit(w, w.currentUserId, now(), { action: 'signed_out' });
   });
 }
 /** Prototype only (D119): the company ends this person's session (time limit, password change, IT). */

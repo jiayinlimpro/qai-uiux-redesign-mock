@@ -2,7 +2,7 @@
  * D91: the mock world behind QAI Desktop and QAI Cloud (docs/16-cloud.md). Types and demo users only.
  * Each demo user has their own desktop (as if on their own computer); the cloud is shared.
  */
-import type { CloudProject, ID, ItemRevision, Result, Run, SyncRecord, User } from '../types';
+import type { AuditEvent, CloudProject, ID, ItemRevision, Result, Run, SyncRecord, User } from '../types';
 import type { MockDb } from './seed';
 
 /** The fake cloud. Sent runs and results point at the cloud project (`run.projectId` = cloud project id). */
@@ -19,6 +19,8 @@ export interface CloudDb {
   results: Result[];
   /** D122: the oldest QAI Desktop that may sync, raised by the QAI team only when a change would break older desktops. */
   minDesktopVersion?: string;
+  /** D128: the workspace audit log, oldest first (BR-AUDIT). */
+  audit?: AuditEvent[];
 }
 
 export interface MockWorld {

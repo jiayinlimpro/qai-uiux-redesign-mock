@@ -31,6 +31,7 @@ import { CloudNoTestSelected, CloudSuitesScreen } from '@/screens/c-2-cloud-suit
 import { CloudTestDetail } from '@/screens/c-2-cloud-suites/CloudTestDetail';
 import { MembersScreen } from '@/screens/c-3-members/MembersScreen';
 import { UsersScreen } from '@/screens/c-4-users/UsersScreen';
+import { AuditLogScreen } from '@/screens/c-10-audit/AuditLogScreen';
 import { ProjectDashboardScreen } from '@/screens/c-5-project-dashboard/ProjectDashboardScreen';
 import { CloudEnvironmentsScreen } from '@/screens/c-6-cloud-environments/CloudEnvironmentsScreen';
 import { CloudKnowledgeScreen } from '@/screens/c-7-cloud-knowledge/CloudKnowledgeScreen';
@@ -105,6 +106,7 @@ const cloud: RouteObject = {
   children: [
     { path: paths.cloud, element: <CloudProjectsScreen /> },
     { path: paths.cloudUsers, element: <UsersScreen /> },
+    { path: paths.cloudAudit, element: <AuditLogScreen /> },
     {
       path: paths.cloudProject,
       element: <CloudProjectLayout />,

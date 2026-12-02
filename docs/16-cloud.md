@@ -1,7 +1,7 @@
 # 16 · QAI Cloud and project sync (D91 onward)
 
 Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
-data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119 and the cloud part of D122 (`12-decision-log.md`); rules are BR-SYNC
+data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128 and the cloud parts of D122–D124 and D126 (`12-decision-log.md`); rules are BR-SYNC
 and BR-DASH (`05-business-rules.md`); terms are in the glossary.
 
 ## Product shape
@@ -350,6 +350,12 @@ email summaries, custom widgets. D94: the cross-project dashboard.
   "Member") · Projects · ⋯ (Make Workspace admin / Make Workspace viewer / Make Member, the two it isn't; Remove from workspace).
   A legend under the table explains the three workspace roles and points to Members for project roles. **Add user** (name,
   email; joins as Member; prototype: no invitation email). The last Workspace admin stays.
+
+- **C.10 Audit log** (D128, BR-AUDIT; top tab for Workspace admins, after Users): "Who did what in this workspace. What changed
+  in tests, environments and knowledge is in each project's Sync history." Filters Person · Project · What, "n entries",
+  Export CSV; a dense table When · Who · What ("Changed Mei Wong's role in qcfixer.com: Viewer → Tester"; "Synced qcfixer.com
+  (Sync #1)" links to that Sync in Sync history). Starts with each project's creation and first members; everything after is
+  recorded as it happens. Others see "Only Workspace admins see the audit log."
 
 ## Prototype controls
 One **Prototype** menu in every masthead, with a dashed outline so it never reads as a product feature:

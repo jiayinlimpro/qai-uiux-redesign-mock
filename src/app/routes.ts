@@ -29,6 +29,7 @@ export const paths = {
   // QAI Cloud (D91, 16-cloud.md): a website in the real product; here routes in the same app.
   cloud: '/cloud', // C.1 Cloud projects
   cloudUsers: '/cloud/users', // C.4 Users (Workspace admins)
+  cloudAudit: '/cloud/audit', // C.10 Audit log (Workspace admins, D128)
   cloudProject: '/cloud/p/:cloudProjectId', // C.5 Project dashboard (D93): a project's landing page
   cloudSuites: '/cloud/p/:cloudProjectId/suites', // C.2 Suites, read-only
   cloudTest: '/cloud/p/:cloudProjectId/tests/:testId', // C.2 with a test selected (?tab=)
@@ -76,6 +77,7 @@ export const to = {
   syncHistory: (projectId: ID, sync?: number) => `/projects/${seg(projectId)}/history${query({ sync })}`,
   cloud: () => paths.cloud,
   cloudUsers: () => paths.cloudUsers,
+  cloudAudit: () => paths.cloudAudit,
   /** `environment`: open the project's Dashboard on one environment (BR-DASH-03). */
   cloudProject: (cloudProjectId: ID, environment?: string) => `/cloud/p/${seg(cloudProjectId)}${query({ env: environment })}`,
   cloudSuites: (cloudProjectId: ID) => `/cloud/p/${seg(cloudProjectId)}/suites`,
