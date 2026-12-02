@@ -1,7 +1,7 @@
 # 16 · QAI Cloud and project sync (D91 onward)
 
 Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
-data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128 and the cloud parts of D122–D124 and D126 (`12-decision-log.md`); rules are BR-SYNC
+data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128, D129 and the cloud parts of D122–D124 and D126 (`12-decision-log.md`); rules are BR-SYNC
 and BR-DASH (`05-business-rules.md`); terms are in the glossary.
 
 ## Product shape
@@ -154,7 +154,7 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
 - **Review before every Sync** (BR-SYNC-06): the Sync button opens the sync review; nothing changes until the person confirms.
 - **No live status**: no per-suite sync states, no background refresh, no "teammate has unpushed changes" notes. The cloud is
   checked when Projects opens, on **Check again**, and when the sync review opens.
-- **Numbered syncs**: a sync that sends library changes (or result decisions that waited offline) becomes **Sync #n** with
+- **Numbered syncs**: a sync that sends library changes becomes **Sync #n** (result decisions never do, D117, even ones that waited offline) with
   who, when and an optional note; each item it changed gets its next stored version. Results never make a numbered Sync
   (D101). A sync that only gets changes leaves no entry.
 - **Results and result decisions upload by themselves** (D101, BR-SYNC-20): the library stays manual and reviewed, but a run
@@ -266,7 +266,8 @@ says "<name> is in QAI Cloud" with **Invite teammates** (QAI Cloud › Members) 
 Projects › **Get project from cloud** and Projects › ⋯ › **Connect to cloud…** / **Disconnect from cloud…**, through one picker of
 cloud projects you are Admin, Editor or Tester in ("Your role · Empty / Has content"; one already on this computer can't be picked again).
 Connect sends everything as **Sync #1** ("First sync") and refuses a cloud project with content, pointing to Get project from
-cloud. Get project from cloud brings suites, environments (accounts without passwords: enter them on this computer, D103), knowledge and results.
+cloud. Connecting needs Admin or Editor in that cloud project: a Tester picking an empty one is told "You're a Tester in this cloud
+project, so you can't send a project's library to it. Ask an Admin or Editor to connect one, then use 'Get project from cloud'." Get project from cloud brings suites, environments (accounts without passwords: enter them on this computer, D103), knowledge and results.
 
 ## QAI Cloud looks like a website (D92)
 Products with a desktop app and a cloud version make the web version look like a website so people always know where they are

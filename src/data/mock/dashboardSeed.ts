@@ -92,7 +92,7 @@ function teamRun(w: MockWorld, userId: ID, projectId: ID, id: ID, envName: strin
       durationMs: steps.length * STEP_MS,
       flags: {},
       stepsSource: 'test',
-      ...(o.override ? { overrides: [{ status: 'passed' as const, reason: o.override.reason, proofName: o.override.proofName, by: userName(w, userId), at: plus(startedAt, 90) }] } : {}),
+      ...(o.override ? { overrides: [{ status: 'passed' as const, reason: o.override.reason, proofName: o.override.proofName, by: userName(w, userId), byId: userId, at: plus(startedAt, 90) }] } : {}),
     };
     db.results.push(result);
   }
@@ -246,8 +246,8 @@ function retailHistory(w: MockWorld, now: Date): void {
   const chk04Result = ali.results.find((r) => r.runId === 'run-ali-retail-2' && r.testId === 't-retail-chk-04');
   if (chk04Result) {
     const mark = { note: 'Payment sandbox rejects the test card; the client is fixing the sandbox.', ticketRef: 'RET-88' };
-    chk04Result.knownIssue = { ...mark, markedAt: marked, by: userName(w, ALI) };
-    chk04Result.knownIssueHistory = [{ ...mark, at: marked, by: userName(w, ALI) }];
+    chk04Result.knownIssue = { ...mark, markedAt: marked, by: userName(w, ALI), byId: ALI };
+    chk04Result.knownIssueHistory = [{ ...mark, at: marked, by: userName(w, ALI), byId: ALI }];
   }
   const cat02 = ali.tests.find((t) => t.id === 't-retail-cat-02')!;
   cat02.expectedResult = 'Only products available in size M are listed, and the filter chip shows "Size: M".';

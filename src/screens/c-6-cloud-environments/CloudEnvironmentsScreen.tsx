@@ -9,7 +9,7 @@ import { useCloudProject } from '../c-2-cloud-suites/cloudContext';
 
 /**
  * C.6 QAI Cloud › project › Environments (D95): the environments, platforms (a URL per environment) and accounts the
- * team synced, read-only. Passwords are never shown. QAs change them in QAI Desktop and sync.
+ * team synced, read-only. Passwords are never shown. Admins and Editors change them in QAI Desktop and sync.
  */
 export function CloudEnvironmentsScreen() {
   const { view } = useCloudProject();
@@ -31,7 +31,7 @@ export function CloudEnvironmentsScreen() {
       </div>
       {d.environments.length === 0 && d.platforms.length === 0 ? (
         <EmptyState icon={Server} title="No environments synced yet">
-          They appear once a QA sets them up in QAI Desktop and syncs.
+          They appear once someone sets them up in QAI Desktop and syncs.
         </EmptyState>
       ) : (
         <>

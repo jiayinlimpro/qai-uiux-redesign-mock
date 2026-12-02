@@ -50,7 +50,7 @@ export function ProjectDashboardScreen() {
     return (
       <div className="mx-auto max-w-6xl p-6">
         <EmptyState icon={Library} title="Nothing synced yet">
-          The dashboard fills in once a QA connects a local project to this cloud project in QAI Desktop and syncs results.
+          The dashboard fills in once an Admin or Editor connects a local project to this cloud project in QAI Desktop and syncs results.
         </EmptyState>
       </div>
     );

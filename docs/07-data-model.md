@@ -132,7 +132,7 @@ type ChatMessage =
 ### QAI Cloud and project sync (D91, D95, `16-cloud.md`)
 Additions to the entities above (all optional, so older data stays valid):
 - `Project.cloud?: { cloudProjectId; name; connectedAt; role? }` (role: your project role from the last check, D106): connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
-- `Run.screenshotsAt?: string` (D108, this computer: when a teammate's run's screenshots were downloaded) · `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
+- `Run.screenshotsAt?: string` (D108, this computer: a teammate's run whose screenshots are here, and when it was last opened; D123: the teammates' screenshot cache of 2 GB drops the runs opened longest ago first) · `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action, BR-SYNC-11, D98, D99).
 ```ts
 type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
 interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole; runCode: string }   // runCode: "ST" → "Run ST-12" (D105)
@@ -158,16 +158,24 @@ interface SyncItem { key /* "<kind>:<itemId>" */; kind; module; itemId; name; di
   change; cloudChange?; cloud?: { by; at; sync }; blocked?: boolean }   // blocked: your role can't send it (D106)
 interface ProjectSyncStatus { projectId; cloudProjectId; cloudProjectName; offline; lastCheckedAt?; lastSyncedAt?; canSync;
   items: SyncItem[]; resultsToSend: number; resultsToGet: number;
-  decisionsToSend: number; decisionsToGet: number }   // D99: result decisions on results both sides have (BR-SYNC-19)
+  decisionsToSend: number; decisionsToGet: number;   // D99: result decisions on results both sides have (BR-SYNC-19)
+  session?: 'signed_out' | 'expired';   // D119: not signed in to QAI Cloud here ('expired': the company ended it); syncing waits
+  noAccess?: boolean;                   // D119: no longer a member of this cloud project (sync stops; the local copy stays)
+  outdated?: { minimum: string } }      // D122: this QAI is older than QAI Cloud accepts (BR-UPDATE-04): update to sync
+type AuditAction = 'user_added'|'user_removed'|'workspace_role_changed'|'project_created'|'member_added'|'member_removed'|'member_role_changed'
+  |'project_creation_changed'|'project_connected'|'project_disconnected'|'synced'|'signed_in'|'signed_out';   // D128, BR-AUDIT-01
+interface AuditEvent { id; at; byId: ID; by /* name then */; action: AuditAction; cloudProjectId?; projectName?; targetId?; targetName?;
+  role?; fromRole?; setting?: 'admins'|'everyone'; syncNumber?; got? }   // D128: append-only; QAI Cloud › Audit log
+interface CloudSession { state: 'signed_in'|'signed_out'|'expired'; user: { id; name; email }; workspace: string; needsUpdate?: { minimum } }   // D119, D122
 ```
 Sent results carry what the Suites tabs show (no logs, actions, AI thoughts, token usage) with their run's summary (BR-SYNC-09).
 
 ## Data layer (`src/data/api.ts`) — the only functions screens use
 ```
 getGlobalSettings / saveGlobalSettings(settings, { typeSafeKey? })   // secrets are write-only (BR-PROVIDER-01)
+saveProfile({ name }) → GlobalSettings                               // D118: your name (Global settings › Account); refused once linked to QAI Cloud (D119)
 saveProvider(provider, { apiKey?, accessKeyId?, secretAccessKey? }) / removeProvider(id) → { switched[] } / listModels(providerKind)
                                                                      // Slice 2, shape to confirm (BR-PROVIDER-02/03; D120: the last one too, `to` = '' when none is left)
-listAuditEvents() → AuditEvent[]   // D128 (QAI Cloud, Workspace admins): { id, at, byId, by, action, cloudProjectId?, projectName?, targetId?, targetName?, role?, fromRole?, setting?, syncNumber?, got? }
 getStorageUse() → { screenshots, bytes }   // D123: space screenshots use on this computer (mock: 150 KB each)
 getAppVersion() → { version, updateReady? } / restartToUpdate() / simulateUpdateReady()   // D122; files carry { format, version (format number), qaiVersion }
 backUpEverything / restoreFromBackup(file) / resetSettings / factoryReset                         // Slice 2, shape to confirm (2.3 › Data)
@@ -239,10 +247,13 @@ listWorkspaceUsers · addWorkspaceUser · removeWorkspaceUser · setWorkspaceRol
 createCloudProject (as the workspace setting allows, D110) · addProjectMember · setProjectMemberRole · removeProjectMember   // members: project Admin or Workspace admin
 getProjectCreation · setProjectCreation('everyone'|'admins') · createCloudProjectFrom(projectId)             // D110: workspace setting; create from a local project (you become Admin, Sync #1)
 listConnectableCloudProjects · connectProjectToCloud(projectId, cloudProjectId) · getProjectFromCloud(cloudProjectId) · disconnectProject(projectId)   // BR-SYNC-17
-// Prototype only (go with the mock): getPrototypeState · switchUser(userId) · setOffline(on) · applyDemoScenario(n)
+getSession() → CloudSession · signIn() → CloudSession · signOut()   // D119: QAI Cloud sign-in on this computer; signIn links the profile and sends what waited
+listPeople() → { id, name }[]                                        // D118: the workspace's people with their current names (names on records)
+listAuditEvents() → AuditEvent[]                                     // D128: Workspace admins only (BR-AUDIT-02)
+// Prototype only (go with the mock): getPrototypeState · switchUser(userId) · setOffline(on) · applyDemoScenario(n) · expireSession() (D119) · setDesktopOutdated(on) (D122)
 ```
 `data/cloud.ts` holds the cloud functions and is re-exported by `api.ts`; screens still import only `data/api`. The mock keeps a
-**world** (`mock/world.ts`): one desktop per demo user plus the cloud; `getDb()` is the current user's desktop (D91).
+**world** (`mock/world.ts`): one desktop per demo user plus the cloud; `getDb()` is the current user's desktop (D91). The cloud also holds `minDesktopVersion?` (D122: the oldest QAI that may sync) and `audit?: AuditEvent[]` (D128).
 Dev helpers in the mock store: `setMockLatency(min, max)` and `setMockFailure(on)` (every call fails like a lost connection) let checks show each screen's loading and error states; they last for the browser tab (session storage), so app-start states can be checked after a reload. Mock-only store fields (not domain types): `accountPasswords`, `replacedTests` (a library test before an AI case replaced it, for Undo, D65), `simulatedTurns` (chat → when the simulated reply is due, so a turn keeps going after a reload, D66). Mock implementation: in-memory store seeded from fixtures; persist to localStorage; simulate latency (200–500 ms) and a live run via timers (`src/data/mock/runEngine.ts`: one tick per 500 ms, AI steps take 3 ticks, replay steps 1; a run that was running keeps going after a reload). Results carry mock technical evidence (`src/data/mock/evidence.ts`: plain-language actions with raw action + locator, page URL per step, the AI's full thought on AI steps, tokens from the cost, knowledge in scope, a short log; D58). Simulated outcome: a test whose previous result was Failed or Couldn't complete repeats it; a never-run Likely bug test fails as a product bug; everything else passes. Cost: AI run $0.05–$0.24, each replay $0.02.
 
 ## Sample data (one consistent world)

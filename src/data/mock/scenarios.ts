@@ -65,13 +65,13 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: 7,
-    title: 'Admin creates a cloud project, QA connects',
+    title: 'Admin creates a cloud project, an Editor connects',
     description: 'As Nadia: New cloud project "Client HRMS", add Sam and Ali. Then as Sam: Projects › Client HRMS › ⋯ › Connect to cloud.',
     open: { userId: NADIA, screen: 'cloud' },
   },
   {
     id: 8,
-    title: 'Another QA gets the project',
+    title: 'Another Editor gets the project',
     description: 'Sam connected Client HRMS. As Ali: Projects › Get project from cloud › Client HRMS.',
     open: { userId: ALI, screen: 'projects' },
   },
@@ -318,7 +318,7 @@ function addHrmsSuites(db: MockDb, at: string): void {
   }
 }
 
-/** Nadia created the cloud project Client HRMS (empty) with Sam and Ali as QA and Mei as Viewer. */
+/** Nadia created the cloud project Client HRMS (empty) with Sam and Ali as Editors and Mei as Viewer. */
 function addHrmsCloudProject(w: MockWorld, at: string): ID {
   const id = 'cp-hrms';
   w.cloud.projects.push({

@@ -133,6 +133,26 @@ return value were decided by the prototype and need the backend's agreement.
 | `restoreToTray(testIds)` | `TestCase[]` | **Shape to confirm** | Restore, and Undo of Discard / Move (replaced tests get their previous version back). |
 | `moveToSuites(testIds)` | `{ moved, replaced, blocked }` | **Shape to confirm** | BR-EXPLORE-05. |
 
+
+### QAI Cloud functions (`src/data/cloud.ts`, cloud branch)
+
+All **Mock**: in the real product each is a call to the QAI Cloud server, which checks the person's role (BR-SYNC-15) and
+refuses when signed out (`SignedOutError`), offline (`OfflineError`) or out of date (`OutdatedAppError`, BR-UPDATE-04).
+Signatures and returned shapes: `07-data-model.md` § Data layer.
+
+| Functions | Used by | Real product |
+|---|---|---|
+| `listSyncStatuses`, `getSyncStatus` | Projects sync lines, top-bar chip | One status call per connected project; the cloud's latest revisions vs this computer's (BR-SYNC-02/03) |
+| `getSyncReview`, `syncProject` | 1.5 Sync review | Send held-back-aware item changes and get the cloud's, in one commit; conflicts by revision (BR-SYNC-06/07/13/22); a numbered Sync only for library changes (BR-SYNC-05) |
+| `getSyncHistory`, `getSyncChange`, `bringBackVersion` | 1.6 Sync history, C.8 | Every stored revision per item (BR-SYNC-16) |
+| `listConnectableCloudProjects`, `connectProjectToCloud`, `getProjectFromCloud`, `disconnectProject`, `createCloudProjectFrom`, `getProjectCreation` | Projects (Connect, Get project) | BR-SYNC-17: connect only to an empty project as Admin or Editor; get as Admin, Editor or Tester |
+| `listRunUploads`, `fetchRunScreenshots` | Runs, Run results | Results upload as they finish (D101); teammates' screenshots on open, in a 2 GB cache (D108, D123) |
+| `getSession`, `signIn`, `signOut` | Account menu, Projects, Global settings | Company sign-in (OIDC with PKCE) in the system browser; tokens in the OS keychain (D119) |
+| `listPeople` | Names on records | The workspace's people and current names (D118) |
+| `getCurrentUser`, `listCloudProjects`, `getCloudProjectView`, `getCloudTestHistory`, `listCloudRuns`, `getCloudRun`, `getCloudEnvironments`, `getCloudKnowledge`, `getProjectDashboard`, `findLocalProject` | QAI Cloud pages C.1–C.9 | Read-only views; passwords never returned (D103) |
+| `listWorkspaceUsers`, `addWorkspaceUser`, `removeWorkspaceUser`, `setWorkspaceRole`, `setProjectCreation`, `createCloudProject`, `addProjectMember`, `setProjectMemberRole`, `removeProjectMember` | C.3 Members, C.4 Users | Admin actions; each writes an audit entry in the same transaction (BR-AUDIT-01) |
+| `listAuditEvents` | C.10 Audit log | Append-only, Workspace admins only (D128) |
+| `getPrototypeState`, `switchUser`, `setOffline`, `applyDemoScenario`, `expireSession`, `setDesktopOutdated` | Prototype menu | **Prototype only**: removed with the mock (§ 8) |
 ## 4. Open questions for engine developers (`10-open-questions.md`)
 
 | # | Question (short) | Assumed | Affects |

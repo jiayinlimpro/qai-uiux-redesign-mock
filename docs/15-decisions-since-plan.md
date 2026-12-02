@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D128 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
+Decisions D24–D129 (`12-decision-log.md`) compared with the original spec. One line each: what changed and where.
 This is the short version of `12-decision-log.md`: one line per decision; the log has the reasons and rejected options.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
@@ -103,6 +103,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D126 | Changed | Visual comparison: the latest earlier replay by run start; with QAI Cloud a teammate's replay counts (downloaded quietly; offline, the latest one here) | 05 BR-VISUAL-02 · 14 · 16 |
 | D127 | Added | Passwords never written into scripts, results, bug reports or synced data (a reference to the account instead); AI sees a placeholder | 05 BR-SECRET · 14 |
 | D128 | Added | QAI Cloud › Audit log for Workspace admins: people, roles, projects, settings, connections, syncs, sign-ins; filters and CSV | 05 BR-AUDIT · 02 · 07 · 14 · 16 |
+| D129 | Changed | Cross-check: only Admin or Editor connects; decisions never number a Sync; baseline screenshots count in the cache; badges reference; docs aligned | 05 BR-SYNC-05/17 · 02 · 03 · 07 · 14 · 16 · screens 02, 06, 07 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).

@@ -45,7 +45,7 @@ COLLAPSED
 **Top bar (the masthead after the brand)**
 - Left: breadcrumb `All projects / project name / section / item` (e.g. `All projects / qcfixer.com / Runs / Run #12`), one line (D75). Each crumb except the last is a link: **All projects** → Projects, the project name → Overview.
   **The breadcrumb shows pages, not selections inside a page** (D31). Pages such as `Run #12`, `Edit test`, `New test` are items (`All projects / qcfixer.com / Suites / New test`). Selecting a test in Suites or a result in Run results does **not** change the breadcrumb; the detail header shows the selection. Dialogs (New project, Import) do not change it either.
-- Right: **AI explore** button (sparkle icon; `soft` style so each page's own primary action leads, D121); in a connected project, the **"↑ n to send"** chip before it when library changes wait (D101, D114). Nothing else (no project switcher, no settings, no theme).
+- Right: **AI explore** button (sparkle icon; `soft` style so each page's own primary action leads, D121); QAI Cloud branch: the dashed **Prototype** menu and the **account** button (initials; D119) sit at the far right of every masthead; in a connected project, the **"↑ n to send"** chip before it when library changes wait (D101, D114). Nothing else (no project switcher, no settings, no theme).
 
 ### C. AI explore workspace (focused)
 Replaces the whole window: header `≡ · ← Back to project · AI explore · <project name>`, the same static masthead as the project shell (D74), in the chat list's colour: "≡", **Back to project** and the title never move; only the line under it follows the chat list's edge. Left = chat list of this project and, under the chat history, always visible, **Ready for Suites (n)** (opens 3.5, a large centre modal); right = chat. No project sidebar. "≡" (and Ctrl+B / ⌘B) collapses the chat list to a 64 px icon rail (New chat, Ready for Suites with its count; tooltips), remembered separately (D71, D74). Rows keep the 40 px height and icon column of the project sidebar.
@@ -97,6 +97,7 @@ A website in the real product; here routes under `/cloud` in the same app, reach
 | C.9 | QAI Cloud › Runs and a run's results, read-only (D98) | `/cloud/p/:cloudProjectId/runs`, `/cloud/p/:cloudProjectId/runs/:runId?result=&browser=` | 16-cloud.md |
 | C.3 | QAI Cloud › Members | `/cloud/p/:cloudProjectId/members` | 16-cloud.md |
 | C.4 | QAI Cloud › Users (Workspace admins) | `/cloud/users` | 16-cloud.md |
+| C.10 | QAI Cloud › Audit log (Workspace admins, D128) | `/cloud/audit` | 16-cloud.md |
 
 **First launch**: if no AI provider is configured → `/welcome`, then `/projects`. D113: Skip for now on Welcome also goes to `/projects` and Welcome is not shown again. D120: removing the last provider doesn't bring Welcome back either; Reset settings does.
 **Startup with an interrupted run**: Overview shows the resume banner (no forced dialog).

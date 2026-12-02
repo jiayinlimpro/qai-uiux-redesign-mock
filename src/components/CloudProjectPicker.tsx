@@ -45,7 +45,10 @@ export function CloudProjectPicker({
   const canCreate = mode === 'connect' && list.status === 'ready' && list.data.creation.youCan;
   const creating = chosen === NEW;
   const pick = options.find((o) => o.id === chosen);
-  const blocked = mode === 'connect' && pick && !pick.empty;
+  // BR-SYNC-17: connect only to an empty cloud project, as its Admin or Editor (a Tester gets the project instead, D106).
+  const notEmpty = mode === 'connect' && pick && !pick.empty;
+  const testerOnly = mode === 'connect' && pick && pick.empty && pick.role === 'tester';
+  const blocked = notEmpty || testerOnly;
 
   async function go() {
     if ((!pick && !creating) || blocked) return;
@@ -158,7 +161,13 @@ export function CloudProjectPicker({
               </ul>
             </fieldset>
           )}
-          {blocked && (
+          {testerOnly && (
+            <p role="alert" className="flex items-start gap-2 text-cc-text">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              You're a Tester in this cloud project, so you can't send a project's library to it. Ask an Admin or Editor to connect one, then use 'Get project from cloud'.
+            </p>
+          )}
+          {notEmpty && (
             <p role="alert" className="flex items-start gap-2 text-cc-text">
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               This cloud project already has content. Use 'Get project from cloud' on the Projects page.

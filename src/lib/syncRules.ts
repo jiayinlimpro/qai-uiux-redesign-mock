@@ -608,6 +608,7 @@ export function testFields(t: SyncedTest, knowledgeName: (id: ID) => string | un
     { label: 'Text that must appear', value: t.expectedKeywords ?? '' },
     { label: 'Start page', value: t.startPage ?? '' },
     { label: 'Browser preference', value: (t.browserPreference ?? []).map((b) => browserName[b] ?? b).join(', ') },
+    // BR-SYNC-12: links travel by id; one to an item that no longer exists reads "A removed knowledge item".
     { label: 'Linked knowledge', value: t.linkedKnowledge.map((id) => knowledgeName(id) ?? 'A removed knowledge item').join(', ') },
     { label: 'Test data', value: testData },
     { label: 'Visual check', value: visual },

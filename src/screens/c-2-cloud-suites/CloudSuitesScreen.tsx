@@ -51,7 +51,7 @@ export function CloudSuitesScreen() {
     return (
       <div className="p-10">
         <EmptyState icon={Library} title="No suites yet">
-          This cloud project is empty. A QA connects a local project to it in QAI Desktop (Projects › ⋯ › Connect to cloud); the first sync sends everything.
+          This cloud project is empty. An Admin or Editor connects a local project to it in QAI Desktop (Projects › ⋯ › Connect to cloud); the first sync sends everything.
         </EmptyState>
       </div>
     );

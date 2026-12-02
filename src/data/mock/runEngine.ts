@@ -13,7 +13,7 @@ import { actionsFor, aiThoughtFor, intentSteps, logsFor, startUrl, urlsFor, usag
 import { knowledgeForRun } from '@/lib/runRules';
 import { carriedKnownIssue, latestResultBefore, notComparedReason, previousReplayOf } from '@/lib/resultRules';
 import { getDb, getWorld, mutate, mutateWorld } from './store';
-import { cloudBlock, uploadRun } from './syncEngine';
+import { cloudBlock, keepTeammateScreenshots, uploadRun } from './syncEngine';
 
 /** D101: a run uploads as it goes (each result, state changes); a project that is not connected does nothing. */
 function upload(runId: ID): void {
@@ -370,7 +370,7 @@ function previousReplay(db: ReturnType<typeof getDb>, testId: ID, run: Run, scri
 /** D126: the replay compared with is a teammate's run whose screenshots aren't here yet: download them (quietly). */
 function fetchBaseline(db: ReturnType<typeof getDb>, replay: Result): void {
   const rr = db.runs.find((r) => r.id === replay.runId);
-  if (rr?.pulledAt && !rr.screenshotsAt) rr.screenshotsAt = new Date().toISOString();
+  if (rr?.pulledAt) keepTeammateScreenshots(db, rr.id, new Date().toISOString()); // counts in the 2 GB cache (D123)
 }
 
 // ---------- controls ----------

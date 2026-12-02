@@ -116,7 +116,7 @@ function ProjectCard({ p }: { p: CloudProjectSummary }) {
 
       <div className="flex-1 px-5 py-4">
         {empty ? (
-          <p className="rounded-control border border-dashed border-border px-3 py-3 text-label font-normal text-text-muted">Nothing synced yet. A QA connects a local project in QAI Desktop.</p>
+          <p className="rounded-control border border-dashed border-border px-3 py-3 text-label font-normal text-text-muted">Nothing synced yet. An Admin or Editor connects a local project in QAI Desktop.</p>
         ) : (
           <>
             <div className="flex items-baseline justify-between gap-2">

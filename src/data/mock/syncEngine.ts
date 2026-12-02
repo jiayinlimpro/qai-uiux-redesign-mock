@@ -28,10 +28,11 @@ import type {
   SyncKind,
   TestCase,
 } from '../types';
-import { canSyncAs } from '@/lib/accessRules';
+import { canChangeLibrary, canSyncAs } from '@/lib/accessRules';
 import { changeEffect } from '@/lib/suiteRules';
 import { decisionDiff, decisionKeys, mergeResultDecisions } from '@/lib/resultRules';
 import { needsUpdateToSync } from '@/lib/versions';
+import { TEAMMATE_SCREENSHOT_CACHE_BYTES, runsToEvict, screenshotIdsOf } from '@/lib/storageRules';
 import { APP_VERSION } from './seed';
 import {
   NO_SUITE_ID,
@@ -77,6 +78,22 @@ export class SignedOutError extends Error {
     this.name = 'SignedOutError';
   }
 }
+/** Mock: an average step screenshot (150 KB), for the space used and the teammates' cache. Real: measured on disk. */
+export const MOCK_SCREENSHOT_BYTES = 150 * 1024;
+/**
+ * D108, D123 (BR-KEEP-02): a teammate's run's screenshots are here now (opened, or fetched as a visual baseline, D126):
+ * mark it opened, then keep teammates' screenshots under the cache limit, the runs opened longest ago going first.
+ */
+export function keepTeammateScreenshots(db: MockDb, runId: ID, now: string): void {
+  const run = db.runs.find((r) => r.id === runId);
+  if (!run?.pulledAt) return;
+  run.screenshotsAt = now;
+  const cached = db.runs
+    .filter((r) => r.pulledAt && r.screenshotsAt)
+    .map((r) => ({ runId: r.id, openedAt: r.screenshotsAt!, bytes: screenshotIdsOf(db.results.filter((x) => x.runId === r.id)).size * MOCK_SCREENSHOT_BYTES }));
+  for (const id of runsToEvict(cached, TEAMMATE_SCREENSHOT_CACHE_BYTES, runId)) delete db.runs.find((r) => r.id === id)!.screenshotsAt;
+}
+
 /** D128 (BR-AUDIT-01): add an entry to the workspace audit log: who (their name now), when, what. */
 export function audit(w: MockWorld, byId: ID, at: string, e: Omit<AuditEvent, 'id' | 'at' | 'byId' | 'by'>): void {
   const log = (w.cloud.audit ??= []);
@@ -92,7 +109,7 @@ export class OutdatedAppError extends Error {
 }
 /** D122: this computer's QAI version. */
 export const appVersionOf = (db: MockDb): string => db.app?.version ?? APP_VERSION;
-/** D119, D122: why this computer can't reach QAI Cloud now, if it can't: offline, signed out, the sign-in ended, or QAI too old. */
+/** D119, D122 (BR-SYNC-23, BR-UPDATE-04): why this computer can't reach QAI Cloud now, if it can't: offline, signed out, the sign-in ended, or QAI too old. */
 export function cloudBlock(db: MockDb, w: MockWorld): 'offline' | 'signed_out' | 'expired' | 'outdated' | null {
   if (db.offline) return 'offline';
   if (db.session) return db.session;
@@ -757,7 +774,8 @@ export function syncProject(
   const local = localItems(db, projectId);
   const toSend = resultsToSend(db, projectId);
   // D101: results upload by themselves; only items and result decisions that waited make a numbered Sync.
-  const number = outgoing.length || status.decisionsToSend ? w.cloud.syncs.filter((s) => s.cloudProjectId === cp.cloudProjectId).reduce((n, s) => Math.max(n, s.number), 0) + 1 : undefined;
+  // BR-SYNC-05 (D117): only library changes make a numbered Sync; result decisions go up by themselves, never numbered.
+  const number = outgoing.length ? w.cloud.syncs.filter((s) => s.cloudProjectId === cp.cloudProjectId).reduce((n, s) => Math.max(n, s.number), 0) + 1 : undefined;
   const changes: SyncChange[] = [];
   for (const i of outgoing) {
     const here = local.get(i.key)?.content;
@@ -897,6 +915,8 @@ export function connectProject(w: MockWorld, userId: ID, projectId: ID, cloudPro
   if (!project || !cp) throw new Error('Project not found.');
   if (project.cloud) throw new Error('This project is already connected. Disconnect it first.');
   assertCanSync(w, cloudProjectId, userId);
+  // BR-SYNC-17: connecting sends the whole library as Sync #1, so it needs a role that may change the library (D106: not a Tester).
+  if (!canChangeLibrary(roleIn(w, cloudProjectId, userId))) throw new Error('Only an Admin or Editor of this cloud project can connect a project to it. As a Tester, use Get project from cloud.');
   assertCloudReachable(db, w);
   if (cloudProjectHasContent(w, cloudProjectId)) throw new CloudProjectNotEmptyError();
   if (db.projects.some((p) => p.cloud?.cloudProjectId === cloudProjectId)) throw new Error('Another project on this computer is already connected to it.');
