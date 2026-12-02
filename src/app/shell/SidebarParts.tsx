@@ -5,6 +5,8 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { QaiMark } from '@/components/QaiMark';
 import { to } from '@/app/routes';
 import { cn } from '@/lib/utils';
+import { getAppVersion } from '@/data/api';
+import { useAsync } from '@/app/hooks/useAsync';
 
 /*
  * Sidebar geometry (D74). One icon column, centred 32 px from the window edge, in both states:
@@ -96,13 +98,15 @@ interface NavItemProps {
   current?: boolean;
   collapsed?: boolean;
   state?: unknown;
+  /** A small dot on the icon with this text for screen readers (e.g. "update ready", D122). */
+  marker?: string;
 }
 
 /**
  * Icon + label nav row, 40 px high in both states, icon in the same spot (D74). Collapsed: icon only; the label stays
  * the link's accessible name and shows as a tooltip on hover and keyboard focus.
  */
-export function NavItem({ to: target, icon: Icon, label, active, current = false, collapsed = false, state }: NavItemProps) {
+export function NavItem({ to: target, icon: Icon, label, active, current = false, collapsed = false, state, marker }: NavItemProps) {
   const link = (
     <Link
       to={target}
@@ -114,8 +118,14 @@ export function NavItem({ to: target, icon: Icon, label, active, current = false
         active ? 'bg-accent-soft font-semibold text-accent-soft-text' : 'text-text hover:bg-hover',
       )}
     >
-      <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-      <span className={collapsed ? 'sr-only' : 'truncate'}>{label}</span>
+      <span className="relative inline-flex shrink-0">
+        <Icon aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        {marker && <span aria-hidden="true" className="absolute -right-1 -top-1 size-2 rounded-full bg-accent ring-2 ring-surface-muted" />}
+      </span>
+      <span className={collapsed ? 'sr-only' : 'truncate'}>
+        {label}
+        {marker && <span className="sr-only">, {marker}</span>}
+      </span>
     </Link>
   );
   return collapsed ? (
@@ -130,6 +140,9 @@ export function NavItem({ to: target, icon: Icon, label, active, current = false
 /** Global settings pinned bottom-left. Remembers where it was opened from so "Back" can return there (screens/01-global.md 2.3). */
 export function GlobalSettingsLink({ collapsed = false }: { collapsed?: boolean }) {
   const location = useLocation();
+  // D122: an update downloaded in the background shows as a quiet dot; Global settings › About QAI restarts to install it.
+  const app = useAsync(getAppVersion, []);
+  const updateReady = app.status === 'ready' && Boolean(app.data.updateReady);
   return (
     <NavItem
       to={to.globalSettings()}
@@ -138,6 +151,7 @@ export function GlobalSettingsLink({ collapsed = false }: { collapsed?: boolean 
       active={false}
       collapsed={collapsed}
       state={{ from: location.pathname + location.search }}
+      {...(updateReady ? { marker: 'update ready' } : {})}
     />
   );
 }

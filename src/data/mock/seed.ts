@@ -57,7 +57,12 @@ export interface MockDb {
   replacedTests: Record<ID, TestCase>;
   /** Mock-only: simulated AI turns still "thinking", chat id → when the reply is due (D66). */
   simulatedTurns: Record<ID, string>;
+  /** Mock-only (D122): this computer's QAI version and an update downloaded in the background; absent = APP_VERSION, none ready. */
+  app?: { version: string; updateReady?: string };
 }
+
+/** D122: the QAI version this prototype stands for. */
+export const APP_VERSION = '3.0.0';
 
 // ---------- ids and constants ----------
 const P_QC = 'p-qcfixer';

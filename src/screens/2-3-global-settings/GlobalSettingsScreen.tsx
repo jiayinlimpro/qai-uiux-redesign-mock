@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Bot, HardDrive, type LucideIcon, Pencil, PiggyBank, Plus, SunMoon, Trash2, UserRound, Wrench } from 'lucide-react';
+import { ArrowLeft, Bot, HardDrive, Info, type LucideIcon, Pencil, PiggyBank, Plus, SunMoon, Trash2, UserRound, Wrench } from 'lucide-react';
 import { getGlobalSettings, saveGlobalSettings, saveProfile, type ModelSwitch } from '@/data/api';
 import type { AiProvider, GlobalSettings } from '@/data/types';
 import { Button, buttonClasses } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { ProviderDialog } from './ProviderDialog';
 import { RemoveProviderDialog } from './RemoveProviderDialog';
 import { DataActions } from './DataActions';
 import { SampleDataAction } from './SampleDataAction';
+import { AboutSection } from './AboutSection';
 
 type Save = (change: (current: GlobalSettings) => GlobalSettings, secrets?: { typeSafeKey?: string }) => Promise<SaveStatus>;
 
@@ -137,6 +138,10 @@ export function GlobalSettingsScreen() {
                 />
               )}
             </AutoSave>
+          </Section>
+
+          <Section icon={Info} title="About QAI">
+            <AboutSection developerMode={settings.developerMode} />
           </Section>
 
           <Section icon={HardDrive} title="Data on this computer">

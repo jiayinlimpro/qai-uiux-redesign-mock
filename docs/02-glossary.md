@@ -4,6 +4,7 @@ Use these terms exactly, in code and UI. One term = one meaning.
 
 | Term | Definition | Notes |
 |---|---|---|
+| **Restart to update** | Installs a QAI update that has downloaded in the background; the person chooses when. | Global settings › About QAI (D122). Never during an AI run. |
 | **Profile** | The person using QAI on this computer: their name, shown on the runs, results and marks they make. | Global settings › Account. One person, one name (D118). |
 | **Project** | One client system under test (may contain several platforms). Top-level container for everything below. | Created by the user. Exported/imported for handover. |
 | **Platform** | One application inside a project, e.g. "Customer website", "Admin portal". | Defined in **Environments** (2.4) with a URL per environment. Called "App" before D73. |

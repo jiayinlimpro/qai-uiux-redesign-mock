@@ -1,6 +1,6 @@
 # 15 · Decisions since the plan that change or add scope
 
-Decisions D24–D90, D99–D100, D109, D112, D113, D116, D118, D120 and D121 (`12-decision-log.md`; D91–D98, D101–D108, D110–D111, D114–D115, D117 and D119 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
+Decisions D24–D90, D99–D100, D109, D112, D113, D116, D118, D120, D121 and D122 (`12-decision-log.md`; D91–D98, D101–D108, D110–D111, D114–D115, D117 and D119 are QAI Cloud, kept on a separate branch) compared with the original spec. One line each: what changed and where.
 **Changed** = the spec said something else. **Added** = the spec was silent or vague and the prototype now does it.
 Decisions that only clarify wording or implementation, without changing scope, are listed at the end.
 
@@ -73,6 +73,7 @@ Decisions that only clarify wording or implementation, without changing scope, a
 | D118 | Changed | Profile: one person, one name; records store who, screens show the current name; Global settings › Account | 05 BR-PEOPLE · 02 · 07 · 14 · screens 01 |
 | D120 | Changed | The last AI provider can be removed; QAI then works for manual testing (projects have no default model until a provider is added) | 05 BR-PROVIDER-02/03 · 03 · 07 · 14 · screens 01 |
 | D121 | Changed | Visual hierarchy: one primary per area (soft AI explore), exceptions as chips and routine as muted text, few row actions (rest in ⋯), weight and sentence-case labels, Worth a look as a small mark | 08 · 03 · 05 BR-WORTH · screens 01, 03, 06 |
+| D122 | Added | Updates: background download, Restart to update in Global settings › About QAI (never during an AI run); files carry a format number and a newer format is refused | 05 BR-UPDATE · 02 · 07 · 14 · screens 01 |
 
 **Clarifications without a scope change**: D26 (hash addresses, all routes in `routes.ts`), D31 (the breadcrumb shows
 pages, not selections), D69 (the banned legacy "Upload" means test-file upload; Knowledge keeps "Upload"), D81 (accessibility pass: one h1 per page, app-wide reduced motion, filter pill focus ring; refreshed reference screenshots), D82 (AI explore has its own icon: a compass with the AI sparkle; Sparkles stays for AI in general), D83 ("Show technical details" renamed "Show raw actions and locators"; its box is "As recorded"), D84 (one screenshot per step: the thumbnail grows into a preview when the step expands), D85 (multi-browser examples in Runs #7 and #10; browser marks only when browsers disagree, never cut off; browsers in the run header), D86 (evidence per browser: Browser switcher in Run results; By browser line, browser marks and switcher in Suites; the test status stays its latest result).

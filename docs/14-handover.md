@@ -69,12 +69,13 @@ return value were decided by the prototype and need the backend's agreement.
 | `saveProvider(input, secrets)` | `AiProvider` | **Shape to confirm** | Add or edit; empty secrets keep the saved ones; no partial AWS keys. |
 | `removeProvider(id)` | `{ switched: ModelSwitch[] }` | **Shape to confirm** | Any provider, the last one too (D120); projects switch model, or have none (`to: ''`) when no provider is left (BR-PROVIDER-02/03). |
 | `listModels(kind)` | `string[]` | **Shape to confirm** | Mock: fixed list per provider. |
-| `backUpEverything()` / `restoreFromBackup(file)` | `Blob` / `void` | **Shape to confirm** | 2.3 › Data. |
+| `backUpEverything()` / `restoreFromBackup(file)` | `Blob` / `void` | **Shape to confirm** | 2.3 › Data. D122: the file carries `version` (format number) and `qaiVersion`; a newer format is refused (`NewerFileError`, BR-UPDATE-02). |
+| `getAppVersion()` · `restartToUpdate()` | `AppVersion` | Mock | D122: this computer's version and an update ready to install; restart refuses during an AI run (`RunInProgressError`, BR-UPDATE-03). **Real:** the desktop updater (e.g. Electron's) checks and downloads in the background and relaunches on Restart. Companies that install software centrally need a managed setup (updates through their own tools, the in-app updater off); not designed here. `simulateUpdateReady()` is prototype only. |
 | `resetSettings()` / `factoryReset()` | `GlobalSettings` / `void` | **Shape to confirm** | 2.3 › Data. |
 | **Projects** | | | |
 | `listProjects()` / `getProject(id)` | `Project[]` / `Project` | Stable | |
 | `createProject(input)` / `updateProject(project)` / `deleteProject(id)` | `Project` / `Project` / `void` | Stable | Unique names (BR-PROJECT-01); removing an environment or platform removes its accounts. |
-| `exportProject(id, { includePasswords })` | `Blob` | Stable | Passwords readable unless excluded (D37, open question 21). |
+| `exportProject(id, { includePasswords })` | `Blob` | Stable | Passwords readable unless excluded (D37, open question 21). D122: carries `version` and `qaiVersion`; import refuses a newer format (BR-UPDATE-02). |
 | `importProject(file, onExisting?)` | `Project` | Stable | `ProjectExistsError` without a choice (BR-PROJECT-02). |
 | `loadSampleData()` | `void` | Prototype only | Remove with the mock. |
 | **Knowledge** | | | |

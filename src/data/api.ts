@@ -41,7 +41,8 @@ export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, latestResultBefore, markResult, matchesResultFilters, unmarkResult, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
-import { CURRENT_USER, LOCAL_PROFILE_ID } from './mock/seed';
+import { APP_VERSION, CURRENT_USER, LOCAL_PROFILE_ID } from './mock/seed';
+import { canReadFormat, nextMinorVersion, runBlockingRestart } from '@/lib/versions';
 import { validateProfileName } from '@/lib/people';
 import { buildManualResult, nextUntested, validateManualResult, validateTestedOn, type ManualResultInput } from '@/lib/manualRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
@@ -250,6 +251,55 @@ const MOCK_MODELS: Record<AiProvider['kind'], string[]> = {
 
 // ---------- data on this computer (2.3 › Data) — shape to confirm ----------
 const BACKUP_FORMAT = 'qai-backup';
+/** D122: file format numbers this QAI reads and writes (raised only when a file's shape changes). */
+const BACKUP_FORMAT_VERSION = 1;
+const PROJECT_FORMAT_VERSION = 1;
+
+// ---------- QAI version and updates (D122) ----------
+export interface AppVersion {
+  /** This computer's QAI version. */
+  version: string;
+  /** A newer version downloaded in the background, ready when QAI restarts. */
+  updateReady?: string;
+}
+const appOf = (db: MockDb): AppVersion => db.app ?? { version: APP_VERSION };
+/** D122: this computer's QAI version and whether an update is ready. */
+export async function getAppVersion(): Promise<AppVersion> {
+  return respond(() => appOf(getDb()));
+}
+/** QAI can't restart while an AI run is running (BR-UPDATE-03); a manual run is saved as you go. */
+export class RunInProgressError extends Error {
+  constructor(runNumber: number) {
+    super(`Run #${runNumber} is running. Restart QAI to update when it finishes.`);
+    this.name = 'RunInProgressError';
+  }
+}
+/**
+ * D122: restart QAI to install the update that is ready. Real product: the updater installs it and relaunches the app.
+ * Mock: the version moves on and the screen reloads.
+ */
+export async function restartToUpdate(): Promise<AppVersion> {
+  return structuredClone(
+    mutate((db) => {
+      const app = appOf(db);
+      if (!app.updateReady) return app;
+      const running = runBlockingRestart(db.runs);
+      if (running) throw new RunInProgressError(running.number);
+      db.app = { version: app.updateReady };
+      return db.app;
+    }),
+  );
+}
+/** Prototype only (D122): an update finishes downloading in the background. */
+export async function simulateUpdateReady(): Promise<AppVersion> {
+  return structuredClone(
+    mutate((db) => {
+      const app = appOf(db);
+      db.app = { ...app, updateReady: nextMinorVersion(app.updateReady ?? app.version) };
+      return db.app;
+    }),
+  );
+}
 /** D118: the person writing (this computer's profile): their name as it is now, and who they are. */
 function me(): { name: string; id: ID } {
   const p = getDb().globalSettings.profile;
@@ -267,7 +317,7 @@ const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
 export async function backUpEverything(): Promise<Blob> {
   await delay();
   const { seedVersion: _v, ...data } = getDb();
-  return jsonBlob({ format: BACKUP_FORMAT, version: 1, createdAt: new Date().toISOString(), data });
+  return jsonBlob({ format: BACKUP_FORMAT, version: BACKUP_FORMAT_VERSION, qaiVersion: appOf(getDb()).version, createdAt: new Date().toISOString(), data });
 }
 /** Replaces everything with the backup's contents. */
 export async function restoreFromBackup(file: File): Promise<void> {
@@ -276,6 +326,7 @@ export async function restoreFromBackup(file: File): Promise<void> {
   if (!isRecord(parsed) || parsed.format !== BACKUP_FORMAT || !isRecord(parsed.data) || !Array.isArray(parsed.data.projects)) {
     throw new InvalidFileError('This file is not a QAI backup.');
   }
+  if (!canReadFormat(parsed.version, BACKUP_FORMAT_VERSION)) throw new NewerFileError('backup', parsed.qaiVersion);
   const data = parsed.data as unknown as Omit<MockDb, 'seedVersion' | 'accountPasswords' | 'replacedTests' | 'simulatedTurns'> &
     Partial<Pick<MockDb, 'accountPasswords' | 'replacedTests' | 'simulatedTurns'>>;
   // Older backups have no password store, no Undo snapshots and no pending AI turns.
@@ -399,7 +450,8 @@ export async function exportProject(projectId: ID, opts: { includePasswords?: bo
   const runIds = new Set(db.runs.filter((r) => r.projectId === projectId).map((r) => r.id));
   return jsonBlob({
     format: PROJECT_FORMAT,
-    version: 1,
+    version: PROJECT_FORMAT_VERSION,
+    qaiVersion: appOf(db).version,
     exportedAt: new Date().toISOString(),
     project,
     accounts: db.accounts.filter((x) => x.projectId === projectId).map((a) => (includePasswords ? a : { ...a, hasPassword: false })),
@@ -430,6 +482,7 @@ export async function importProject(file: File, onExisting?: ExistingProjectChoi
   if (!isRecord(parsed) || parsed.format !== PROJECT_FORMAT || !isRecord(parsed.project) || typeof parsed.project.id !== 'string') {
     throw new InvalidFileError('This file is not a QAI project export.');
   }
+  if (!canReadFormat(parsed.version, PROJECT_FORMAT_VERSION)) throw new NewerFileError('project file', parsed.qaiVersion);
   let x = parsed as unknown as ProjectExport;
   return structuredClone(
     mutate((db) => {
@@ -497,6 +550,13 @@ export class InvalidFileError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'InvalidFileError';
+  }
+}
+/** BR-UPDATE-02: a file from a newer QAI, in a format this one doesn't know. */
+export class NewerFileError extends InvalidFileError {
+  constructor(what: string, madeWith: unknown) {
+    super(`This ${what} is from a newer QAI${typeof madeWith === 'string' ? ` (${madeWith})` : ''}. Update QAI to import it.`);
+    this.name = 'NewerFileError';
   }
 }
 export class DuplicateProjectNameError extends Error {
