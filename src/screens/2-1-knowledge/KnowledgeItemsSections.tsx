@@ -368,6 +368,10 @@ function LoadSkillDialog({ suites, tests, onClose, onDone }: { suites: Suite[]; 
       <HiddenFileInput inputRef={fileInput} onFiles={(files) => files[0] && setPicked({ name: files[0].name, isFolder: false })} />
       <HiddenFileInput inputRef={folderInput} folder onFiles={onFolder} />
       <div className="flex flex-col gap-4">
+        {project.cloud && (
+          // D124: skills of every kind sync like documents, codebase folders included; say so before loading.
+          <p className="text-label font-normal text-text-muted">This project syncs with QAI Cloud: the skill and its files go to your team with your next Sync, like documents.</p>
+        )}
         <div>
           <div className="flex flex-wrap gap-2">
             <Button icon={FileUp} size="sm" onClick={() => fileInput.current?.click()}>

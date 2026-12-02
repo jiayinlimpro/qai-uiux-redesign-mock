@@ -176,6 +176,9 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   counts use the newest result across the team (BR-SYNC-10). Runs lists everyone's runs with Ran by (D98); a teammate's run
   arrives once it has finished.
 - **Linked knowledge** travels by id with the test, and the knowledge item itself syncs, so links stay links (D95).
+- **Skills sync like documents, codebase folders included** (D124): Load skill in a connected project says "This project syncs with QAI
+  Cloud: the skill and its files go to your team with your next Sync, like documents." Developer note: a changed codebase sends only
+  the files that changed; Get project from cloud downloads knowledge files with a progress bar (the AI needs them before a run).
 
 ## Desktop screens
 ### Projects (1.2) — where QAs sync
