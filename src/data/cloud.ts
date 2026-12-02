@@ -33,6 +33,9 @@ import type {
 import { delay, getWorld, mutateWorld, setWorld } from './mock/store';
 import { DEMO_SCENARIOS, buildScenario, type DemoScenario, type ScenarioOpen } from './mock/scenarios';
 import { needsUpdateToSync, nextMinorVersion } from '@/lib/versions';
+import { TEAMMATE_SCREENSHOT_CACHE_BYTES, runsToEvict, screenshotIdsOf } from '@/lib/storageRules';
+/** Mock: an average step screenshot, as in api.ts getStorageUse. */
+const MOCK_SCREENSHOT_BYTES = 150 * 1024;
 import {
   OfflineError,
   SignedOutError,
@@ -921,9 +924,14 @@ export async function fetchRunScreenshots(runId: ID): Promise<boolean> {
   return mutateWorld((w) => {
     const db = desktopOf(w, w.currentUserId);
     const run = db.runs.find((r) => r.id === runId);
-    if (!run?.pulledAt || run.screenshotsAt) return true;
-    if (cloudBlock(db, w)) return false;
+    if (!run?.pulledAt) return true;
+    if (!run.screenshotsAt && cloudBlock(db, w)) return false;
+    // D123 (BR-KEEP-02): screenshotsAt is when the run was last opened here; the cache drops the oldest-opened first.
     run.screenshotsAt = now();
+    const cached = db.runs
+      .filter((r) => r.pulledAt && r.screenshotsAt)
+      .map((r) => ({ runId: r.id, openedAt: r.screenshotsAt!, bytes: screenshotIdsOf(db.results.filter((x) => x.runId === r.id)).size * MOCK_SCREENSHOT_BYTES }));
+    for (const id of runsToEvict(cached, TEAMMATE_SCREENSHOT_CACHE_BYTES, run.id)) delete db.runs.find((r) => r.id === id)!.screenshotsAt;
     return true;
   });
 }

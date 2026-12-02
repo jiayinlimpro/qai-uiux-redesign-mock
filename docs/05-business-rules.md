@@ -133,6 +133,7 @@ Rules marked [DEV-CONFIRM] are built in the UI as specified, but the real engine
 
 ## Keeping data (BR-KEEP, D123)
 - **BR-KEEP-01** Nothing is removed automatically. Runs, results, decisions and library history are frozen records (rule 10) and stay; every run's screenshots stay on the computer that ran it, in local and connected projects alike. Global settings › Data on this computer shows the space screenshots use. Limits on how long data is kept are parked (09) for when QAI scales up.
+- **BR-KEEP-02** (QAI Cloud) QAI Cloud keeps everything. Teammates' screenshots download when their run is opened (D108) into a cache of up to 2 GB per computer; when it is full, the runs opened longest ago lose their screenshots first (the run being opened stays) and download them again when opened online. Global settings shows "Teammates' runs: 40 MB of 2.0 GB".
 
 ## Projects (BR-PROJECT)
 - **BR-PROJECT-01** Project names are unique on this computer, compared case-insensitively and ignoring surrounding spaces. Create and rename block a taken name inline. On import, a different project whose name is taken is added as "<name> (2)". (D35)

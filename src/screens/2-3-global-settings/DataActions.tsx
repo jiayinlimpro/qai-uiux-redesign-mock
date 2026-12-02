@@ -138,12 +138,21 @@ export function DataActions() {
 function StorageLine() {
   const use = useAsync(getStorageUse, []);
   if (use.status !== 'ready') return <p className="text-text-muted">{use.status === 'loading' ? 'Checking space used…' : "Couldn't check the space used."}</p>;
+  const t = use.data.teammates;
   return (
-    <p>
-      <span className="text-label text-text-muted">Screenshots on this computer</span>
-      <span className="block">
-        {formatFileSize(use.data.bytes)} <span className="text-text-muted">· {use.data.screenshots.toLocaleString()} screenshots · every run's screenshots are kept</span>
-      </span>
-    </p>
+    <div>
+      <p>
+        <span className="text-label text-text-muted">Screenshots on this computer</span>
+        <span className="block">
+          {formatFileSize(use.data.bytes)} <span className="text-text-muted">· {use.data.screenshots.toLocaleString()} screenshots · every run's screenshots are kept</span>
+        </span>
+      </p>
+      {t && (
+        // D123 (BR-KEEP-02): teammates' screenshots are a cache; QAI Cloud keeps them all.
+        <p className="mt-1 text-label font-normal text-text-muted">
+          Teammates' runs: {formatFileSize(t.bytes)} of {formatFileSize(t.limit)}. When full, the ones opened longest ago are removed; they download again from QAI Cloud when you open them.
+        </p>
+      )}
+    </div>
   );
 }

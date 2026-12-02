@@ -9,3 +9,22 @@ export function screenshotIdsOf(results: Pick<Result, 'steps' | 'perBrowser'>[])
   }
   return ids;
 }
+
+/** BR-KEEP-02 (QAI Cloud): the most space teammates' downloaded screenshots may take on a computer. */
+export const TEAMMATE_SCREENSHOT_CACHE_BYTES = 2 * 1024 * 1024 * 1024;
+
+/**
+ * BR-KEEP-02: teammates' screenshots are a cache. While they take more than `limit`, the runs opened longest ago lose
+ * their screenshots first (they download again when opened); the run being opened (`keep`) always stays.
+ */
+export function runsToEvict(entries: { runId: ID; openedAt: string; bytes: number }[], limit: number, keep?: ID): ID[] {
+  let total = entries.reduce((n, e) => n + e.bytes, 0);
+  const out: ID[] = [];
+  for (const e of [...entries].sort((a, b) => a.openedAt.localeCompare(b.openedAt))) {
+    if (total <= limit) break;
+    if (e.runId === keep) continue;
+    out.push(e.runId);
+    total -= e.bytes;
+  }
+  return out;
+}

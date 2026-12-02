@@ -47,7 +47,7 @@ import { latestResultsByStart, runName, toSettingsContent } from '@/lib/syncRule
 import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
 import { APP_VERSION, CURRENT_USER, LOCAL_PROFILE_ID } from './mock/seed';
 import { canReadFormat, nextMinorVersion, runBlockingRestart } from '@/lib/versions';
-import { screenshotIdsOf } from '@/lib/storageRules';
+import { TEAMMATE_SCREENSHOT_CACHE_BYTES, screenshotIdsOf } from '@/lib/storageRules';
 import { validateProfileName } from '@/lib/people';
 import { buildManualResult, nextUntested, validateManualResult, validateTestedOn, type ManualResultInput } from '@/lib/manualRules';
 import { AI_CASE_FIELDS, isLibraryTest, moveBlockerLabels, moveBlockers, TRAY_INLINE_FIELDS } from '@/lib/exploreRules';
@@ -285,13 +285,27 @@ export interface StorageUse {
   /** Screenshots of runs on this computer (BR-KEEP-01: every run's are kept). */
   screenshots: number;
   bytes: number;
+  /** D123 (QAI Cloud, BR-KEEP-02): teammates' downloaded screenshots, a cache of at most `limit` bytes. */
+  teammates?: { screenshots: number; bytes: number; limit: number };
 }
 export const screenshotBytes = (count: number): number => count * MOCK_SCREENSHOT_BYTES;
 /** D123: how much space screenshots take on this computer (Global settings › Data on this computer). */
 export async function getStorageUse(): Promise<StorageUse> {
   return respond(() => {
-    const count = screenshotIdsOf(getDb().results).size;
-    return { screenshots: count, bytes: screenshotBytes(count) };
+    const db = getDb();
+    const resultsOf = (runs: Run[]) => {
+      const ids = new Set(runs.map((r) => r.id));
+      return db.results.filter((x) => ids.has(x.runId));
+    };
+    const own = screenshotIdsOf(resultsOf(db.runs.filter((r) => !r.pulledAt))).size;
+    // A teammate's run has screenshots here only once opened (D108); not-downloaded ones take no space.
+    const theirs = screenshotIdsOf(resultsOf(db.runs.filter((r) => r.pulledAt && r.screenshotsAt))).size;
+    const anyTeammate = db.runs.some((r) => r.pulledAt);
+    return {
+      screenshots: own,
+      bytes: screenshotBytes(own),
+      ...(anyTeammate ? { teammates: { screenshots: theirs, bytes: screenshotBytes(theirs), limit: TEAMMATE_SCREENSHOT_CACHE_BYTES } } : {}),
+    };
   });
 }
 

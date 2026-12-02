@@ -64,6 +64,17 @@ test (BR-SYNC-18).
 - One account at a time on a computer; one workspace per account. Acting as stays a prototype control (each demo user is
   another computer).
 
+## Keeping data (D123, BR-KEEP)
+- **QAI Cloud keeps everything**: runs, results, decisions, every library revision and every screenshot. Retention limits
+  are parked with research (09): when needed, set by plan with an admin option to go shorter.
+- **On each computer**: your own runs keep all their screenshots (as in a local-only project). Teammates' screenshots are
+  a **cache of up to 2 GB**: they download when you open the run (D108); when the cache is full, the runs opened longest
+  ago lose their screenshots first and download them again when opened online (`Run.screenshotsAt` = last opened).
+  Global settings › Data on this computer: "Screenshots on this computer · 1.8 GB · …" and "Teammates' runs: 40 MB of 2.0 GB.
+  When full, the ones opened longest ago are removed; they download again from QAI Cloud when you open them."
+- Not loading from QAI Cloud on every view: no images offline or on VPNs, slower, cloud traffic on every view, and visual
+  comparison needs its baseline on the computer.
+
 ## Updates and versions (D122, BR-UPDATE-04)
 Desktops update at different times; QAI Cloud is always current. Two layers keep teammates on different versions safe:
 - **Developer rule: keep what you don't know.** A desktop keeps fields it doesn't recognise on anything it gets (tests,
@@ -150,7 +161,7 @@ The last Admin of a project and the last Workspace admin cannot be removed (BR-S
   priority so the tested site's pages load first), and the run's state, progress and "last seen" time stay up to date in
   QAI Cloud. An override, Looks fine or its Undo goes up the moment it is made. Offline (or without a role that syncs) they
   wait and go up when you're back online, when Projects checks the cloud, or with the next Sync. Teammates' finished runs
-  arrive with your Sync, without their screenshots: those download when you open the run online and stay (D108); offline
+  arrive with your Sync, without their screenshots: those download when you open the run online and stay, in a 2 GB cache (D108, D123); offline
   the steps say "not downloaded". They never conflict.
 - **Upload state, the only sync UI outside Projects** (D101): the Runs list shows it under the state of this computer's
   runs in a connected project (Uploading screenshots · Waiting to upload; Uploaded, the normal case, only in the run's header, D121), the run's header shows the state, and an

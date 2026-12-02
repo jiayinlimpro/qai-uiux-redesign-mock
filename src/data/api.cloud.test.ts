@@ -156,6 +156,16 @@ describe("teammates' screenshots download when a run is opened (D108)", () => {
     expect(await api.fetchRunScreenshots(teammate.id)).toBe(true); // kept once downloaded
     expect(await api.fetchRunScreenshots('run-12')).toBe(true);
   });
+
+  it("D123: Global settings counts own screenshots and teammates' downloaded ones apart (BR-KEEP-02)", async () => {
+    const before = await api.getStorageUse();
+    expect(before.teammates).toMatchObject({ screenshots: 0, bytes: 0, limit: 2 * 1024 * 1024 * 1024 });
+    const teammate = (await api.listRuns(QC, { includeTeammates: true })).find((r) => r.pulledAt)!;
+    await api.fetchRunScreenshots(teammate.id);
+    const after = await api.getStorageUse();
+    expect(after.screenshots).toBe(before.screenshots);
+    expect(after.teammates!.screenshots).toBeGreaterThan(0);
+  });
 });
 
 describe('a Tester (scenario 12, D106)', () => {

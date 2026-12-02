@@ -84,7 +84,7 @@ export interface Run { id: ID; projectId: ID; number: number; environmentId: ID;
   runCode?: string;                     // D105: the run code of who ran it, in a connected project ("Run ST-12"); written when the run
                                         // starts, or when its project connects; absent = not connected ("Run #12")
   pulledAt?: string;                    // D91, D98: a teammate's run that came with a sync (when it arrived); read-only here (BR-SYNC-11)
-  screenshotsAt?: string;               // D108 (this computer): a teammate's run whose screenshots were downloaded, when (opened online)
+  screenshotsAt?: string;               // D108 (this computer): a teammate's run whose screenshots are here, last opened when; D123: the 2 GB cache drops the oldest first
   lastSeenAt?: string }                 // D101 (QAI Cloud copy): when the computer running it last reported; a running run that stops
                                         // reporting reads "Interrupted · last seen <time>"
 export interface Result { id: ID; runId: ID; testId: ID; testVersion: number; mode: Mode;
