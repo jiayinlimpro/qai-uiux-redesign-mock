@@ -38,6 +38,7 @@ import {
   NO_SUITE_ID,
   NO_SUITE_NAME,
   changeOf,
+  clashSuffix,
   contentHash,
   heldWithDependents,
   sendNeeds,
@@ -134,6 +135,13 @@ export class NoSyncRoleError extends Error {
     this.name = 'NoSyncRoleError';
   }
 }
+/** D131: removed from the cloud project (no role at all): sync stops, the local copy stays. */
+export class NoAccessError extends Error {
+  constructor() {
+    super('You no longer have access to this cloud project. It stays on this computer; ⋯ › Disconnect from cloud keeps it as a local project.');
+    this.name = 'NoAccessError';
+  }
+}
 export class CloudProjectNotEmptyError extends Error {
   constructor() {
     super("This cloud project already has content. Use 'Get project from cloud'.");
@@ -160,6 +168,7 @@ export class RoleCannotSendError extends Error {
 /** BR-SYNC-15: Admin, Editor and Tester sync; a Viewer only views in QAI Cloud. */
 export const canSync = (w: MockWorld, cloudProjectId: ID, userId: ID) => canSyncAs(roleIn(w, cloudProjectId, userId));
 function assertCanSync(w: MockWorld, cloudProjectId: ID, userId: ID): void {
+  if (!roleIn(w, cloudProjectId, userId)) throw new NoAccessError(); // D131: not a member any more
   if (!canSync(w, cloudProjectId, userId)) throw new NoSyncRoleError();
 }
 
@@ -324,6 +333,14 @@ export const SCREENSHOT_UPLOAD_MS = 1500;
  * screenshots follow in the background), and the run's state, progress and "last seen" time are kept up to date in the
  * cloud. Offline, or without a role that syncs, it waits and goes up when possible. Never a numbered Sync.
  */
+/** BR-SYNC-11 (D132): QAI Cloud renames a run on its first upload when this person's other computer already used its name. */
+function nameOnUpload(w: MockWorld, cloudProjectId: ID, run: Run): void {
+  if (!run.runCode || run.numberSuffix || w.cloud.runs.some((r) => r.id === run.id)) return;
+  const same = w.cloud.runs.filter((r) => r.projectId === cloudProjectId && r.runCode === run.runCode && r.number === run.number);
+  const suffix = clashSuffix(same.map((r) => r.numberSuffix));
+  if (suffix) run.numberSuffix = suffix;
+}
+
 export function uploadRun(w: MockWorld, userId: ID, runId: ID, now: string): void {
   const db = desktopOf(w, userId);
   const run = db.runs.find((r) => r.id === runId);
@@ -336,6 +353,7 @@ export function uploadRun(w: MockWorld, userId: ID, runId: ID, now: string): voi
     sync.uploads[runId] = { ...sync.uploads[runId], state: 'waiting', at: now };
     return;
   }
+  nameOnUpload(w, project.cloud.cloudProjectId, run);
   const cloudRun: Run = { ...runForCloud(run, userName(w, userId)), projectId: project.cloud.cloudProjectId, lastSeenAt: now };
   const at = w.cloud.runs.findIndex((r) => r.id === runId);
   if (at >= 0) w.cloud.runs[at] = cloudRun;
@@ -806,7 +824,10 @@ export function syncProject(
   const runById = new Map(db.runs.map((r) => [r.id, r]));
   for (const r of toSend) {
     const run = runById.get(r.runId)!;
-    if (!w.cloud.runs.some((x) => x.id === run.id)) w.cloud.runs.push({ ...runForCloud(run, me), projectId: cp.cloudProjectId });
+    if (!w.cloud.runs.some((x) => x.id === run.id)) {
+      nameOnUpload(w, cp.cloudProjectId, run);
+      w.cloud.runs.push({ ...runForCloud(run, me), projectId: cp.cloudProjectId });
+    }
     w.cloud.results.push(resultForCloud(r));
     sync.pushedResultIds.push(r.id);
   }
@@ -886,7 +907,8 @@ export function itemStates(w: MockWorld, userId: ID, projectId: ID): Map<string,
  * Bring this version back: an item here becomes its state in an earlier sync, as a change on this computer, so the next
  * Sync sends it. A suite's tests that differ from the cloud's latest get the next version (BR-SYNC-08).
  */
-export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: number, key: string, now: string): void {
+/** Returns false when the item here is already as it was in that sync (D131: nothing to bring back, nothing to send). */
+export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: number, key: string, now: string): boolean {
   const db = desktopOf(w, userId);
   const cp = connection(db, projectId);
   assertCanSync(w, cp.cloudProjectId, userId);
@@ -895,6 +917,10 @@ export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: n
   const { kind, itemId } = parseItemKey(key);
   const rev = w.cloud.revisions.find((r) => r.cloudProjectId === cp.cloudProjectId && r.kind === kind && r.itemId === itemId && r.sync === syncNumber);
   if (!rev?.content) throw new Error('That sync removed it, so there is no version to bring back.');
+  // D131: already as it was then (a test compared without its version number, which Bring back raises anyway).
+  const here = localItems(db, projectId).get(key)?.content;
+  const unversioned = (c: SyncContent | undefined) => (c && kind === 'test' ? ({ ...(c as TestContent), version: 0 } as SyncContent) : c);
+  if (sameContent(kind, unversioned(here), unversioned(rev.content))) return false;
   const content = structuredClone(rev.content);
   if (kind === 'test') {
     const latest = cloudHeads(w, cp.cloudProjectId).get(key)?.content as TestContent | undefined;
@@ -903,6 +929,7 @@ export function bringBack(w: MockWorld, userId: ID, projectId: ID, syncNumber: n
   }
   applyAll(db, projectId, [{ kind, itemId, content }]);
   if (!cloudBlock(db, w)) checkCloud(w, userId, projectId, now);
+  return true;
 }
 
 // ---------- connecting projects (BR-SYNC-17) ----------

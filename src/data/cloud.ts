@@ -83,7 +83,7 @@ import {
 } from '@/lib/dashboardRules';
 import { countByStatus, countRunStatuses, type StatusCounts } from '@/lib/status';
 
-export { OfflineError, SignedOutError, OutdatedAppError, NotConnectedError, NoSyncRoleError, CloudProjectNotEmptyError, SyncChangedError } from './mock/syncEngine';
+export { OfflineError, SignedOutError, OutdatedAppError, NotConnectedError, NoSyncRoleError, NoAccessError, CloudProjectNotEmptyError, SyncChangedError } from './mock/syncEngine';
 export type { DemoScenario, ScenarioOpen, Resolution, SyncOutcome };
 
 const now = () => new Date().toISOString();
@@ -329,8 +329,11 @@ const lastSyncOf = (w: MockWorld, cloudProjectId: ID) => w.cloud.syncs.filter((x
  */
 function visibleProjects(w: MockWorld): CloudProject[] {
   const ws = workspaceRoleOf(w);
-  return seesEveryProject(ws) ? w.cloud.projects : w.cloud.projects.filter((p) => canSeeProject(ws, roleIn(w, p.id, w.currentUserId)));
+  const seen = seesEveryProject(ws) ? w.cloud.projects : w.cloud.projects.filter((p) => canSeeProject(ws, roleIn(w, p.id, w.currentUserId)));
+  return [...seen].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })); // D131: A→Z, any case
 }
+/** D131: the longest cloud project name. */
+export const CLOUD_PROJECT_NAME_MAX = 100;
 
 /** BR-SYNC-15: the cloud projects this person sees. */
 export async function listCloudProjects(): Promise<CloudProjectSummary[]> {
@@ -562,10 +565,13 @@ export async function getSyncChange(cloudProjectId: ID, syncNumber: number, key:
   return structuredClone(diffOf(after.kind, before?.content, after.content, ['Before', `After Sync #${syncNumber}`], cloudNames(w, cloudProjectId), kn));
 }
 
-/** QAI Desktop › Sync history › Bring this version back: the item here becomes its state in that sync; the next Sync sends it. */
-export async function bringBackVersion(projectId: ID, syncNumber: number, key: string): Promise<void> {
+/**
+ * QAI Desktop › Sync history › Bring this version back: the item here becomes its state in that sync; the next Sync sends it.
+ * D131: `changed` is false when the item was already as it was then (nothing added to send).
+ */
+export async function bringBackVersion(projectId: ID, syncNumber: number, key: string): Promise<{ changed: boolean }> {
   await delay();
-  mutateWorld((w) => bringBack(w, w.currentUserId, projectId, syncNumber, key, now()));
+  return { changed: mutateWorld((w) => bringBack(w, w.currentUserId, projectId, syncNumber, key, now())) };
 }
 
 /**
@@ -695,7 +701,12 @@ export async function addWorkspaceUser(input: { name: string; email: string }): 
       const email = input.email.trim().toLowerCase();
       if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a name and a valid email address.');
       if (w.cloud.users.some((u) => u.email.toLowerCase() === email)) throw new Error('Someone with this email is already in the workspace.');
-      const user: User = { id: `u-${crypto.randomUUID().slice(0, 8)}`, name, email, workspaceRole: 'member', runCode: runCodeFor(name, w.cloud.users.map((u) => u.runCode)) };
+      // D131: the same email back restores the same person and run code (as Member, in no project); run codes are never reused.
+      const removed = w.cloud.removedUsers ?? [];
+      const back = removed.find((u) => u.email.toLowerCase() === email);
+      if (back) w.cloud.removedUsers = removed.filter((u) => u !== back);
+      const taken = [...w.cloud.users, ...removed].map((u) => u.runCode);
+      const user: User = back ? { ...back, name, workspaceRole: 'member' } : { id: `u-${crypto.randomUUID().slice(0, 8)}`, name, email, workspaceRole: 'member', runCode: runCodeFor(name, taken) };
       w.cloud.users.push(user);
       audit(w, w.currentUserId, now(), { action: 'user_added', targetId: user.id, targetName: user.name });
       return user;
@@ -718,8 +729,28 @@ export async function removeWorkspaceUser(userId: ID): Promise<void> {
     }
     for (const p of w.cloud.projects) p.members = p.members.filter((x) => x.userId !== userId);
     w.cloud.users = w.cloud.users.filter((x) => x.id !== userId);
+    (w.cloud.removedUsers ??= []).push(u); // D131: keeps the run code taken
     audit(w, w.currentUserId, now(), { action: 'user_removed', targetId: u.id, targetName: u.name });
   });
+}
+
+/** D131: Users › Change name… (Workspace admins): required, at most 60 characters (BR-PEOPLE-02); desktops show it after their next cloud check. */
+export async function renameWorkspaceUser(userId: ID, name: string): Promise<User> {
+  await delay();
+  return structuredClone(
+    mutateWorld((w) => {
+      assertWorkspaceAdmin(w);
+      const u = w.cloud.users.find((x) => x.id === userId);
+      if (!u) throw new Error('This person is no longer in the workspace.');
+      const n = name.trim();
+      if (!n) throw new Error('Enter a name.');
+      if (n.length > 60) throw new Error('Use 60 characters or fewer.');
+      if (n === u.name) return u;
+      audit(w, w.currentUserId, now(), { action: 'user_renamed', targetId: u.id, targetName: u.name, toName: n });
+      u.name = n;
+      return u;
+    }),
+  );
 }
 
 /** Workspace › Users: Workspace admin, Workspace viewer or Member (BR-SYNC-15/16, D97: never the last Workspace admin). */
@@ -744,6 +775,7 @@ export async function createCloudProject(name: string): Promise<CloudProject> {
       if (!canCreateProjects(workspaceRoleOf(w), w.cloud.settings?.projectCreation)) throw new Error('Only a Workspace admin can create cloud projects in this workspace.');
       const n = name.trim();
       if (!n) throw new Error('Enter a name.');
+      if (n.length > CLOUD_PROJECT_NAME_MAX) throw new Error('Use 100 characters or fewer.'); // D131
       if (w.cloud.projects.some((p) => p.name.toLowerCase() === n.toLowerCase())) throw new Error('A cloud project with this name already exists.');
       const project: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name: n, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
       w.cloud.projects.push(project);
@@ -852,6 +884,8 @@ export async function createCloudProjectFrom(projectId: ID): Promise<{ project: 
       assertCloudReachable(db, w);
       const names = w.cloud.projects.map((p) => p.name);
       const name = isProjectNameTaken(local.name, names) ? uniqueProjectName(local.name, names) : local.name;
+      // D131: cloud project names have at most 100 characters.
+      if (name.length > CLOUD_PROJECT_NAME_MAX) throw new Error('Cloud project names have at most 100 characters. Rename this project, then try again.');
       const cp: CloudProject = { id: `cp-${crypto.randomUUID().slice(0, 8)}`, name, createdAt: now(), createdBy: w.currentUserId, members: [{ userId: w.currentUserId, role: 'admin' }] };
       w.cloud.projects.push(cp);
       audit(w, w.currentUserId, cp.createdAt, { action: 'project_created', cloudProjectId: cp.id, projectName: cp.name });
@@ -1014,8 +1048,8 @@ export async function applyDemoScenario(id: number): Promise<ScenarioOpen> {
 export interface CloudSession {
   /** 'signed_in', 'signed_out', or 'expired' (the company ended the session: sign in again). */
   state: 'signed_in' | 'signed_out' | 'expired';
-  /** Who this computer signs in as (the prototype's acting person) and their workspace. */
-  user: Pick<User, 'id' | 'name' | 'email'>;
+  /** Who this computer signs in as (the prototype's acting person) and their workspace; runCode tells their runs from other computers (D132). */
+  user: Pick<User, 'id' | 'name' | 'email' | 'runCode'>;
   workspace: string;
   /** D122: QAI Cloud needs a newer QAI than this computer has (BR-UPDATE-04): update to sync. */
   needsUpdate?: { minimum: string };
@@ -1029,7 +1063,7 @@ export async function getSession(): Promise<CloudSession> {
   const minimum = w.cloud.minDesktopVersion;
   return structuredClone({
     state: db.session ?? 'signed_in',
-    user: { id: u.id, name: u.name, email: u.email },
+    user: { id: u.id, name: u.name, email: u.email, runCode: u.runCode },
     workspace: WORKSPACE_NAME,
     ...(minimum && needsUpdateToSync(appVersionOf(db), minimum) ? { needsUpdate: { minimum } } : {}),
   });
@@ -1041,6 +1075,8 @@ export async function getSession(): Promise<CloudSession> {
 export async function signIn(): Promise<CloudSession> {
   mutateWorld((w) => {
     const db = desktopOf(w, w.currentUserId);
+    // D131: the company's sign-in page can't open offline; nothing changes.
+    if (db.offline) throw new Error("You're offline. Sign in when you're back online.");
     delete db.session;
     const u = me(w);
     db.globalSettings = { ...db.globalSettings, profile: { id: u.id, name: u.name } };

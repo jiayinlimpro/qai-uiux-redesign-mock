@@ -11,7 +11,8 @@ import { formatDate } from '@/lib/format';
 import { canCarryKnownIssue, canOverride, failureHeadline, hasBugReport, latestOverride, resultKnownIssue, versionLine, type ResultRow } from '@/lib/resultRules';
 import { Menu } from '@/components/ui/menu';
 import { LibraryLink } from '@/components/LibraryLockedNote';
-import { isPulledRun, runName } from '@/lib/syncRules';
+import { isOwnRun, runName } from '@/lib/syncRules';
+import { useCloudSession } from '@/components/CloudSession';
 import { OverrideCard, ProofViewer } from './OverrideCard';
 import { StepsEvidence } from './StepsEvidence';
 import { ManualEvidence } from './ManualEvidence';
@@ -84,6 +85,8 @@ export function ResultDetail({
   const latest = r ? latestOverride(r) : undefined;
   // D79: Copy bug report sits in the failure card, next to the recommendation; the header keeps it only without a card.
   const all = Boolean(readOnly);
+  // D117, D132: only the person who ran it overrides, from any computer they're signed in on.
+  const mine = isOwnRun(run, useCloudSession().session?.user.runCode);
   // BR-SYNC-11: a teammate's run (or any run in QAI Cloud) is named by when and who, not by a number from another computer.
   const runLabel = runName(run);
   const bugReport = !all && Boolean(r && hasBugReport(r));
@@ -112,7 +115,7 @@ export function ResultDetail({
                 Edit test
               </LibraryLink>
             )}
-            {r && canOverride(r) && !all && !isPulledRun(run) && (
+            {r && canOverride(r) && !all && mine && (
               <Button icon={ShieldCheck} onClick={onOverride}>
                 Override
               </Button>
@@ -181,7 +184,7 @@ export function ResultDetail({
           )}
         </p>
         {row.note && <p className="text-dense text-text-muted">Note: {row.note}</p>}
-        {r && !all && isPulledRun(run) && canOverride(r) && (
+        {r && !all && !mine && canOverride(r) && (
           // D117: a result is its runner's record; others re-run instead of overriding.
           <p className="text-dense text-text-muted">{run.ranBy ?? 'A teammate'}'s result. To change it, re-run the test; you can still mark a known issue or accept a visual change.</p>
         )}

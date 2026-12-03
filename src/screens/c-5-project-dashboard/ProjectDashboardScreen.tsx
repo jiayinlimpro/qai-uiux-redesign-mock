@@ -202,7 +202,7 @@ export function ProjectDashboardScreen() {
       </div>
 
       <p className="text-label font-normal text-text-muted">
-        Built from what the team synced. Results not synced yet and runs still in progress stay on each person's computer.
+        Built from what the team synced. Results from computers that are offline arrive when they're back online.
       </p>
     </div>
   );

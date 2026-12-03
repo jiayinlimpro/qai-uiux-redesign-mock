@@ -1,7 +1,7 @@
 # 16 · QAI Cloud and project sync (D91 onward)
 
 Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
-data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128, D129 and the cloud parts of D122–D124, D126 and D130 (`12-decision-log.md`); rules are BR-SYNC
+data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128, D129, D131, D132 and the cloud parts of D122–D124, D126 and D130 (`12-decision-log.md`); rules are BR-SYNC
 and BR-DASH (`05-business-rules.md`); terms are in the glossary.
 
 ## Product shape
@@ -46,6 +46,16 @@ test (BR-SYNC-18).
 - **Company login in the system browser.** Sign in opens the company's own login page (single sign-on) in the browser and
   comes back to QAI. QAI never sees the password. The prototype shows a stand-in for that page inside the dialog
   ("login.example.com", the workspace, "Continue as <name>").
+- **While the browser is open and when it fails** (D131; the prototype simulates only offline). After **Continue in your
+  browser** the dialog waits ("Finish signing in on your company's page in your browser, then come back here.") with **Open
+  the page again** and Cancel; Cancel leaves you signed out, and a login finished in the browser after Cancel is ignored.
+  Errors stay in the dialog so the person can try again: offline "You're offline. Sign in when you're back online." (the
+  browser does not open); cancelled or refused on the company's page "Sign-in didn't finish. Try again, or ask your IT team
+  if it keeps happening."; an account that is no user in a workspace "<email> isn't in a QAI Cloud workspace yet. Ask a
+  Workspace admin to add you in QAI Cloud › Users."; QAI Cloud down or blocked "QAI Cloud can't be reached right now. Your
+  projects keep working; try again in a few minutes." Signing in with another account than before keeps every local
+  project; connected projects follow the new account's roles ("No access" where it isn't a member); records keep who made
+  them (BR-PEOPLE-01).
 - **Where it shows:** the account button in the top bar on every desktop screen (initials; a small grey dot when not signed
   in; the state is also in its accessible name). Its menu: name, email · workspace (or "Not signed in to QAI Cloud" / "Your
   QAI Cloud sign-in ended") · Sign in / Sign in again · Account settings · Open QAI Cloud · Sign out. Global settings ›
@@ -62,8 +72,10 @@ test (BR-SYNC-18).
   instead of Sync. Get project from cloud and Connect to cloud… ask to sign in first, then carry on.
 - **Removed from a cloud project:** the project's line says "No access to this cloud project · it stays on this computer;
   ⋯ › Disconnect from cloud keeps it as a local project". Sync stops; the local copy stays.
-- One account at a time on a computer; one workspace per account. Acting as stays a prototype control (each demo user is
-  another computer).
+- One account at a time on a computer; one workspace per account. **One account on several computers** (D132): a person
+  may be signed in on a laptop and an office computer at once; signing in on one never signs the other out (runs waiting
+  to upload and long manual runs would be stranded). Acting as stays a prototype control (each demo user is another
+  computer).
 
 ## Keeping data (D123, BR-KEEP)
 - **QAI Cloud keeps everything**: runs, results, decisions, every library revision and every screenshot. Retention limits
@@ -231,16 +243,23 @@ computer; the next Sync sends it (a suite's tests that differ from the cloud get
 - **Run names** (D105): in a connected project every run is named with its person's run code, "Run ST-12" (Sam Tan's 12th
   run), the same on every computer and in QAI Cloud. Teammates' runs open in Run results like this machine's runs. History,
   the Latest result card and Visual check link to them.
+- **One person, two computers** (D132, BR-SYNC-11): a new run takes one above the highest of this person's runs the
+  computer knows, their synced runs from their other computer included, so syncing before running avoids a clash. If both
+  computers ran before syncing and used the same number, the first run to reach QAI Cloud keeps "ST-12" and the later one
+  becomes **"ST-12b"** (then c, d…) on its first upload, before any teammate sees it; its run header says "Renamed from
+  ST-12 when it uploaded: ST-12 was already used by your run on another computer." A letter, not "(1)": "(1)" reads as a
+  copy of the same file, and these are two different runs.
 
 ### Runs and scripts (D98)
 - **Runs list** (5.4): everyone's runs, with a **Ran by** column (You / the person) and a Ran by filter (shown when a
   teammate's run is there: Everyone · You · each person, with counts). The Run column shows "ST-12" / "AR-3" (D105).
   Subtitle adds "Teammates' runs arrive when you sync." on a connected project.
 - **Run results** of a teammate's run: title "Run AR-3 · 29 tests", a "Ran by Ali Rahman · synced"
-  fact; every action works (BR-SYNC-11; for a Tester, not Edit test). D117: not Override (only its runner overrides; re-run instead); Known issue and Looks fine work and go up at once (D101).
+  fact; every action works (BR-SYNC-11; for a Tester, not Edit test). D117: not Override (only its runner overrides; re-run instead; the person's own run from another of their computers can be overridden, D132); Known issue and Looks fine work and go up at once (D101).
 
 ### Result decisions (D99, BR-SYNC-19)
-- **Who decides** (D117): only the person who ran a result overrides it; a teammate re-runs the test instead (Run results says "<name>'s result. To change it, re-run the test."). Known issue and Looks fine are shared triage: anyone who can sync, on any result.
+- **Who decides** (D117): only the person who ran a result overrides it, from any computer where they are signed in (D132:
+  ownership is the person's, told by their run code, not the computer's); a teammate re-runs the test instead (Run results says "<name>'s result. To change it, re-run the test."). Known issue and Looks fine are shared triage: anyone who can sync, on any result.
 - An override, Looks fine or its Undo, or a Known issue mark (D116), follows its result. Made before the result was sent: it travels inside the result.
   Made after: it goes up at once (D101; offline, when back online), from any computer that can sync (Admin, Editor, Tester).
 - Never a conflict: two copies of a result merge; every override is kept and the newest applies (D62); each step keeps the
@@ -340,7 +359,7 @@ email summaries, custom widgets. D94: the cross-project dashboard.
 - **C.8 History** (read-only, D95): the project's Sync history (§ Sync history), without Bring this version back.
 - **C.9 Runs** (read-only, D98): every synced run, newest first: Run (name, start time underneath) · Ran by · Scope (environment
   and duration underneath, so the table fits without scrolling) · Browsers ("Manual · <tested on>" for a manual run) · Results
-  (with "Running 2/4" / "In progress 2/4" / "Interrupted · last seen" underneath) · Cost · Open; a Ran by filter; empty state "No runs synced yet". A run opens as Run results
+  (with "Running 2/4" / "In progress 2/4" / "Interrupted · last seen" underneath) · Cost · Open; a Ran by filter; empty state "No runs synced yet" · "Runs appear here as soon as someone starts one in QAI Desktop in a connected project." (D131). A run opens as Run results
   (`Runs › Run AR-3`, status tiles, results list and detail, Steps and evidence, Technical, screenshot viewer)
   with no actions: no selection, Re-run, Override, Known issue, Edit test or bug report; Open test and View test history
   go to C.2. C.2 History's When opens the run.
@@ -357,6 +376,120 @@ email summaries, custom widgets. D94: the cross-project dashboard.
   Export CSV; a dense table When · Who · What ("Changed Mei Wong's role in qcfixer.com: Viewer → Tester"; "Synced qcfixer.com
   (Sync #1)" links to that Sync in Sync history). Starts with each project's creation and first members; everything after is
   recorded as it happens. Others see "Only Workspace admins see the audit log."
+
+## Edge cases and errors (D131)
+Decided while writing the QAI Cloud backlog (ClickUp epics CLOUD1–CLOUD6, 2026-12-03). Each story there carries the full
+acceptance criteria; this list keeps the behaviour and texts the docs above did not state. The prototype shows only some of
+them (marked "prototype"); the rest are for the real product.
+
+**Signing in and people**
+- Sign-in steps and errors: § Signing in (offline, cancelled, no workspace, QAI Cloud unreachable; another account).
+- A person removed from the workspace: their desktop's sign-in ends at its next cloud call; signing in again shows "<email>
+  isn't in a QAI Cloud workspace yet. …". Adding the same email back restores the same person and run code; they join as
+  Member with no projects. No invitation email: the person signs in with the company account that has that email (matched
+  ignoring case; the identity provider's id is stored at first sign-in).
+- Factory reset signs out and starts a new local profile (signing in links it again); Reset settings keeps the link. A name
+  changed in QAI Cloud reaches the desktop at its next cloud check; offline the last known name stays.
+- QAI Cloud › Users › ⋯ › **Change name…** (Workspace admins): Name required, at most 60 characters; "Name changed to
+  <name>."; audit "Renamed <old name> to <new name>".
+- Run codes are never reused, a removed person's included (Siti ST2 removed → Sara gets ST3); a run keeps its code when the
+  person's name changes; a one-word name takes its first two letters ("Sam" → SA).
+- Changing your own role down asks first: "Stop being a Workspace admin?" ("You will no longer manage users or see the
+  audit log.") or "Stop being an Admin of <project>?" ("You will no longer manage its members."), button **Change my role**.
+- Changes that crossed another admin's: "This person is no longer in the workspace." / "This person is no longer a member
+  of <project>." (the table reloads); two role changes at once: the later wins.
+
+**QAI Cloud website**
+- Cloud project names: unique in the workspace (ignoring case and surrounding spaces; taken → "(2)", "(3)"), at most 100
+  characters ("Use 100 characters or fewer."; Create a cloud project from <name> with a longer local name: "Cloud project
+  names have at most 100 characters. Rename this project, then try again."); network failure "Couldn't create the project. Check your connection and
+  try again."; cards sorted by name A→Z.
+- The website signs in through the same company login and returns to the page asked for; the avatar menu has name,
+  "<email> · <workspace>" and **Sign out** (the web session only).
+- Open in QAI Desktop is one `qai://` link: the project's Suites when it is on that computer, else Projects with Get project
+  from cloud (a website can't see the computer; the prototype's "Get it in QAI Desktop" is a stand-in).
+- Not a member: "You're not a member of this cloud project." and no project data reaches the browser; a removed or unknown
+  project: "Cloud project not found."
+- Pages and texts: Suites subtitle "Write, edit and run tests in QAI Desktop."; a search with no match `No tests match
+  "<search>".`; Runs empty state "Runs appear here as soon as someone starts one in QAI Desktop in a connected project.";
+  a step whose screenshot hasn't arrived "Screenshot not uploaded yet" (no viewer); Dashboard empty trend "No results in
+  these 8 weeks. Results appear here as the team's runs upload."; Pass rate "–" with no passed or failed tests; open lists
+  and running runs update by themselves, at most 30 s behind the uploads; a Ran by filter whose person has no runs left
+  returns to Everyone; long URLs and usernames wrap; wide tables scroll inside their card.
+- Audit log: pages of 200 with **Show older entries**; Export CSV writes every entry matching the filters (When in ISO 8601
+  UTC, UTF-8); the Person filter lists removed people as "<name> (removed)"; an offline Disconnect is recorded when the
+  computer next reaches QAI Cloud, with the time it happened; a Sync entry of a project no longer visible has no link.
+
+**Connecting and getting projects**
+- Connect is all or nothing: "Couldn't connect <name>: <reason>. Nothing was sent; try again." (a cloud project just
+  created stays empty with you as Admin); progress "Connecting… sending files <n> of <m>". Two people connecting to one
+  empty cloud project: the first Sync #1 wins, the second gets "This cloud project already has content. …".
+- Get project from cloud is all or nothing: "Couldn't get <name>: <reason>. Nothing was added to this computer; try
+  again."; no space: "There isn't enough space on this computer for <name> (<size> needed). Free up space, then try
+  again."; an empty cloud project gives an empty connected project. The picker offline: "Couldn't load cloud projects" ·
+  "You're offline. Try again when you're back online." · Retry.
+- Disconnect works offline and signed out (its audit entry goes up later); with runs waiting the confirmation adds
+  "<n> runs waiting to upload stay on this computer only."; afterwards runs keep their names ("Run ST-12"), new ones are
+  "Run #<n>", and teammates' runs already here stay. No access (also for a cloud project that no longer exists) ranks above
+  the signed-out and out-of-date lines and hides the "to send" chip; access coming back restores the line at the next check.
+- Sync while no longer a member: "You no longer have access to this cloud project. It stays on this computer; ⋯ ›
+  Disconnect from cloud keeps it as a local project." (prototype)
+
+**Sync**
+- Check failed: "Couldn't check QAI Cloud: QAI Cloud can't be reached right now. Try again in a few minutes." (each line
+  keeps its last known status); Check again while checking starts nothing new; the "to send" chip follows local saves
+  without a cloud check. Order of lines: offline, then signed out or sign-in ended, then out of date.
+- A Sync is all or nothing: QAI Cloud handles one Sync per project at a time (a teammate's Sync in between makes the review
+  stale); each request carries an id, so a retry never makes a second Sync #n; the desktop applies it only after QAI Cloud
+  committed it, in one step. Interrupted: "The sync didn't finish, so nothing changed here or in QAI Cloud. Check your
+  connection, then sync again."; the cloud failing: "QAI Cloud couldn't finish the sync. Nothing was changed. Try again in
+  a few minutes."; a dependency it would break: "This sync would leave <name> pointing at <missing name>, which isn't in
+  QAI Cloud. Review the changes again, then sync."
+- Note: trimmed, at most 200 characters; only spaces is no note. Every item is listed; a comparison loads when opened.
+- An item deleted on both sides is not a conflict. Tick choices are not kept after the review closes; a held-back test keeps
+  its local version until the Sync that sends it. Scripts recorded at the same moment: the cloud's stays.
+- Sync history: 50 newest, then **Show older syncs**; offline "Couldn't load Sync history" · "You're offline. Sync history
+  opens when you're back online."; once loaded, Bring this version back works offline. Bringing back a test whose suite is
+  gone brings the suite back too; an item already as it was: "<name> is already as it was in Sync #n." (prototype).
+  Desktop subtitle: "Every Sync that sent library changes, newest first. Open a sync to compare what it changed."
+- Project settings split: renaming a connected project renames it on this computer only; a run uses the shared values it
+  started with.
+- Knowledge files travel by content fingerprint (only new files move); an item counts as sent or got only when all its
+  files arrived; transfers resume. Progress "Sending knowledge files · <n> of <total> (<x> MB of <y> MB)" /
+  "Downloading knowledge files · …"; dropped: "The connection dropped while sending knowledge files. Nothing is lost: sync
+  again to continue." (downloading likewise); too large: "<file name> is larger than QAI Cloud accepts (<limit>)." and
+  the item stays unsent.
+- Unknown fields: a change only in them still counts for sync; backups and exports keep them; an older desktop's comparison
+  says "Changed in fields this version of QAI can't show. Update QAI to see them."; field names are never reused.
+- Update QAI to sync: while the update downloads the banner ends "The update is downloading." (no Restart to update);
+  restart blocked: "Run <run name> is running. Restart QAI to update when it finishes."; `minDesktopVersion` is QAI Cloud
+  configuration (no admin screen).
+
+**Runs and results**
+- Uploads are keyed by run and result id (safe to repeat); a failed upload retries at the next cloud check and keeps its
+  state, without an error dialog; uploads waiting when QAI closed go up at the next check; why a run waits shows only on
+  the Projects line. A running or paused run reports "last seen" at least once a minute; a multi-browser test uploads its
+  result when every browser finished; a test deleted here still uploads its result (with its snapshot); a Viewer or no
+  access makes uploads wait. A proof file uploads with its override.
+- Teammates' screenshots: "not downloaded" notes per cause ("… Sign in to QAI Cloud to view them; the steps and evidence
+  are here.", "… Update QAI to view them; …", "… You no longer have access to this cloud project; …"); part failed: "Some
+  screenshots of this teammate's run couldn't be downloaded. Try again; the steps and evidence are here." with **Try
+  again**; a run over 2 GB keeps its screenshots while it is the last opened; Back up everything leaves them out; a bug
+  report offline shows "Screenshot not downloaded".
+- Visual comparison: a baseline that fails to download falls back to the latest earlier replay with screenshots here; a step
+  missing in the chosen replay uses the latest earlier replay that has it; Looks fine never changes the baseline.
+- Tester (and Viewer) lock also covers Edit suite, Delete suite, Test data, Visual check ignore areas and Knowledge
+  Upload, Load skill, Edit, Replace and Delete; an editor open when the lock applies refuses Save ("Discard your
+  changes?" on leaving); offline the last known role stays. In 5.5 an account without a password here shows "Not set".
+- Passwords: a safety pass runs before saving, copying a bug report or uploading; scripts and results recorded before
+  BR-SECRET are cleaned at the first start of that version and before a project's Sync #1.
+
+**Proposals for the developer** (to confirm; not product rules): file links expire within 15 minutes; daily backups with a
+restore drill before go-live; releases roll back by redeploying the previous images with reversible migrations and a
+backup first; a Sync review of 1,000 tests and 200 changed items loads in ≤ 5 s and commits in ≤ 10 s on 10 Mbit/s
+(files excluded); a 10 KB change in a 100 MB skill moves ≤ 1 MB; server refusals are 401 (no or bad token), 403 (role,
+with the messages above) and 404 ("Cloud project not found."), checked on every request, last-admin checks in the same
+transaction.
 
 ## Prototype controls
 One **Prototype** menu in every masthead, with a dashed outline so it never reads as a product feature:

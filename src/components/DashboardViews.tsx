@@ -83,7 +83,7 @@ export function PassRateTrend({ weeks }: { weeks: TrendWeek[] }) {
   const weekText = (w: TrendWeek) =>
     w.results === 0 ? `${range(w)}: no results` : `${range(w)}: ${formatPassRate(w.rate)} · ${countsText(w.counts)}`;
   if (weeks.every((w) => w.results === 0)) {
-    return <p className="rounded-control border border-dashed border-border px-4 py-8 text-center text-text-muted">No results in these {n} weeks. Results appear here when someone syncs a finished run.</p>;
+    return <p className="rounded-control border border-dashed border-border px-4 py-8 text-center text-text-muted">No results in these {n} weeks. Results appear here as the team's runs upload.</p>;
   }
   return (
     <div data-chart className="relative">

@@ -55,7 +55,7 @@ export function CloudRunsScreen() {
       {data.status === 'error' && <ErrorState title="Couldn't load runs" message={data.error.message} onRetry={data.retry} />}
       {data.status === 'ready' && data.data.length === 0 && (
         <EmptyState icon={History} title="No runs synced yet">
-          A run appears here once it has ended in QAI Desktop and someone syncs the project.
+          Runs appear here as soon as someone starts one in QAI Desktop in a connected project.
         </EmptyState>
       )}
       {data.status === 'ready' && data.data.length > 0 && (

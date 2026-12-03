@@ -9,6 +9,38 @@ beforeEach(() => resetMockDb());
 
 const actions = async () => (await api.listAuditEvents()).map((e) => e.action);
 
+describe('D131: Users › Change name, run codes never reused, cloud project names', () => {
+  it('a Workspace admin renames a person: validated, recorded with both names', async () => {
+    await api.switchUser('u-nadia');
+    await expect(api.renameWorkspaceUser('u-mei', '  ')).rejects.toThrow('Enter a name.');
+    await expect(api.renameWorkspaceUser('u-mei', 'x'.repeat(61))).rejects.toThrow('Use 60 characters or fewer.');
+    expect((await api.renameWorkspaceUser('u-mei', 'Mei Ling Wong')).name).toBe('Mei Ling Wong');
+    const e = (await api.listAuditEvents()).find((x) => x.action === 'user_renamed')!;
+    expect(e).toMatchObject({ targetId: 'u-mei', targetName: 'Mei Wong', toName: 'Mei Ling Wong' });
+    await api.switchUser('u-sam');
+    await expect(api.renameWorkspaceUser('u-mei', 'Someone')).rejects.toThrow();
+  });
+
+  it("a removed person's run code stays taken; the same email back restores the same person and code", async () => {
+    await api.switchUser('u-nadia');
+    const siti = await api.addWorkspaceUser({ name: 'Siti Tan', email: 'siti.tan@example.com' });
+    expect(siti.runCode).toBe('ST2');
+    await api.removeWorkspaceUser(siti.id);
+    expect((await api.addWorkspaceUser({ name: 'Sara Tay', email: 'sara.tay@example.com' })).runCode).toBe('ST3');
+    const back = await api.addWorkspaceUser({ name: 'Siti Tan', email: 'Siti.Tan@example.com' });
+    expect(back).toMatchObject({ id: siti.id, runCode: 'ST2', workspaceRole: 'member' });
+  });
+
+  it('cloud project names have at most 100 characters; cards are sorted by name, any case', async () => {
+    await api.switchUser('u-nadia');
+    await expect(api.createCloudProject('x'.repeat(101))).rejects.toThrow('Use 100 characters or fewer.');
+    await api.createCloudProject('alpha portal');
+    const names = (await api.listCloudProjects()).map((p) => p.project.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })));
+    expect(names[0]).toBe('alpha portal');
+  });
+});
+
 describe('audit log (D128)', () => {
   it('starts with the workspace history: projects created, first members, the first syncs', async () => {
     await api.switchUser('u-nadia');

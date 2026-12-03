@@ -132,7 +132,7 @@ type ChatMessage =
 ### QAI Cloud and project sync (D91, D95, `16-cloud.md`)
 Additions to the entities above (all optional, so older data stays valid):
 - `Project.cloud?: { cloudProjectId; name; connectedAt; role? }` (role: your project role from the last check, D106): connected to this cloud project (BR-SYNC-01, BR-SYNC-17). Never exported or imported.
-- `Run.screenshotsAt?: string` (D108, this computer: a teammate's run whose screenshots are here, and when it was last opened; D123: the teammates' screenshot cache of 2 GB drops the runs opened longest ago first) · `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.pulledAt?: string` (a teammate's run that came with a sync; in Runs and openable with every action except Override, BR-SYNC-11, D98, D117).
+- `Run.screenshotsAt?: string` (D108, this computer: a teammate's run whose screenshots are here, and when it was last opened; D123: the teammates' screenshot cache of 2 GB drops the runs opened longest ago first) · `Run.lastSeenAt?: string` (D101, QAI Cloud copy: when the computer running it last reported) · `Run.ranBy?: string` (who ran it, written when the run starts) · `Run.runCode?: string` (D105: the person's run code in a connected project, written when the run starts or when its project connects; absent = "Run #12") · `Run.numberSuffix?: string` (D132: a letter QAI Cloud adds on the first upload when this person's other computer already uploaded a run with that number, "b" → "Run ST-12b"; written once) · `Run.pulledAt?: string` (a run that came with a sync; in Runs and openable with every action except Override, BR-SYNC-11, D98, D117; Override too when it is the person's own run from another of their computers, D132).
 ```ts
 type WorkspaceRole = 'admin'|'viewer'|'member';   // D97: Workspace admin · Workspace viewer · Member (BR-SYNC-15)
 interface User { id: ID; name: string; email: string; workspaceRole: WorkspaceRole; runCode: string }   // runCode: "ST" → "Run ST-12" (D105)
@@ -166,7 +166,7 @@ type AuditAction = 'user_added'|'user_removed'|'workspace_role_changed'|'project
   |'project_creation_changed'|'project_connected'|'project_disconnected'|'synced'|'signed_in'|'signed_out';   // D128, BR-AUDIT-01
 interface AuditEvent { id; at; byId: ID; by /* name then */; action: AuditAction; cloudProjectId?; projectName?; targetId?; targetName?;
   role?; fromRole?; setting?: 'admins'|'everyone'; syncNumber?; got? }   // D128: append-only; QAI Cloud › Audit log
-interface CloudSession { state: 'signed_in'|'signed_out'|'expired'; user: { id; name; email }; workspace: string; needsUpdate?: { minimum } }   // D119, D122
+interface CloudSession { state: 'signed_in'|'signed_out'|'expired'; user: { id; name; email; runCode }; workspace: string; needsUpdate?: { minimum } }   // D119, D122; runCode tells the person's runs from their other computers (D132)
 ```
 Sent results travel whole (steps, actions, locators, AI reasoning and thoughts, token usage, logs and screenshots; BR-SYNC-09, D98, D108) with their run's summary.
 

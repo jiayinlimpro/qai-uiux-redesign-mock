@@ -46,8 +46,12 @@ export function SyncHistoryScreen() {
     });
     if (!ok) return;
     try {
-      await bringBackVersion(projectId, entry.number, change.key);
-      setNotice({ tone: 'ok', text: `${change.name} is back as it was in Sync #${entry.number}. Sync to send it to your team.` });
+      const { changed } = await bringBackVersion(projectId, entry.number, change.key);
+      setNotice({
+        tone: 'ok',
+        // D131: already identical: nothing to send.
+        text: changed ? `${change.name} is back as it was in Sync #${entry.number}. Sync to send it to your team.` : `${change.name} is already as it was in Sync #${entry.number}.`,
+      });
     } catch (e) {
       setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
     }
@@ -61,7 +65,7 @@ export function SyncHistoryScreen() {
           Projects
         </Link>
         <h1 className="mt-2 text-h1">Sync history · {s.cloudProjectName}</h1>
-        <p className="text-text-muted">Every sync that sent changes or results, newest first. Open a sync to compare what it changed.</p>
+        <p className="text-text-muted">Every Sync that sent library changes, newest first. Open a sync to compare what it changed.</p>
       </div>
       <div role="status" aria-live="polite" className="empty:hidden">
         {notice && (

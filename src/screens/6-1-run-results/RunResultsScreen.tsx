@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, CircleStop, Coins, Globe, Hand, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CircleStop, Coins, Globe, Hand, Info, Layers, Server, UserRound, type LucideIcon } from 'lucide-react';
 import { fetchRunScreenshots, listKnowledge, listLatestResults, listResults, listRunUploads, listRuns, listSuites, listLibraryTests, removeKnownIssue } from '@/data/api';
 import { RunUploadState } from '@/components/RunUploadState';
 import type { Browser, ID, Run } from '@/data/types';
@@ -20,7 +20,7 @@ import { formatCost, formatStarted, plural } from '@/lib/format';
 import { browserLabels, statusLabels } from '@/lib/labels';
 import { browserEvidence, buildResultRows, canCarryKnownIssue, hasBugReport, newerResultThan, NO_RESULT_FILTERS, shownRows, withStatus, type ResultFilterState, type ResultRow } from '@/lib/resultRules';
 import { countByStatus } from '@/lib/status';
-import { isPulledRun, runName } from '@/lib/syncRules';
+import { isPulledRun, renamedRunNote, runName } from '@/lib/syncRules';
 import { ResultsList } from './ResultsList';
 import { ResultDetail } from './ResultDetail';
 import { KnownIssueDialog, OverrideDialog } from './ResultDialogs';
@@ -144,6 +144,8 @@ export function RunResultsScreen({ run }: { run: Run }) {
           </h1>
           <ul aria-label="Run details" className="flex flex-wrap gap-x-5 gap-y-1 text-text-muted">
             {teammate && <Meta icon={UserRound}>Ran by {run.ranBy ?? 'a teammate'} · synced</Meta>}
+            {/* D132: QAI Cloud added a letter because this person's other computer had already used the number. */}
+            {run.numberSuffix && !teammate && <Meta icon={Info}>{renamedRunNote(run)}</Meta>}
             {d.upload && (
               <li>
                 <RunUploadState state={d.upload} />

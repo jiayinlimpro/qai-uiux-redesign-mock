@@ -10,6 +10,7 @@ import { Checkbox, Field, Input, Select } from '@/components/ui/field';
 import { Table, Td, Th, Tr } from '@/components/ui/table';
 import { ScopePicker } from '@/components/ScopePicker';
 import { SectionCard, SectionEmpty } from '@/components/SectionCard';
+import { useLibraryLock } from '@/components/LibraryLockedNote';
 import { StatusLine, errorText, type SaveStatus } from '@/components/StatusLine';
 import { useConfirm } from '@/components/useConfirm';
 import { useProject } from '@/app/projectContext';
@@ -40,6 +41,8 @@ type UsedBy = NonNullable<KnowledgeItem['usedBy']>;
 export function DocumentsSection({ items, suites, tests, onChanged }: SectionProps) {
   const project = useProject();
   const docs = items.filter((k) => k.kind === 'document');
+  const lock = useLibraryLock(); // D131: a Tester's (or Viewer's) knowledge is locked; buttons say why
+  const locked = lock.locked ? { disabled: true, title: lock.reason } : {};
   const uploadInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const [replacing, setReplacing] = useState<KnowledgeItem | null>(null);
@@ -83,7 +86,7 @@ export function DocumentsSection({ items, suites, tests, onChanged }: SectionPro
       id="documents" icon={FileText}
       title="Documents"
       action={
-        <Button icon={Upload} size="sm" onClick={() => uploadInput.current?.click()}>
+        <Button icon={Upload} size="sm" onClick={() => uploadInput.current?.click()} {...locked}>
           Upload
         </Button>
       }
@@ -119,7 +122,7 @@ export function DocumentsSection({ items, suites, tests, onChanged }: SectionPro
                 <Td>{formatDate(d.uploadedAt)}</Td>
                 <Td className="whitespace-nowrap text-right">
                   <div className="inline-flex gap-1.5">
-                    <Button icon={SlidersHorizontal} size="xs" onClick={() => setScoping(d)}>
+                    <Button icon={SlidersHorizontal} size="xs" onClick={() => setScoping(d)} {...locked}>
                       Edit scope<span className="sr-only"> of {d.name}</span>
                     </Button>
                     <Menu
@@ -135,8 +138,9 @@ export function DocumentsSection({ items, suites, tests, onChanged }: SectionPro
                             setReplacing(d);
                             replaceInput.current?.click();
                           },
+                          ...locked,
                         },
-                        { label: 'Delete', onSelect: () => void remove(d), danger: true },
+                        { label: 'Delete', onSelect: () => void remove(d), danger: true, ...locked },
                       ]}
                     />
                   </div>
@@ -229,6 +233,8 @@ function UploadDocumentDialog({ file, projectId, suites, tests, onClose, onDone 
  */
 export function SkillsSection({ items, suites, tests, onChanged }: SectionProps) {
   const skills = items.filter((k) => k.kind === 'skill');
+  const lock = useLibraryLock(); // D131: locked for a Tester (or Viewer), with the reason
+  const locked = lock.locked ? { disabled: true, title: lock.reason } : {};
   const [loading, setLoading] = useState(false);
   const [scoping, setScoping] = useState<KnowledgeItem | null>(null);
   const [status, setStatus] = useState<SaveStatus>(null);
@@ -253,7 +259,7 @@ export function SkillsSection({ items, suites, tests, onChanged }: SectionProps)
       id="skills" icon={Code}
       title="Skills"
       action={
-        <Button icon={FolderOpen} size="sm" onClick={() => setLoading(true)}>
+        <Button icon={FolderOpen} size="sm" onClick={() => setLoading(true)} {...locked}>
           Load skill
         </Button>
       }
@@ -284,7 +290,7 @@ export function SkillsSection({ items, suites, tests, onChanged }: SectionProps)
                 <Td>{s.usedBy?.length ? s.usedBy.map((u) => usedByLabels[u]).join(' · ') : <span className="text-text-muted">Not used</span>}</Td>
                 <Td className="whitespace-nowrap text-right">
                   <div className="inline-flex gap-1.5">
-                    <Button icon={SlidersHorizontal} size="xs" onClick={() => setScoping(s)}>
+                    <Button icon={SlidersHorizontal} size="xs" onClick={() => setScoping(s)} {...locked}>
                       Edit scope<span className="sr-only"> of {s.name}</span>
                     </Button>
                     <Menu
@@ -293,7 +299,7 @@ export function SkillsSection({ items, suites, tests, onChanged }: SectionProps)
                       iconOnly
                       label={<Ellipsis aria-hidden="true" />}
                       accessibleLabel={`More actions for ${s.name}`}
-                      items={[{ label: 'Delete', onSelect: () => void remove(s), danger: true }]}
+                      items={[{ label: 'Delete', onSelect: () => void remove(s), danger: true, ...locked }]}
                     />
                   </div>
                 </Td>

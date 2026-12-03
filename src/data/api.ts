@@ -43,7 +43,7 @@ export { UnsupportedImportFileError } from './mock/importFile';
 import { contentToSteps, normaliseHeader, parseBrowserList, planImport, readTemplateCsv, recognisedColumns, templateCsv, updateFromRow, type ImportPlan, type TemplateRow } from '@/lib/importRules';
 import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, latestResultBefore, markResult, matchesResultFilters, unmarkResult, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
-import { latestResultsByStart, runName, toSettingsContent } from '@/lib/syncRules';
+import { isOwnRun, latestResultsByStart, nextRunNumber, runName, toSettingsContent } from '@/lib/syncRules';
 import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
 import { APP_VERSION, CURRENT_USER, LOCAL_PROFILE_ID } from './mock/seed';
 import { canReadFormat, nextMinorVersion, runBlockingRestart } from '@/lib/versions';
@@ -323,8 +323,9 @@ export async function getAppVersion(): Promise<AppVersion> {
 }
 /** QAI can't restart while an AI run is running (BR-UPDATE-03); a manual run is saved as you go. */
 export class RunInProgressError extends Error {
-  constructor(runNumber: number) {
-    super(`Run #${runNumber} is running. Restart QAI to update when it finishes.`);
+  constructor(name: string) {
+    // D131: the run's name ("Run ST-12" in a connected project, "Run #14" otherwise).
+    super(`${name} is running. Restart QAI to update when it finishes.`);
     this.name = 'RunInProgressError';
   }
 }
@@ -338,7 +339,7 @@ export async function restartToUpdate(): Promise<AppVersion> {
       const app = appOf(db);
       if (!app.updateReady) return app;
       const running = runBlockingRestart(db.runs);
-      if (running) throw new RunInProgressError(running.number);
+      if (running) throw new RunInProgressError(runName(running));
       db.app = { version: app.updateReady };
       return db.app;
     }),
@@ -1162,7 +1163,8 @@ export async function startRun(options: RunOptions): Promise<Run> {
     const project = find(db.projects, options.projectId, 'Project');
     if (options.testIds.length === 0) throw new Error('Select at least one test.');
     if (options.browsers.length === 0) throw new Error('Select at least one browser.');
-    const projectRuns = db.runs.filter((r) => r.projectId === options.projectId && !r.pulledAt); // BR-SYNC-11: numbering is per machine
+    // BR-SYNC-11 (D132): one above the highest of this person's runs this computer knows.
+    const number = nextRunNumber(db.runs.filter((r) => r.projectId === options.projectId), project.cloud ? currentUserRunCode() : undefined);
     const tests = libraryOf(db, options.projectId);
     // BR-EXPLORE-07: only library tests can run (an AI case must be moved to Suites first).
     for (const id of options.testIds) if (!tests.some((t) => t.id === id)) throw new NotFoundError('Test', id);
@@ -1170,7 +1172,7 @@ export async function startRun(options: RunOptions): Promise<Run> {
     const r: Run = {
       id: newId('run'),
       projectId: options.projectId,
-      number: projectRuns.reduce((n, x) => Math.max(n, x.number), 0) + 1,
+      number,
       environmentId: options.environmentId,
       browsers: [...options.browsers],
       viewport: { width: 1920, height: 1080 }, // D27
@@ -1217,7 +1219,7 @@ export async function startManualRun(options: { projectId: ID; testIds: ID[]; en
       const r: Run = {
         id: newId('run'),
         projectId: options.projectId,
-        number: db.runs.filter((x) => x.projectId === options.projectId && !x.pulledAt).reduce((n, x) => Math.max(n, x.number), 0) + 1, // BR-SYNC-11: per computer and person
+        number: nextRunNumber(db.runs.filter((x) => x.projectId === options.projectId), project.cloud ? currentUserRunCode() : undefined), // BR-SYNC-11, D132
         environmentId: options.environmentId,
         browsers: [],
         viewport: { width: 1920, height: 1080 },
@@ -1387,7 +1389,9 @@ export async function overrideResult(resultId: ID, input: OverrideInput): Promis
       const r = find(db.results, resultId, 'Result');
       if (!canOverride(r)) throw new Error('A Not run result has no verdict to override.');
       // D117: a result is its runner's record; to change a teammate's result, re-run the test.
-      if (db.runs.find((x) => x.id === r.runId)?.pulledAt) throw new Error("Only the person who ran this test can override it. Re-run the test to record a new result.");
+      // D132: the person, not the computer: their own result from another of their computers can be overridden here.
+      const run = db.runs.find((x) => x.id === r.runId);
+      if (run && !isOwnRun(run, currentUserRunCode())) throw new Error("Only the person who ran this test can override it. Re-run the test to record a new result.");
       const next = applyOverride(r, input, me().name, new Date().toISOString(), me().id);
       db.results = db.results.map((x) => (x.id === resultId ? next : x));
       return next;

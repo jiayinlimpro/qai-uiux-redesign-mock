@@ -188,6 +188,13 @@ Signatures and returned shapes: `07-data-model.md` § Data layer.
 | 26 | A provider removed while an AI run uses it | The step in progress finishes; the remaining tests end as Couldn't complete ("AI provider removed"). The mock engine needs no key, so the prototype doesn't show it | BR-PROVIDER-02, D120 · 5.2, 6.1 |
 | 27 | Visual comparison across computers | The previous replay may come from a teammate's computer (D126). Assumed: a company tests on one kind of computer (same operating system), so the same browser draws pages the same way. A team mixing Windows and macOS would see changes on most steps (fonts, text smoothing, scrollbars); then match the operating system too (record it on each result), as Playwright and Applitools do | BR-VISUAL-02, D126 |
 | 28 | Passwords in scripts, logs and AI prompts | Never written (BR-SECRET-01/02): scripts, actions, raw logs, AI thoughts, narration and bug reports carry "the password of <role> · <platform>"; the engine types the value from this computer's store; in AI runs the model sees a placeholder (browser-use `sensitive_data`; its docs note vision models can still see a password a page shows in plain text, and recommend saved sign-in state where possible) | BR-SECRET, D103, D127 |
+| 29 | One person on two computers: unique run numbers | Answered (D132): one above the person's highest known run; a clash gets a letter ("ST-12b") | BR-SYNC-11 |
+| 30 | Override your own result from another of your computers | Answered (D132): yes, by the person, not the computer | BR-SYNC-19 |
+| 31 | Company single sign-on values | **Open (IT / developer)**: identity provider, issuer, `qai://` callback path, website address per environment, session limits, first Workspace admin | BR-SYNC-23 |
+| 32 | QAI Cloud release rollback | **Open (developer)**: fallbacks proposed per story | 16 |
+| 33 | QAI Cloud performance targets | **Open (developer)**: proposed 3 s Sync review, 1 s result upload (p95), 2 s dashboard | BR-SYNC-20, BR-DASH |
+| 34 | QAI Cloud availability target | **Open (developer / ops)** | 16 |
+| 35 | Password safety pass: short passwords outside typing steps | **Open (developer)**: minimum length or context | BR-SECRET, D127 |
 
 ## 5. Known limitations of the prototype
 

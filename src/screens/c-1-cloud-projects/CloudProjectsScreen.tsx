@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Cloud, Plus } from 'lucide-react';
-import { createCloudProject, getProjectCreation, listCloudProjects, type CloudProjectSummary } from '@/data/api';
+import { CLOUD_PROJECT_NAME_MAX, createCloudProject, getProjectCreation, listCloudProjects, type CloudProjectSummary } from '@/data/api';
 import { Chip } from '@/components/ui/chip';
 import { formatPassRate } from '@/lib/format';
 import { passRate } from '@/lib/status';
@@ -160,6 +160,7 @@ function NewCloudProjectDialog({ onClose, onCreated }: { onClose: () => void; on
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const tooLong = name.trim().length > CLOUD_PROJECT_NAME_MAX; // D131
   async function create() {
     setSaving(true);
     try {
@@ -178,14 +179,14 @@ function NewCloudProjectDialog({ onClose, onCreated }: { onClose: () => void; on
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={!name.trim() || saving}>
+          <Button type="submit" variant="primary" disabled={!name.trim() || tooLong || saving}>
             Create project
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        <Field label="Name" required error={error ?? undefined}>
+        <Field label="Name" required error={tooLong ? 'Use 100 characters or fewer.' : (error ?? undefined)}>
           {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Client HRMS" data-autofocus />}
         </Field>
         <p className="text-label font-normal text-text-muted">It starts empty. You become its Admin; add your team next. An Admin or Editor then connects a local project to it in QAI Desktop.</p>

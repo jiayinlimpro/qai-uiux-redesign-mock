@@ -281,6 +281,50 @@ describe('manual runs in a connected project (D113, D101, D105)', () => {
   });
 });
 
+describe('one person on two computers: run numbers (BR-SYNC-11, D132)', () => {
+  const start = () => api.startManualRun({ projectId: QC, testIds: ['t-cnt-01'], environmentId: 'env-uat', testedOn: 'Chrome' });
+  it("a new run starts one above the person's highest run this computer knows, their synced runs included", async () => {
+    mutate((db) => {
+      const mine = db.runs.find((r) => r.projectId === QC && !r.pulledAt)!;
+      db.runs.push({ ...structuredClone(mine), id: 'run-other-computer', number: 50, runCode: 'ST', pulledAt: '2026-12-01T10:00:00.000Z' });
+      const ali = db.runs.find((r) => r.projectId === QC && r.pulledAt && r.runCode !== 'ST')!;
+      ali.number = 90; // a teammate's numbers never count
+    });
+    expect((await start()).number).toBe(51);
+  });
+
+  it('a clash after both computers ran offline: the later upload gets a letter, once, with a note', async () => {
+    await api.setOffline(true);
+    const run = await start();
+    mutateWorld((w) => {
+      const cloudCopy = { ...structuredClone(w.cloud.runs.find((r) => r.projectId === 'cp-qcfixer' && r.runCode === 'ST')!), id: 'run-st-other-computer', number: run.number };
+      delete cloudCopy.numberSuffix;
+      w.cloud.runs.push(cloudCopy);
+    });
+    await api.setOffline(false);
+    await api.saveManualResult(run.id, 't-cnt-01', { status: 'passed', durationMs: 1 });
+    const here = await api.getRun(run.id);
+    expect(here.numberSuffix).toBe('b');
+    expect(getWorld().cloud.runs.find((r) => r.id === run.id)!.numberSuffix).toBe('b');
+    expect(getWorld().cloud.runs.find((r) => r.id === 'run-st-other-computer')!.numberSuffix).toBeUndefined();
+    await api.finishManualRun(run.id);
+    expect((await api.getRun(run.id)).numberSuffix).toBe('b');
+  });
+
+  it("D132: the person overrides their own result from another of their computers; a teammate's stays theirs", async () => {
+    const pulled = getDb().runs.filter((r) => r.projectId === QC && r.pulledAt && r.runCode && r.runCode !== 'ST');
+    const withVerdict = (runId: string) => getDb().results.find((x) => x.runId === runId && x.status !== 'not_run' && !x.overrides?.length);
+    const teammateRun = pulled.find((r) => withVerdict(r.id))!;
+    const result = withVerdict(teammateRun.id)!;
+    const input = { status: 'passed' as const, reason: 'Checked by hand', proofLink: 'https://example.com/p' };
+    await expect(api.overrideResult(result.id, input)).rejects.toThrow('Only the person who ran this test can override it.');
+    mutate((db) => {
+      db.runs.find((r) => r.id === teammateRun.id)!.runCode = 'ST'; // as if Sam ran it on his other computer
+    });
+    expect((await api.overrideResult(result.id, input)).overrides!.at(-1)).toMatchObject({ by: 'Sam Tan', byId: 'u-sam' });
+  });
+});
+
 describe('result decisions follow their result (BR-SYNC-19, D99, D101)', () => {
   const failedTeammateResult = async () => {
     const runs = (await api.listRuns(QC, { includeTeammates: true })).filter((r) => r.pulledAt && r.state === 'completed');
@@ -487,8 +531,10 @@ describe('Sync history (BR-SYNC-16, scenario 6)', () => {
     const change = ali.changes.find((c) => c.kind === 'test' && c.itemId === 't-cnt-02')!;
     const diff = await api.getSyncChange('cp-qcfixer', ali.number, change.key);
     expect(diff).toMatchObject({ type: 'suite', leftLabel: 'Before', rightLabel: `After Sync #${ali.number}` });
-    await api.bringBackVersion(QC, ali.number, change.key);
+    expect(await api.bringBackVersion(QC, ali.number, change.key)).toEqual({ changed: true });
     expect((await api.getTest('t-cnt-02')).steps.at(-1)).toMatch(/its own message under the field/);
+    // D131: bringing back what is already here changes nothing and adds nothing to send.
+    expect(await api.bringBackVersion(QC, ali.number, change.key)).toEqual({ changed: false });
     const { send } = await byDirection();
     expect(send).toEqual(['CNT-02 · Contact form blocks empty submission']);
     await api.syncProject(QC, { note: "Ali's version back" });

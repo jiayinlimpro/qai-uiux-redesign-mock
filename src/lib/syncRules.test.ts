@@ -3,6 +3,7 @@ import type { AccountContent, SuiteContent, SyncItem, SyncedTest, TestCase } fro
 import {
   changeOf,
   checkedText,
+  clashSuffix,
   contentChanges,
   hasContentChanges,
   itemDiff,
@@ -15,9 +16,12 @@ import {
   ranByOptions,
   resultForCloud,
   reviewToken,
+  nextRunNumber,
+  renamedRunNote,
   runName,
   cloudRunState,
   heldWithDependents,
+  isOwnRun,
   projectSyncCounts,
   releaseWithNeeds,
   sendNeeds,
@@ -196,6 +200,25 @@ describe('results and runs (BR-SYNC-08…11)', () => {
     expect(runName({ number: 3, startedAt: 'x', runCode: 'AR', ranBy: 'Ali Rahman', pulledAt: 'x' })).toBe('Run AR-3');
     expect(runShortName({ number: 3, startedAt: 'x', runCode: 'AR', pulledAt: 'x' })).toBe('AR-3');
     expect(runShortName({ number: 12, startedAt: 'x' })).toBe('#12');
+  });
+  it("D132: numbers count from the person's highest known run; a clash gets the next free letter", () => {
+    const runs = [{ number: 4 }, { number: 9, runCode: 'ST', pulledAt: 'x' }, { number: 30, runCode: 'AR', pulledAt: 'x' }];
+    expect(nextRunNumber(runs, 'ST')).toBe(10);
+    expect(nextRunNumber(runs)).toBe(5); // not connected: this computer's runs only
+    expect(nextRunNumber([], 'ST')).toBe(1);
+    expect(clashSuffix([])).toBeUndefined();
+    expect(clashSuffix(['b'])).toBeUndefined(); // the plain name is free
+    expect(clashSuffix([undefined])).toBe('b');
+    expect(clashSuffix([undefined, 'b', 'd'])).toBe('c');
+    expect(clashSuffix([undefined, ...'bcdefghijklmnopqrstuvwxyz'])).toBe('aa');
+    expect(runName({ number: 12, startedAt: 'x', runCode: 'ST', numberSuffix: 'b' })).toBe('Run ST-12b');
+    expect(runShortName({ number: 12, startedAt: 'x', runCode: 'ST', numberSuffix: 'b' })).toBe('ST-12b');
+    // BR-SYNC-19: the person, not the computer, owns a run.
+    expect(isOwnRun({}, 'ST')).toBe(true);
+    expect(isOwnRun({ pulledAt: 'x', runCode: 'ST' }, 'ST')).toBe(true);
+    expect(isOwnRun({ pulledAt: 'x', runCode: 'AR' }, 'ST')).toBe(false);
+    expect(isOwnRun({ pulledAt: 'x' }, undefined)).toBe(false);
+    expect(renamedRunNote({ runCode: 'ST', number: 12 })).toBe('Renamed from ST-12 when it uploaded: ST-12 was already used by your run on another computer.');
   });
   it('QAI Cloud shows a run in progress, and one that stopped reporting as interrupted (D101)', () => {
     const now = Date.parse('2026-11-30T10:00:00Z');

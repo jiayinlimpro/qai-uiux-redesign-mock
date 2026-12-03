@@ -14,8 +14,8 @@ describe('QAI updates (D122)', () => {
   it('an update downloads in the background; restarting installs it, but not while an AI run is running', async () => {
     expect(await api.getAppVersion()).toEqual({ version: '3.0.0' });
     expect((await api.simulateUpdateReady()).updateReady).toBe('3.1.0');
-    // Sample run #14 is running with AI (BR-UPDATE-03).
-    await expect(api.restartToUpdate()).rejects.toThrow('Run #14 is running. Restart QAI to update when it finishes.');
+    // Sample run #14 is running with AI (BR-UPDATE-03); qcfixer.com is connected, so it is named with Sam's run code (D131).
+    await expect(api.restartToUpdate()).rejects.toThrow('Run ST-14 is running. Restart QAI to update when it finishes.');
     const running = (await api.listRuns('p-qcfixer')).find((r) => r.state === 'running' && !r.manual)!;
     await api.stopRun(running.id);
     expect(await api.restartToUpdate()).toEqual({ version: '3.1.0' });

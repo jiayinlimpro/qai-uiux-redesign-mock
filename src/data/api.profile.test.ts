@@ -32,6 +32,20 @@ describe('signing in and out of QAI Cloud (D119)', () => {
     expect((await api.listRunUploads('p-qcfixer'))[run.id]).not.toBe('waiting');
   });
 
+  it('D131: signing in needs the network; offline it says so and nothing changes', async () => {
+    await api.signOut();
+    await api.setOffline(true);
+    await expect(api.signIn()).rejects.toThrow("You're offline. Sign in when you're back online.");
+    expect((await api.getSession()).state).toBe('signed_out');
+  });
+
+  it('D131: a person removed from the cloud project is told they no longer have access, not the Viewer message', async () => {
+    await api.switchUser('u-nadia');
+    await api.removeProjectMember('cp-qcfixer', 'u-ali');
+    await api.switchUser('u-ali');
+    await expect(api.syncProject('p-qcfixer')).rejects.toThrow('You no longer have access to this cloud project. It stays on this computer; ⋯ › Disconnect from cloud keeps it as a local project.');
+  });
+
   it('when the company ends the session, QAI asks to sign in again', async () => {
     await api.expireSession();
     expect((await api.getSession()).state).toBe('expired');

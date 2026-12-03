@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Ellipsis, UserPlus, UsersRound } from 'lucide-react';
-import { addWorkspaceUser, getCurrentUser, getProjectCreation, listWorkspaceUsers, removeWorkspaceUser, setProjectCreation, setWorkspaceRole } from '@/data/api';
+import { addWorkspaceUser, getCurrentUser, getProjectCreation, listWorkspaceUsers, removeWorkspaceUser, renameWorkspaceUser, setProjectCreation, setWorkspaceRole } from '@/data/api';
 import type { ID, WorkspaceRole } from '@/data/types';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -31,6 +31,7 @@ export function UsersScreen() {
     return { me, users, creation };
   }, []);
   const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: ID; name: string } | null>(null);
   const [status, setStatus] = useState<SaveStatus>(null);
   const [confirm, confirmDialog] = useConfirm();
 
@@ -107,6 +108,7 @@ export function UsersScreen() {
                     label={<Ellipsis aria-hidden="true" />}
                     accessibleLabel={`More actions for ${u.name}`}
                     items={[
+                      { label: 'Change name…', onSelect: () => setRenaming({ id: u.id, name: u.name }) }, // D131
                       ...roleOrder
                         .filter((r) => r !== u.workspaceRole)
                         .map((r) => ({
@@ -152,8 +154,53 @@ export function UsersScreen() {
       </section>
       <StatusLine status={status} />
       {adding && <AddUserDialog onClose={() => setAdding(false)} onAdded={(name) => { setAdding(false); setStatus({ tone: 'ok', text: `${name} added. Add them to a project in its Members.` }); data.retry(); }} />}
+      {renaming && (
+        <ChangeNameDialog
+          person={renaming}
+          onClose={() => setRenaming(null)}
+          onSaved={(name) => {
+            setRenaming(null);
+            setStatus({ tone: 'ok', text: `Name changed to ${name}.` });
+            data.retry();
+          }}
+        />
+      )}
       {confirmDialog}
     </div>
+  );
+}
+
+/** D131: Users › ⋯ › Change name… The person's name everywhere (BR-PEOPLE-01); their desktop shows it after its next cloud check. */
+function ChangeNameDialog({ person, onClose, onSaved }: { person: { id: ID; name: string }; onClose: () => void; onSaved: (name: string) => void }) {
+  const [name, setName] = useState(person.name);
+  const [error, setError] = useState<string | null>(null);
+  const tooLong = name.trim().length > 60;
+  async function save() {
+    try {
+      onSaved((await renameWorkspaceUser(person.id, name)).name);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+  return (
+    <Dialog
+      title={`Change name · ${person.name}`}
+      size="sm"
+      onClose={onClose}
+      onSubmit={() => void save()}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={!name.trim() || tooLong}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <Field label="Name" required error={tooLong ? 'Use 60 characters or fewer.' : (error ?? undefined)}>
+        {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} data-autofocus />}
+      </Field>
+    </Dialog>
   );
 }
 

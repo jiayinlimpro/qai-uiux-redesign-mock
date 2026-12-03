@@ -237,7 +237,6 @@ function CloudHistory({ results, runs, version, cloudProjectId }: { results: Res
           })}
         </tbody>
       </table>
-      <p className="border-t border-border px-4 py-2 text-label font-normal text-text-muted">Run details (steps, logs, actions) stay on the computer that ran them.</p>
     </div>
   );
 }

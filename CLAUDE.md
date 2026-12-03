@@ -59,6 +59,14 @@ src/
 | Styling | `docs/08-design-system.md` |
 | What to build next | `docs/11-build-plan.md` |
 | Cloud sync / QAI Cloud | `docs/16-cloud.md` + BR-SYNC (dashboard: § Dashboard + BR-DASH) |
+| Replacing the mock with the real product | `docs/14-handover.md` + `docs/10-open-questions.md` |
+
+## Items the developer decides
+`docs/10-open-questions.md` lists questions still marked **Open (developer)**, **Open (IT / developer)** or
+**Open (developer / ops)**: single sign-on values (#31), QAI Cloud rollback plans (#32), performance and availability
+targets (#33, #34), and the password safety pass for short passwords (#35). When a task touches one of them, tell the
+developer it is still open and ask them to decide; don't pick a value yourself. When they decide, write the answer in
+that row (and in `docs/14-handover.md` § 4), and add a decision-log entry if it changes behaviour (rule 9).
 
 ## Commands
 - `npm install` · `npm run dev` · `npm run build` · `npm run test` (Vitest for `src/lib`)

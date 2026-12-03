@@ -4,7 +4,7 @@ import { projectRoleLabels, workspaceRoleLabels } from './accessRules';
 /** BR-AUDIT-02 (D128): the audit log's filter groups, in the order the filter lists them. */
 export type AuditCategory = 'people' | 'projects' | 'settings' | 'sync' | 'sign_in';
 export const auditCategories: { value: AuditCategory; label: string; actions: AuditAction[] }[] = [
-  { value: 'people', label: 'People and roles', actions: ['user_added', 'user_removed', 'workspace_role_changed', 'member_added', 'member_removed', 'member_role_changed'] },
+  { value: 'people', label: 'People and roles', actions: ['user_added', 'user_removed', 'workspace_role_changed', 'user_renamed', 'member_added', 'member_removed', 'member_role_changed'] },
   { value: 'projects', label: 'Projects', actions: ['project_created', 'project_connected', 'project_disconnected'] },
   { value: 'settings', label: 'Workspace settings', actions: ['project_creation_changed'] },
   { value: 'sync', label: 'Syncs', actions: ['synced'] },
@@ -23,6 +23,8 @@ export function auditSentence(e: AuditEvent, nameOf: (name: string | undefined, 
       return `Added ${who} to the workspace`;
     case 'user_removed':
       return `Removed ${who} from the workspace`;
+    case 'user_renamed':
+      return `Renamed ${e.targetName ?? ''} to ${e.toName ?? ''}`; // D131: the names then, not looked up
     case 'workspace_role_changed':
       return `Changed ${who}'s workspace role: ${workspaceRole(e.fromRole)} → ${workspaceRole(e.role)}`;
     case 'project_created':

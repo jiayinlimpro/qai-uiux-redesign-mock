@@ -83,6 +83,8 @@ export interface Run { id: ID; projectId: ID; number: number; environmentId: ID;
   ranBy?: string;                       // D91: who ran it (written when the run starts; absent on older runs = this machine)
   runCode?: string;                     // D105: the run code of who ran it, in a connected project ("Run ST-12"); written when the run
                                         // starts, or when its project connects; absent = not connected ("Run #12")
+  numberSuffix?: string;                // D132: a letter QAI Cloud adds on upload when this person's other computer already uploaded a run
+                                        // with the same number ("b" → "Run ST-12b"); written once; absent = the number was free
   pulledAt?: string;                    // D91, D98: a teammate's run that came with a sync (when it arrived); read-only here (BR-SYNC-11)
   screenshotsAt?: string;               // D108 (this computer): a teammate's run whose screenshots are here, last opened when; D123: the 2 GB cache drops the oldest first
   lastSeenAt?: string }                 // D101 (QAI Cloud copy): when the computer running it last reported; a running run that stops
@@ -230,7 +232,7 @@ export interface ProjectSyncStatus {
 
 /** D128: what an audit log entry records (BR-AUDIT-01). */
 export type AuditAction =
-  | 'user_added' | 'user_removed' | 'workspace_role_changed'
+  | 'user_added' | 'user_removed' | 'workspace_role_changed' | 'user_renamed'
   | 'project_created' | 'member_added' | 'member_removed' | 'member_role_changed'
   | 'project_creation_changed' | 'project_connected' | 'project_disconnected'
   | 'synced' | 'signed_in' | 'signed_out';
@@ -241,6 +243,7 @@ export type AuditAction =
 export interface AuditEvent { id: ID; at: string; byId: ID; by: string; action: AuditAction;
   cloudProjectId?: ID; projectName?: string;    // the cloud project it was about (its name then)
   targetId?: ID; targetName?: string;           // the person it was about (their name then)
+  toName?: string;                              // user_renamed: the new name (D131)
   role?: string; fromRole?: string;             // roles given / changed (project or workspace role ids)
   setting?: 'admins' | 'everyone';              // project_creation_changed
   syncNumber?: number;                          // synced

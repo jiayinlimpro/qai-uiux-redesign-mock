@@ -496,26 +496,59 @@ export function runForCloud(run: Run, ranBy: string): Run {
 /** BR-SYNC-11: a teammate's run (came with a sync; read-only here, D98). */
 export const isPulledRun = (run: Pick<Run, 'pulledAt'>) => Boolean(run.pulledAt);
 
+/**
+ * BR-SYNC-19 (D117, D132): a run by the person signed in here: one this computer ran, or one they ran on another of their
+ * computers that came with a sync (their run code; codes are never reused, D131). Only its runner overrides its results.
+ */
+export const isOwnRun = (run: Pick<Run, 'pulledAt' | 'runCode'>, myRunCode: string | undefined): boolean =>
+  !run.pulledAt || (Boolean(run.runCode) && run.runCode === myRunCode);
+
 /** BR-SYNC-11: a run named by when and who: "26 Nov 2026, 14:32 · Ali Rahman" (run numbers are per computer). */
 export const teamRunName = (run: Pick<Run, 'startedAt' | 'ranBy'>): string => `${formatDate(run.startedAt)}, ${formatClock(run.startedAt)} · ${run.ranBy ?? 'a teammate'}`;
 
-type NamedRun = Pick<Run, 'number' | 'startedAt' | 'ranBy' | 'pulledAt' | 'runCode'>;
+type NamedRun = Pick<Run, 'number' | 'startedAt' | 'ranBy' | 'pulledAt' | 'runCode' | 'numberSuffix'>;
 
 /**
  * BR-SYNC-11 (D105): a run's name. In a connected project every run carries its person's run code, so one run has one
- * name on every computer and in QAI Cloud: "Run ST-12". A project that is not connected: "Run #12". A teammate's run
- * without a code (synced before D105): "26 Nov 2026, 14:32 · Ali Rahman".
+ * name on every computer and in QAI Cloud: "Run ST-12" ("Run ST-12b" after a clash, D132). A project that is not
+ * connected: "Run #12". A teammate's run without a code (synced before D105): "26 Nov 2026, 14:32 · Ali Rahman".
  */
 export function runName(run: NamedRun): string {
-  if (run.runCode) return `Run ${run.runCode}-${run.number}`;
+  if (run.runCode) return `Run ${runShortName(run)}`;
   return isPulledRun(run) ? teamRunName(run) : `Run #${run.number}`;
 }
 
-/** D105: the short form for tables and links: "ST-12", "#12" (a teammate's run without a code: its full name). */
+/** D105: the short form for tables and links: "ST-12", "ST-12b", "#12" (a teammate's run without a code: its full name). */
 export function runShortName(run: NamedRun): string {
-  if (run.runCode) return `${run.runCode}-${run.number}`;
+  if (run.runCode) return `${run.runCode}-${run.number}${run.numberSuffix ?? ''}`;
   return isPulledRun(run) ? teamRunName(run) : `#${run.number}`;
 }
+
+/**
+ * BR-SYNC-11 (D132): a new run's number: one above the highest of this person's runs this computer knows in the project.
+ * In a connected project that includes their runs from their other computers that came with a sync (same run code);
+ * otherwise only this computer's runs count.
+ */
+export function nextRunNumber(runs: Pick<Run, 'number' | 'pulledAt' | 'runCode'>[], runCode?: string): number {
+  return runs.filter((r) => !r.pulledAt || (runCode !== undefined && r.runCode === runCode)).reduce((n, r) => Math.max(n, r.number), 0) + 1;
+}
+
+const suffixLetters = (i: number): string => (i >= 26 ? suffixLetters(Math.floor(i / 26) - 1) : '') + String.fromCharCode(97 + (i % 26));
+
+/**
+ * BR-SYNC-11 (D132): the letter QAI Cloud gives a run whose name this person's other computer already used. `used` holds
+ * the suffixes of the runs already in QAI Cloud with the same code and number (undefined = the plain name, the implied
+ * "a"). The first run keeps "ST-12"; later ones get b, c… Undefined when the plain name is free.
+ */
+export function clashSuffix(used: (string | undefined)[]): string | undefined {
+  const taken = new Set(used.map((s) => s ?? 'a'));
+  if (!taken.has('a')) return undefined;
+  for (let i = 1; ; i++) if (!taken.has(suffixLetters(i))) return suffixLetters(i);
+}
+
+/** D132: the note on a run renamed on upload. */
+export const renamedRunNote = (run: Pick<Run, 'runCode' | 'number'>): string =>
+  `Renamed from ${run.runCode}-${run.number} when it uploaded: ${run.runCode}-${run.number} was already used by your run on another computer.`;
 
 /** D105: a unique run code for a new person: their initials ("Sam Tan" → "ST"), then ST2, ST3… when taken. */
 export function runCodeFor(name: string, taken: string[]): string {

@@ -64,13 +64,15 @@ export function CloudSuitesScreen() {
           <h2 className="text-h2">Suites</h2>
           <Chip>Read-only</Chip>
         </div>
-        <p className="mt-1 text-label font-normal text-text-muted">Write, edit and run tests in QAI Desktop. Runs and other modules stay on each person's computer.</p>
+        <p className="mt-1 text-label font-normal text-text-muted">Write, edit and run tests in QAI Desktop.</p>
         <SearchInput className="mt-3" placeholder="Search by ID or title" value={search} onChange={(e) => setSearch(e.target.value)} />
         <p className="mt-2 text-label font-normal text-text-muted" aria-live="polite">
           {plural(view.tests.length, 'test')} in {plural(view.suites.length, 'suite')}
         </p>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-2">
+        {/* D131: a search that finds nothing says so. */}
+        {q && groups.every((g) => shown(g).length === 0) && <p className="px-2 py-4 text-text-muted">No tests match "{search.trim()}".</p>}
         <ul aria-label="Suites and tests">
           {groups.map((g) => {
             const tests = shown(g);

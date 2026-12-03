@@ -6,6 +6,9 @@ export interface MenuItem {
   label: string;
   onSelect: () => void;
   danger?: boolean;
+  /** Shown but unavailable, with why in its tooltip (D131: a library action for a Tester). */
+  disabled?: boolean;
+  title?: string;
 }
 
 /**
@@ -75,13 +78,15 @@ export function Menu({
             <button
               type="button"
               data-menu-item
+              disabled={item.disabled}
+              title={item.title}
               onClick={() => {
                 setOpen(false);
                 item.onSelect();
               }}
               className={cn(
                 'w-full rounded-control px-2.5 py-1.5 text-left focus-visible:outline-offset-0',
-                item.danger ? 'text-failed-text hover:bg-failed-fill' : 'text-text hover:bg-hover',
+                item.disabled ? 'cursor-not-allowed text-text-muted' : item.danger ? 'text-failed-text hover:bg-failed-fill' : 'text-text hover:bg-hover',
               )}
             >
               {item.label}

@@ -220,6 +220,7 @@ interface SuiteRowProps {
 }
 
 function SuiteRow({ group, open, filtering, onToggle, selection, onSelect, selectedId, highlight, tab, statusOf, hasResult, counts, onEdit, onDelete }: SuiteRowProps) {
+  const lock = useLibraryLock();
   const project = useProject();
   const visibleIds = group.tests.map((t) => t.id);
   const picked = visibleIds.filter((id) => selection.has(id)).length;
@@ -256,8 +257,9 @@ function SuiteRow({ group, open, filtering, onToggle, selection, onSelect, selec
             label={<Ellipsis aria-hidden="true" />}
             accessibleLabel={`More actions for suite ${group.name}`}
             items={[
-              { label: 'Edit suite', onSelect: onEdit },
-              { label: 'Delete suite', onSelect: onDelete, danger: true },
+              // D131: a Tester's library is locked: shown, disabled with the reason.
+              { label: 'Edit suite', onSelect: onEdit, ...(lock.locked ? { disabled: true, title: lock.reason } : {}) },
+              { label: 'Delete suite', onSelect: onDelete, danger: true, ...(lock.locked ? { disabled: true, title: lock.reason } : {}) },
             ]}
           />
         )}
