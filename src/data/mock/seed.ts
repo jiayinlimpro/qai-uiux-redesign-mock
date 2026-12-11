@@ -24,6 +24,7 @@ import type {
   ResultStep,
   Run,
   RunState,
+  RunVersions,
   Status,
   Suite,
   TestCase,
@@ -34,7 +35,7 @@ import { sumCost } from '@/lib/status';
 import { leadBrowser, notComparedReason } from '@/lib/resultRules';
 import { actionsFor, aiThoughtFor, deriveSteps, intentSteps, logsFor, startUrl, urlsFor, usageFor } from './evidence';
 
-export const SEED_VERSION = 30; // 30: second cross-check demo data (D130); 29: workspace audit log history (D128); 28: profiles linked to QAI Cloud users (D118); 27: Known issue lives on results (D116); 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: cloud sync world (D91); 20: team history for the dashboard (D93); 21: project sync of every module (D95); 22: workspace roles (D97); 23: runs, scripts and Not in a suite sync (D98); 24: override proof image and link (D99); 25: tests sync one by one, passwords stay local, run codes, roles (D101-D110); 26: a Known issue saved on a result (D112)
+export const SEED_VERSION = 31; // 31: runs record QAI, operating system and browser versions (D135); 30: second cross-check demo data (D130); 29: workspace audit log history (D128); 28: profiles linked to QAI Cloud users (D118); 27: Known issue lives on results (D116); 15: multi-browser examples in #7 and #10 (D85); 16: evidence per browser (D86); 17: why a step is not compared (D88); 18: ignored areas per comparison (D89); 19: cloud sync world (D91); 20: team history for the dashboard (D93); 21: project sync of every module (D95); 22: workspace roles (D97); 23: runs, scripts and Not in a suite sync (D98); 24: override proof image and link (D99); 25: tests sync one by one, passwords stay local, run codes, roles (D101-D110); 26: a Known issue saved on a result (D112)
 
 /**
  * Mock engine pace for seeded demo runs: timer ticks per work tick (normal runs: 1). Run #14 has 14 work ticks left
@@ -95,6 +96,18 @@ export interface CloudCheck {
 
 /** D122: the QAI version this prototype stands for. */
 export const APP_VERSION = '3.0.0';
+
+/**
+ * Mock-only (D135, BR-RUN-16): the operating system and browser versions this prototype pretends to run on. Real: the
+ * desktop reads the operating system and the engine reports each browser's version when the run starts (10 #36).
+ */
+const MOCK_OS = 'Windows 11';
+const MOCK_BROWSER_VERSIONS: Record<Browser, string> = { chrome: '131', firefox: '133', webkit: '18.2' };
+export function mockRunVersions(browsers: Browser[], qai: string = APP_VERSION): RunVersions {
+  return { qai, os: MOCK_OS, browsers: Object.fromEntries(browsers.map((b) => [b, MOCK_BROWSER_VERSIONS[b]])) };
+}
+/** D135: the first sample run made on a QAI that records versions; earlier runs show "Not recorded". */
+const FIRST_RUN_WITH_VERSIONS = 12;
 
 // ---------- ids and constants ----------
 const P_QC = 'p-qcfixer';
@@ -468,6 +481,7 @@ function simulateRun(spec: RunSpec): void {
       ...(state === 'running' && next ? { currentTestId: testKey(next) } : {}),
     },
     ...(spec.pauseReason ? { pauseReason: spec.pauseReason } : {}),
+    ...(spec.number >= FIRST_RUN_WITH_VERSIONS ? { versions: mockRunVersions(browsers) } : {}), // D135
     startedAt: spec.startedAt,
     ...(state === 'completed' ? { finishedAt: addMs(spec.startedAt, durationMs) } : {}),
     durationMs, // active time so far (running) or in total

@@ -110,6 +110,36 @@ describe('a simulated run (BR-RUN-01/03/05, BR-SCRIPT-01)', () => {
   });
 });
 
+describe('run versions (BR-RUN-16, D135)', () => {
+  it('a run records the QAI version, operating system and each browser version when it starts', async () => {
+    const run = await api.startRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-01'], environmentId: 'env-uat', browsers: ['chrome', 'firefox'], model: 'gpt-4.1', forceAi: false, advanced });
+    expect(run.versions).toEqual({ qai: '3.0.0', os: 'Windows 11', browsers: { chrome: '131', firefox: '133' } });
+  });
+  it('sample data: runs before #12 recorded none ("Not recorded"); #12 on did', () => {
+    const run = (n: number) => getDb().runs.find((r) => r.id === `run-${n}`)!;
+    expect(run(11).versions).toBeUndefined();
+    expect(run(12).versions).toMatchObject({ qai: '3.0.0', os: 'Windows 11' });
+  });
+  it('a resumed run keeps the values it started with, even after a QAI update', async () => {
+    getDb().app = { version: '3.1.0' };
+    await api.resumeRun('run-13');
+    expect(getDb().runs.find((r) => r.id === 'run-13')!.versions!.qai).toBe('3.0.0');
+  });
+  it('they travel with the run: uploaded to QAI Cloud and on teammates’ runs', async () => {
+    await api.stopRun('run-14');
+    const run = await api.startRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-01'], environmentId: 'env-uat', browsers: ['chrome'], model: 'gpt-4.1', forceAi: false, advanced });
+    expect(await waitFor(() => Boolean(getWorld().cloud.runs.find((r) => r.id === run.id)))).toBe(true);
+    expect(getWorld().cloud.runs.find((r) => r.id === run.id)!.versions).toEqual(run.versions);
+    const teammates = getDb().runs.filter((r) => r.pulledAt);
+    expect(teammates.length).toBeGreaterThan(0);
+    expect(teammates.every((r) => r.versions?.qai === '3.0.0')).toBe(true);
+  });
+  it('a manual run records none: "Tested on" covers it (D113)', async () => {
+    const run = await api.startManualRun({ projectId: 'p-qcfixer', testIds: ['t-cnt-01'], environmentId: 'env-uat', testedOn: 'Chrome on iPhone 15' });
+    expect(run.versions).toBeUndefined();
+  });
+});
+
 describe('controls (D54, D55, BR-RUN-10)', () => {
   it('pause, resume, stop; a stopped run cannot resume', async () => {
     api.setRunSpeedForTests(40);

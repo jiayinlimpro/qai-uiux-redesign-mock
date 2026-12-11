@@ -89,7 +89,8 @@ describe('buildBugReport (BR-ACTION-03)', () => {
       expected: 'tel: link',
       actual: 'https://wa.link/mgz96d',
     });
-    expect(r.environment).toMatch(/^UAT · Customer website · Chrome 1920×1080 · Run ST-12, 3 Nov 2026$/); // D105: a connected project
+    // D105: a connected project. D135 (BR-RUN-16): run #12 recorded its browser version and operating system; no QAI version.
+    expect(r.environment).toMatch(/^UAT · Customer website · Chrome 131 · Windows 11 · 1920×1080 · Run ST-12, 3 Nov 2026$/);
     expect(r.steps).toHaveLength(2);
     expect(r.screenshot).toMatchObject({ stepIndex: 2, atProblemStep: true });
     expect(r.earlierScreenshots.map((s) => s.stepIndex)).toEqual([1]);

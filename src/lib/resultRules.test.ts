@@ -432,7 +432,7 @@ describe('bug report (BR-ACTION-03)', () => {
     const r = buildBugReportFor({ result: result(), test: { testId: 'CNT-04', title: 'Contact phone and email links' }, platformName: 'Customer website', run });
     expect(r).toMatchObject({
       title: 'Contact phone and email links: https://wa.link/mgz96d',
-      environment: 'UAT · Customer website · Chrome 1920×1080 · Run #12, 3 Nov 2026',
+      environment: 'UAT · Customer website · Chrome · 1920×1080 · Run #12, 3 Nov 2026',
       steps: ['Step 1 text.', 'Step 2 text.'],
       expected: 'tel: link',
       actual: 'https://wa.link/mgz96d',
@@ -440,8 +440,19 @@ describe('bug report (BR-ACTION-03)', () => {
       earlierScreenshots: [{ stepIndex: 1, screenshotId: 's1' }],
     });
     expect(formatBugReport(r)).toBe(
-      'Contact phone and email links: https://wa.link/mgz96d\n\nEnvironment: UAT · Customer website · Chrome 1920×1080 · Run #12, 3 Nov 2026\n\nSteps to reproduce:\n1. Step 1 text.\n2. Step 2 text.\n\nExpected: tel: link\nActual: https://wa.link/mgz96d\n\nScreenshot: step 2',
+      'Contact phone and email links: https://wa.link/mgz96d\n\nEnvironment: UAT · Customer website · Chrome · 1920×1080 · Run #12, 3 Nov 2026\n\nSteps to reproduce:\n1. Step 1 text.\n2. Step 2 text.\n\nExpected: tel: link\nActual: https://wa.link/mgz96d\n\nScreenshot: step 2',
     );
+  });
+  it('BR-RUN-16 (D135): the browser version and operating system the run recorded; never the QAI version', () => {
+    const recorded = { ...run, versions: { qai: '3.0.0', os: 'Windows 11', browsers: { chrome: '131' } } };
+    const r = buildBugReportFor({ result: result(), test: { testId: 'CNT-04', title: 'Contact phone and email links' }, platformName: 'Customer website', run: recorded });
+    expect(r.environment).toBe('UAT · Customer website · Chrome 131 · Windows 11 · 1920×1080 · Run #12, 3 Nov 2026');
+    expect(r.environment).not.toContain('3.0.0');
+  });
+  it('D113: a manual run shows what the tester used, nothing else', () => {
+    const manual = { ...run, manual: { testedOn: 'Chrome on iPhone 15' } };
+    const r = buildBugReportFor({ result: result(), test: { testId: 'CNT-04', title: 'Contact phone and email links' }, run: manual });
+    expect(r.environment).toBe('UAT · Chrome on iPhone 15 · Run #12, 3 Nov 2026');
   });
   it('a visual change report (6.2 Mark as bug)', () => {
     const res = result({ status: 'passed', failure: undefined, steps: [step(1, 'passed', { screenshotId: 's1' }), step(2, 'passed', { screenshotId: 's2', visual: { previousScreenshotId: 'p', changedAreas: 3 } })] });
@@ -538,7 +549,7 @@ describe('evidence per browser (D86)', () => {
   it("the bug report describes the chosen browser's evidence", () => {
     const run = { number: 7, environment: { name: 'Prod', platforms: [] }, viewport: { width: 1920, height: 1080 }, startedAt: '2026-10-06T09:00:00.000Z' };
     const r = buildBugReportFor({ result: multi, test: { testId: 'NAV-07', title: 'Our Services mega menu' }, run });
-    expect(r.environment).toBe('Prod · Safari (WebKit) 1920×1080 · Run #7, 6 Oct 2026');
+    expect(r.environment).toBe('Prod · Safari (WebKit) · 1920×1080 · Run #7, 6 Oct 2026');
     expect(r.actual).toBe('No menu in Safari');
     expect(r.screenshot?.screenshotId).toBe('w2');
     expect(r.earlierScreenshots.map((x) => x.screenshotId)).toEqual(['w1']);

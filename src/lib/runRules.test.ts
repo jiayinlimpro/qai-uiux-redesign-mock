@@ -1,4 +1,4 @@
-import { frsForTest, modeFor, snapshotEnvironment } from './runRules';
+import { browserWithVersion, frsForTest, modeFor, snapshotEnvironment } from './runRules';
 
 describe('BR-RUN-02 modeFor', () => {
   it('replays a recorded script unless Force AI is on', () => {
@@ -36,6 +36,18 @@ describe('BR-ENV-04 snapshotEnvironment', () => {
     const snap = snapshotEnvironment(project, 'uat');
     project.environments[0]!.name = 'SIT';
     expect(snap.name).toBe('UAT');
+  });
+});
+
+describe('BR-RUN-16 browserWithVersion (D135)', () => {
+  const versions = { browsers: { chrome: '131', webkit: '18.2' } };
+  it('names the browser with the version its run recorded', () => {
+    expect(browserWithVersion('chrome', versions)).toBe('Chrome 131');
+    expect(browserWithVersion('webkit', versions)).toBe('Safari (WebKit) 18.2');
+  });
+  it('names the browser alone when the run recorded no version for it (older runs)', () => {
+    expect(browserWithVersion('firefox', versions)).toBe('Firefox');
+    expect(browserWithVersion('chrome', undefined)).toBe('Chrome');
   });
 });
 

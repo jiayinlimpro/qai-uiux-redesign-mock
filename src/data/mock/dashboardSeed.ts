@@ -7,7 +7,7 @@
  */
 import type { CcReason, FailReason, ID, Project, Result, Run, Status, TestCase } from '../types';
 import { snapshotEnvironment } from '@/lib/runRules';
-import type { MockDb } from './seed';
+import { mockRunVersions, type MockDb } from './seed';
 import { connectProject, desktopOf, syncProject } from './syncEngine';
 import { ALI, MEI, NADIA, SAM, userName, userRunCode, type MockWorld } from './world';
 import { scopeLabel } from '@/lib/runPlan';
@@ -54,6 +54,7 @@ function teamRun(w: MockWorld, userId: ID, projectId: ID, id: ID, envName: strin
     scopeLabel: scopeLabel(tests.map((t) => t.id), tests, db.suites), // as the run dialog names it ("3 suites", "01 Navigation")
     testIds: tests.map((t) => t.id),
     progress: { done: tests.length, total: tests.length },
+    versions: mockRunVersions(['chrome']), // D135
     startedAt,
     finishedAt: plus(startedAt, Math.ceil(total / 60_000)),
     durationMs: total,

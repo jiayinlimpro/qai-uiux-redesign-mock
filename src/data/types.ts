@@ -66,6 +66,11 @@ export type NotComparedReason = 'ai_run'|'no_previous'|'test_excluded'|'comparis
 export type Mode = 'ai'|'script'|'data_rows'|'manual';   // 'manual': a person tested it in a manual run (D113)
 
 export interface Viewport { width: number; height: number }
+/**
+ * D135 (BR-RUN-16): what a run ran on, written when it starts and never changed (a resumed run keeps it). `os`: the
+ * operating system with its version ("Windows 11"); `browsers`: each of the run's browsers with the version it reported.
+ */
+export interface RunVersions { qai: string; os: string; browsers: Partial<Record<Browser, string>> }
 /** What the run's environment was when the run started (BR-ENV-04). */
 export interface EnvironmentSnapshot { name: string; platforms: { platformId: ID; name: string; url: string | null }[] }
 export interface Run { id: ID; projectId: ID; number: number; environmentId: ID; browsers: Browser[];
@@ -79,6 +84,8 @@ export interface Run { id: ID; projectId: ID; number: number; environmentId: ID;
   stoppedAt?: { done: number; total: number; at: string };   // Stop: state Completed, shown "Stopped at done/total"; cannot resume (D55)
   manual?: { testedOn: string };        // D113: a manual run (a person tests and records each result); absent = a run with AI.
                                         // A manual run has model '' and browsers []; it is 'running' ("In progress") until Finish, never paused or interrupted
+  versions?: RunVersions;               // D135 (BR-RUN-16): QAI version, operating system and browser versions when the run started;
+                                        // absent on older runs ("Not recorded") and on manual runs ("Tested on" covers them)
   startedAt: string; finishedAt?: string; durationMs?: number; cost: number;   // durationMs: active time (pauses excluded)
   ranBy?: string;                       // D91: who ran it (written when the run starts; absent on older runs = this machine)
   runCode?: string;                     // D105: the run code of who ran it, in a connected project ("Run ST-12"); written when the run

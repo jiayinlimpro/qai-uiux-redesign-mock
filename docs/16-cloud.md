@@ -1,7 +1,7 @@
 # 16 · QAI Cloud and project sync (D91 onward)
 
 Proof of concept for a management walkthrough, later refined into a developer reference. Everything is mocked in the
-data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128, D129, D131, D132 and the cloud parts of D122–D124, D126 and D130 (`12-decision-log.md`); rules are BR-SYNC
+data layer: no backend, no real sync, no real login (sign-in is simulated, D119). Decisions are D91–D98, D101–D108, D110, D111, D114, D115, D117, D119, D125, D128, D129, D131, D132 and the cloud parts of D122–D124, D126, D130 and D135 (`12-decision-log.md`); rules are BR-SYNC
 and BR-DASH (`05-business-rules.md`); terms are in the glossary.
 
 ## Product shape
@@ -102,6 +102,9 @@ Desktops update at different times; QAI Cloud is always current. Two layers keep
   to sync. QAI Cloud needs QAI 3.1.0 or newer; this computer has 3.0.0."
 - **Restart to update** (BR-UPDATE-03) is also in the account menu ("Restart to update · QAI 3.1.0") when an update has
   downloaded, besides Global settings › About QAI. Never during an AI run.
+- **Each run says which QAI it ran on** (D135, BR-RUN-16): a run records the QAI version, operating system and browser
+  versions when it starts, and they travel with it. A teammate's result from another QAI version or browser version shows
+  it in Technical › Script & versions, on the desktop and in QAI Cloud's run page.
 - Like VS Code Settings Sync (sync stops until you update; the editor keeps working), not Slack (the app stops). Company-
   managed installs and an admin "require the latest version" setting are not designed (14 § 3 note; parked).
 

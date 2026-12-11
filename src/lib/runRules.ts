@@ -1,4 +1,5 @@
-import type { EnvironmentSnapshot, ID, KnowledgeItem, Mode, Project, TestCase } from '@/data/types';
+import type { Browser, EnvironmentSnapshot, ID, KnowledgeItem, Mode, Project, RunVersions, TestCase } from '@/data/types';
+import { browserLabels } from './labels';
 
 export interface ModeInput {
   scriptState: TestCase['script']['state'];
@@ -48,4 +49,13 @@ export function snapshotEnvironment(project: Pick<Project, 'environments' | 'pla
   const env = project.environments.find((e) => e.id === environmentId);
   if (!env) throw new Error(`Environment not found: ${environmentId}`);
   return { name: env.name, platforms: project.platforms.map((a) => ({ platformId: a.id, name: a.name, url: a.urls[environmentId] ?? null })) };
+}
+
+/**
+ * BR-RUN-16 (D135): a browser named with the version its run recorded ("Chrome 131"); a run that recorded none (older
+ * runs) names the browser alone.
+ */
+export function browserWithVersion(browser: Browser, versions?: Pick<RunVersions, 'browsers'>): string {
+  const version = versions?.browsers[browser];
+  return version ? `${browserLabels[browser]} ${version}` : browserLabels[browser];
 }

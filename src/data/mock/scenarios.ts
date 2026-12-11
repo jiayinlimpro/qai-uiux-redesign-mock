@@ -4,7 +4,7 @@
  */
 import type { GlobalSettings, ID, Result, Run, Status, TestCase } from '../types';
 import { snapshotEnvironment } from '@/lib/runRules';
-import type { MockDb } from './seed';
+import { mockRunVersions, type MockDb } from './seed';
 import { QC, createWorld } from './cloudSeed';
 import { audit, checkCloud, connectProject, desktopOf, syncProject } from './syncEngine';
 import { ALI, MEI, NADIA, OMAR, SAM, userName, userRunCode, type MockWorld } from './world';
@@ -168,6 +168,7 @@ function addRun(w: MockWorld, userId: ID, id: ID, tests: { test: TestCase; statu
     scopeLabel: scopeLabel(tests.map((x) => x.test.id), tests.map((x) => x.test), db.suites),
     testIds: tests.map((x) => x.test.id),
     progress: { done: tests.length, total: tests.length },
+    versions: mockRunVersions(['chrome']), // D135
     startedAt,
     finishedAt,
     durationMs: new Date(finishedAt).getTime() - new Date(startedAt).getTime(),

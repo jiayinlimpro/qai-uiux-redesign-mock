@@ -1,6 +1,7 @@
 import type { KnowledgeItem, Result, Run, TestCase } from '@/data/types';
 import { formatCost, formatTime } from '@/lib/format';
-import { browserLabels, modeLabels, scriptLabels } from '@/lib/labels';
+import { modeLabels, scriptLabels } from '@/lib/labels';
+import { browserWithVersion } from '@/lib/runRules';
 import { versionLine } from '@/lib/resultRules';
 import { runName } from '@/lib/syncRules';
 import { cn } from '@/lib/utils';
@@ -29,8 +30,14 @@ export function TechnicalTab({ result, run, test, knowledge, runs, nameRun = run
           <dd>{run.model}{run.forceAi ? ' · Force AI on' : ''}</dd>
           <dt className="text-text-muted">Browsers</dt>
           <dd>
-            {result.perBrowser.map((b) => browserLabels[b.browser]).join(', ')} · {run.viewport.width}×{run.viewport.height}
+            {/* D135 (BR-RUN-16): each browser with the version the run recorded */}
+            {result.perBrowser.map((b) => browserWithVersion(b.browser, run.versions)).join(', ')} · {run.viewport.width}×{run.viewport.height}
+            {!run.versions && <span className="text-text-muted"> · versions {NOT_RECORDED.toLowerCase()}</span>}
           </dd>
+          <dt className="text-text-muted">Operating system</dt>
+          <dd className={cn(!run.versions && 'text-text-muted')}>{run.versions?.os ?? NOT_RECORDED}</dd>
+          <dt className="text-text-muted">QAI version</dt>
+          <dd className={cn(!run.versions && 'text-text-muted')}>{run.versions?.qai ?? NOT_RECORDED}</dd>
           <dt className="text-text-muted">Environment</dt>
           <dd>
             {run.environment.name}

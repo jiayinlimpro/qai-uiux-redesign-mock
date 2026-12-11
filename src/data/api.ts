@@ -45,7 +45,7 @@ import { defaultTitle } from '@/lib/editorRules';
 import { platformForStartPage, allBrowserSteps, applyOverride, browserEvidence, buildBugReportFor, canOverride, latestResultBefore, markResult, matchesResultFilters, unmarkResult, NO_RESULT_FILTERS, setVisualDismissed, validateOverride, type BugReport, type OverrideInput, type ResultFilterState } from '@/lib/resultRules';
 import { isOwnRun, latestResultsByStart, nextRunNumber, runName, toSettingsContent } from '@/lib/syncRules';
 import { canChangeLibrary, projectRoleLabels } from '@/lib/accessRules';
-import { APP_VERSION, CURRENT_USER, LOCAL_PROFILE_ID } from './mock/seed';
+import { APP_VERSION, CURRENT_USER, LOCAL_PROFILE_ID, mockRunVersions } from './mock/seed';
 import { canReadFormat, nextMinorVersion, runBlockingRestart } from '@/lib/versions';
 import { TEAMMATE_SCREENSHOT_CACHE_BYTES, screenshotIdsOf } from '@/lib/storageRules';
 import { validateProfileName } from '@/lib/people';
@@ -1156,7 +1156,7 @@ export async function runPreflight(projectId: ID, environmentId: ID, model: stri
   const offered = providers.flatMap((p) => [p.defaultModel, ...MOCK_MODELS[p.kind]]);
   return structuredClone(preflight(project, environmentId, model, providers, offered, db.accounts.filter((a) => a.projectId === projectId)));
 }
-/** Starts a run: new run number, frozen test list, environment snapshot (BR-RUN-01, BR-ENV-04). */
+/** Starts a run: new run number, frozen test list, environment snapshot, versions (BR-RUN-01, BR-ENV-04, BR-RUN-16). */
 export async function startRun(options: RunOptions): Promise<Run> {
   await delay();
   const run = mutate((db) => {
@@ -1184,6 +1184,9 @@ export async function startRun(options: RunOptions): Promise<Run> {
       testIds: [...options.testIds],
       progress: { done: 0, total: options.testIds.length },
       advanced: { ...options.advanced },
+      // D135 (BR-RUN-16): what it runs on, written now and never changed (a resumed run keeps it). Real: this computer's
+      // QAI version and operating system, and each browser's version as the engine reports it (10 #36).
+      versions: mockRunVersions(options.browsers, appOf(db).version),
       startedAt: new Date().toISOString(),
       durationMs: 0,
       cost: 0,

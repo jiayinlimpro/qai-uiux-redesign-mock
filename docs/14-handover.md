@@ -40,7 +40,9 @@ Read with: `07-data-model.md` (types and data layer), `05-business-rules.md` (ru
      (BR-VERSION-01, BR-SCRIPT-02, BR-DATA-07).
    - Library only: everything that lists, counts or runs tests uses `location: 'suites'` (`listLibraryTests`,
      BR-EXPLORE-07). Tray and discarded AI cases never reach Suites, runs or counts.
-   - Run number, frozen test list and environment snapshot on `startRun` (BR-RUN-01, BR-ENV-04).
+   - Run number, frozen test list, environment snapshot and versions on `startRun` (BR-RUN-01, BR-ENV-04, BR-RUN-16): `Run.versions`
+     = this computer's QAI version and operating system, and each browser's version as the engine reports it (mock values in
+     `mockRunVersions`, 10 #36); never written on a manual run, never changed after the start.
    - Who and when on human decisions: `Result.overrides[]`, `ResultStep.visual.dismissed`, `Result.knownIssue.by` and `Result.knownIssueHistory`,
      `TestCase.locationChange` (CLAUDE.md rule 10). Replace `CURRENT_USER` with the real user.
    - Results are frozen records: write the optional evidence fields when the result is created; leave them empty if the
@@ -108,7 +110,7 @@ return value were decided by the prototype and need the backend's agreement.
 | **Runs** | | | |
 | `planRun(testIds, { forceAi, browsers })` | `PlannedTest[]` | **Shape to confirm** | Mode, reason, browsers per test (BR-RUN-02/13). |
 | `runPreflight(projectId, environmentId, model)` | `PreflightCheck[]` | **Shape to confirm** | Pass / warn / block (BR-RUN-09, D57). Mock decides from settings and URLs. |
-| `startRun(options)` | `Run` | Stable | Library tests only. |
+| `startRun(options)` | `Run` | Stable | Library tests only. Writes `Run.versions` (BR-RUN-16, D135). |
 | `pauseRun` / `resumeRun` / `stopRun` / `skipTest` | `Run` | Stable | BR-RUN-10/14/15. |
 | `subscribeRun(runId, cb)` | unsubscribe function | Stable | Live events (§2.3). |
 | `listRuns` / `getRun` | `Run[]` / `Run` | Stable | Newest first. |
@@ -186,7 +188,7 @@ Signatures and returned shapes: `07-data-model.md` § Data layer.
 | 24 | Per-browser evidence in multi-browser runs? | Optional `perBrowser[].steps` etc.; lead browser at result level | BR-STATUS-03 · 6.1 Browser switcher, 3.1 By browser |
 | 25 | Knowledge size limits | Proposed: documents 20 MB, text 2 MB, images 10 MB, codebase 5000 files / 100 MB; the engine developer decides from what the AI can read and what a run should cost | D39, D124 · 2.1 |
 | 26 | A provider removed while an AI run uses it | The step in progress finishes; the remaining tests end as Couldn't complete ("AI provider removed"). The mock engine needs no key, so the prototype doesn't show it | BR-PROVIDER-02, D120 · 5.2, 6.1 |
-| 27 | Visual comparison across computers | The previous replay may come from a teammate's computer (D126). Assumed: a company tests on one kind of computer (same operating system), so the same browser draws pages the same way. A team mixing Windows and macOS would see changes on most steps (fonts, text smoothing, scrollbars); then match the operating system too (record it on each result), as Playwright and Applitools do | BR-VISUAL-02, D126 |
+| 27 | Visual comparison across computers | The previous replay may come from a teammate's computer (D126). Assumed: a company tests on one kind of computer (same operating system), so the same browser draws pages the same way. A team mixing Windows and macOS would see changes on most steps (fonts, text smoothing, scrollbars); then match the operating system too (each run records it since D135, `Run.versions.os`), as Playwright and Applitools do | BR-VISUAL-02, D126 |
 | 28 | Passwords in scripts, logs and AI prompts | Never written (BR-SECRET-01/02): scripts, actions, raw logs, AI thoughts, narration and bug reports carry "the password of <role> · <platform>"; the engine types the value from this computer's store; in AI runs the model sees a placeholder (browser-use `sensitive_data`; its docs note vision models can still see a password a page shows in plain text, and recommend saved sign-in state where possible) | BR-SECRET, D103, D127 |
 | 29 | One person on two computers: unique run numbers | Answered (D132): one above the person's highest known run; a clash gets a letter ("ST-12b") | BR-SYNC-11 |
 | 30 | Override your own result from another of your computers | Answered (D132): yes, by the person, not the computer | BR-SYNC-19 |
@@ -195,6 +197,7 @@ Signatures and returned shapes: `07-data-model.md` § Data layer.
 | 33 | QAI Cloud performance targets | **Open (developer)**: proposed 3 s Sync review, 1 s result upload (p95), 2 s dashboard | BR-SYNC-20, BR-DASH |
 | 34 | QAI Cloud availability target | **Open (developer / ops)** | 16 |
 | 35 | Password safety pass: short passwords outside typing steps | **Open (developer)**: minimum length or context | BR-SECRET, D127 |
+| 36 | Versions on each run | Assumed: QAI reads its version and the operating system, and the engine reports each browser's version when a run starts; the engine is released with QAI (no separate engine version). To confirm: bundled or installed browsers, separate engine updates, the operating system's form (DC-ENG-39) | BR-RUN-16, D135 · 6.1, 6.4 |
 
 ## 5. Known limitations of the prototype
 

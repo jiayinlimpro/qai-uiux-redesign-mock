@@ -7,6 +7,7 @@ import { browserLabels, browserShortLabels, modeLabels, reasonLabels } from './l
 import { compareTestIds } from './suiteRules';
 import { formatDate, plural } from './format';
 import { runName } from './syncRules';
+import { browserWithVersion } from './runRules';
 import type { NameOf } from './people';
 
 export type Reason = FailReason | CcReason;
@@ -691,7 +692,7 @@ export function clampRect(r: Rect): Rect {
 export interface BugReport {
   resultId: ID;
   title: string;
-  /** env · platform · browser · viewport · run · date */
+  /** env · platform · browser (with its version) · operating system · viewport · run · date (BR-RUN-16: versions only when the run recorded them) */
   environment: string;
   steps: string[];
   expected: string;
@@ -735,15 +736,17 @@ export function platformForStartPage(startPage: string | undefined, platforms: P
 }
 
 /**
- * BR-ACTION-03: generated per result — title, environment (env · platform · browser · viewport · run · date), steps to
- * reproduce in plain language (up to the failing step), expected, actual, screenshot (D90: the failing step's, the
- * earlier ones offered). `visualStep` → a report of a visual change at that step (6.2 Mark as bug).
+ * BR-ACTION-03: generated per result — title, environment (env · platform · browser · operating system · viewport · run ·
+ * date), steps to reproduce in plain language (up to the failing step), expected, actual, screenshot (D90: the failing
+ * step's, the earlier ones offered). `visualStep` → a report of a visual change at that step (6.2 Mark as bug).
+ * BR-RUN-16 (D135): the browser carries its version and the operating system is added when the run recorded them; a run
+ * that didn't leaves them out (a ticket never says "Not recorded"). No QAI version: the report is about the website.
  */
 export function buildBugReportFor(opts: {
   result: Result;
   test: { testId: string; title: string; expectedResult?: string } ;
   platformName?: string;
-  run: Pick<Run, 'number' | 'environment' | 'viewport' | 'startedAt' | 'manual'>;
+  run: Pick<Run, 'number' | 'environment' | 'viewport' | 'startedAt' | 'manual' | 'versions'>;
   visualStep?: { index: number; previousRunName?: string };
   /** D86: whose evidence the report describes (default: the lead browser, the one the status comes from). */
   browser?: Browser;
@@ -756,8 +759,10 @@ export function buildBugReportFor(opts: {
   const upTo = result.steps.filter((s) => s.index <= failing);
   const step = result.steps.find((s) => s.index === failing);
   const browser = ev.browser;
-  const target = run.manual ? run.manual.testedOn : `${browserLabels[browser]} ${run.viewport.width}×${run.viewport.height}`; // D113: what the tester used
-  const environment = [run.environment.name, opts.platformName, target, `${runName(run)}, ${formatDate(run.startedAt)}`]
+  const target = run.manual
+    ? [run.manual.testedOn] // D113: what the tester used
+    : [browserWithVersion(browser, run.versions), run.versions?.os, `${run.viewport.width}×${run.viewport.height}`];
+  const environment = [run.environment.name, opts.platformName, ...target, `${runName(run)}, ${formatDate(run.startedAt)}`]
     .filter(Boolean)
     .join(' · ');
   if (opts.visualStep) {
